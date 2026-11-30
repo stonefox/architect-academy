@@ -24,7 +24,7 @@
   var PRIOR = { strong: [3, 1], mid: [2, 2], gap: [1, 3] };       // pseudo-counts: worth ~4 answers
   var DECAY = 0.9;                                                // older evidence fades so recent answers dominate
   var DIFF_W = { 1: 0.8, 2: 1, 3: 1.25 };
-  var BOX_MS = [0, 20 * 60e3, 864e5, 3 * 864e5, 7 * 864e5, 16 * 864e5, 35 * 864e5];
+  var BOX_MS = [10 * 60e3, 864e5, 3 * 864e5, 7 * 864e5, 16 * 864e5, 35 * 864e5, 70 * 864e5]; // box 0 = missed, retry soon
   var CONF_CREDIT = { guess: 0.5, unsure: 0.85, sure: 1 };
   var LEVELS = ['Prompt Apprentice', 'Token Wrangler', 'Context Keeper', 'Tool Smith', 'Loop Engineer', 'Schema Whisperer',
     'Hook Master', 'Orchestrator', 'Solution Architect', 'Senior Architect', 'Principal Architect', 'Distinguished Architect'];
@@ -87,7 +87,8 @@
         if (e.c) {
           if (qs.wrong >= 2 && qs.right === 0) s.wrongTwiceThenRight++;
           qs.right++;
-          qs.box = Math.min(qs.box + (e.cf === 'guess' ? 0 : 1), BOX_MS.length - 1);
+          var step = e.cf === 'guess' ? 0 : (qs.n === 1 && e.cf === 'sure') ? 2 : 1;
+          qs.box = Math.min(qs.box + step, BOX_MS.length - 1);
           if (qs.box === 0) qs.box = 1;
         } else {
           qs.wrong++;
@@ -258,9 +259,10 @@
       var ts = s.task[q.task] || { m: 0.5 };
       var dom = DOMAIN[TASK[q.task] && TASK[q.task].domain] || { weight: 15 };
       var due;
-      if (!qs) due = 1.0;
-      else if (now >= qs.due) due = 1.4 + Math.min(1, (now - qs.due) / 864e5 / 7);
-      else due = qs.box >= 4 ? 0.05 : 0.2;
+      if (!qs) due = 1.3;                                   // never seen
+      else if (now >= qs.due) due = qs.box === 0 ? 1.6      // missed before: re-test
+        : 1.0 + Math.min(0.5, (now - qs.due) / 864e5 / 14); // due for review
+      else due = 0.03;                                      // not due yet: almost never
       var weakness = 1 - ts.m;
       var diffFit = 1;
       if (ts.m < 0.45) diffFit = q.difficulty === 3 ? 0.7 : 1.15;
