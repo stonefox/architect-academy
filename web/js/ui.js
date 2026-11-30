@@ -492,6 +492,7 @@
     const ver = q.verify ? `<div class="small muted" style="margin-top:8px">⚠️ Marked <b>verify</b>: this relies on product details beyond the exam guide. Use "Ask Claude" or the docs to double-check.</div>` : '';
     const title = g.c ? ['Correct', 'Nailed it', 'Exactly', 'Spot on', 'Yes'][Math.floor(Math.random() * 5)] : (g.s > 0 ? 'Partly right' : 'Not quite');
     return `<div class="feedback ${g.c ? 'good' : 'bad'}"><div class="fb-title">${g.c ? '✓' : '✗'} ${title}${g.s > 0 && !g.c ? ' (' + pct(g.s) + ')' : ''}</div>
+      ${q.decider ? `<div class="decider"><b>Decider:</b> ${CAA.inline(q.decider)}</div>` : ''}
       <div>${CAA.inline(q.explain)}</div>${lens}${ver}
       <div class="minis"><button class="btn sm ghost" onclick="CAA.askClaude('${q.id}')">💬 Ask Claude</button><button class="btn sm ghost" onclick="CAA.flagQ('${q.id}')">⚑ Flag</button>
       ${q.source ? `<span class="small muted" style="align-self:center">Source: ${esc(q.source)}</span>` : ''}</div></div>`;

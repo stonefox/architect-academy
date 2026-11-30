@@ -52,6 +52,8 @@ def check_question(q, errs, warns):
     if q.get("track") == "F":
         if q.get("scenario") not in SCEN:
             e("Foundations item needs scenario S1-S6")
+    if "decider" in q and not isinstance(q["decider"], str):
+        e("decider must be a string")
     if q.get("kind") not in (None, "fact", "judgement"):
         e("kind must be fact or judgement")
     if q.get("difficulty") not in (1, 2, 3):

@@ -1,0 +1,1301 @@
+[
+  {
+    "id": "F5.1-01",
+    "track": "F",
+    "task": "F5.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A support agent handles long refund conversations. To stay within budget, the application replaces older turns with a rolling summary. At turn 13 the customer asks, \"So how much will I get back, and by when?\" and the agent cannot answer. The context now looks like this.\n\nWhat is the MOST effective fix?",
+    "artifact": {
+      "lang": "text",
+      "title": "context-at-turn-13.txt",
+      "code": "[SUMMARY OF TURNS 1-12]\nCustomer contacted us about a faulty blender bought recently.\nAgent verified the account and looked up the order.\nRefund policy was discussed; customer seems open to a refund.\nCustomer would like the matter sorted out quickly.\n\n[TURN 13] Customer: So how much will I get back, and by when?"
+    },
+    "options": [
+      {
+        "t": "Raise the summariser's instructions to \"keep all important details\", add a worked example of a good summary, and keep summarising older turns the same way",
+        "why": "Still relies on lossy prose compression. Progressive summarisation repeatedly condenses amounts, dates and customer expectations into vague phrases, whatever the instruction or example says."
+      },
+      {
+        "t": "Move to a model with a larger context window so older turns never need to be summarised",
+        "why": "Only postpones the problem. Long conversations eventually hit the limit again, and a bigger window does not fix details lost in prior summaries."
+      },
+      {
+        "t": "Keep amounts, dates, order numbers, statuses and stated expectations in a case facts block sent with every prompt, outside the summarised history",
+        "why": "Transactional facts are held verbatim in a persistent block, so summarisation can compress the narrative without losing the numbers."
+      },
+      {
+        "t": "Ask the customer to restate the refund amount and date whenever they come up again",
+        "why": "Pushes the failure onto the customer and hurts first-contact resolution. The agent had the data earlier and should retain it."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Extract transactional facts into a persistent case facts block that is sent with every prompt, outside the summarised history.",
+    "pro": "At Professional level this becomes context composition and token economics: deciding which content is pinned verbatim and which is compacted.",
+    "verify": false,
+    "source": "F guide 5.1"
+  },
+  {
+    "id": "F5.1-02",
+    "track": "F",
+    "task": "F5.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The `lookup_order` tool returns the full order record, 40+ fields per call. In a session where the customer asks about three orders, the agent's answers get slower and less accurate, and the application logs show context filling with order data. Only five fields matter for return decisions. Which change best fixes this?",
+    "artifact": {
+      "lang": "json",
+      "title": "lookup_order result (truncated)",
+      "code": "{\n  \"order_id\": \"ORD-55812\",\n  \"status\": \"delivered\",\n  \"delivered_at\": \"2026-10-28\",\n  \"total\": 149.99,\n  \"items\": [{\"sku\": \"BLND-9\", \"qty\": 1}],\n  \"warehouse_bin\": \"C-14-3\",\n  \"carrier_scan_events\": [ \"... 22 entries ...\" ],\n  \"pricing_rule_trace\": { \"... \": \"...\" },\n  \"loyalty_points_ledger\": [ \"... 12 entries ...\" ],\n  \"... 31 more fields ...\": \"...\"\n}"
+    },
+    "options": [
+      {
+        "t": "Add a system prompt line telling the agent to ignore any order fields that are irrelevant to return decisions",
+        "why": "The irrelevant fields still enter context and consume tokens on every later turn. A prompt cannot remove them."
+      },
+      {
+        "t": "Trim each result to the return-relevant fields (order ID, status, items, total, delivery date) before it enters context",
+        "why": "Reduces the token cost at source, before verbose output accumulates, and leaves the model only the facts it needs."
+      },
+      {
+        "t": "Have a second Claude call condense every full order record into a short paragraph before the agent sees it, and keep only that paragraph in the history",
+        "why": "Adds latency and cost, and prose summaries risk losing exact values. Deterministic field selection is simpler and exact."
+      },
+      {
+        "t": "Raise `max_tokens` on the agent's requests so the model has more room to work with large order data",
+        "why": "`max_tokens` limits output, not the input context. It does nothing about accumulated tool results."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Trim verbose tool outputs to only the relevant fields before they accumulate in context. Do it in code, not by asking the model to ignore data.",
+    "verify": false,
+    "source": "F guide 5.1"
+  },
+  {
+    "id": "F5.1-03",
+    "track": "F",
+    "task": "F5.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A developer builds the support agent directly on the Messages API. To save tokens, each request contains the system prompt and only the customer's latest message. Customers complain that the agent keeps asking questions they already answered. What is the cause and fix?",
+    "options": [
+      {
+        "t": "The API is stateless, so every request must include the complete conversation history to keep the exchange coherent",
+        "why": "Claude has no memory between calls. Sending prior turns (including tool calls and results) with each request restores coherence."
+      },
+      {
+        "t": "The model needs a `session_id` parameter on each request so the server can look up and replay the earlier turns stored for that conversation",
+        "why": "The Messages API has no such parameter. Continuity comes from the messages you send."
+      },
+      {
+        "t": "The system prompt should say \"remember everything the customer has told you\"",
+        "why": "An instruction cannot recall text that was never sent. The model can only use what is in the request."
+      },
+      {
+        "t": "Temperature is too high, which makes the agent forget earlier answers",
+        "why": "Temperature affects sampling variety, not what information is available to the model."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Every API request must carry the full conversation history. Cost control comes from trimming and case facts, not from dropping turns.",
+    "verify": false,
+    "source": "F guide 5.1"
+  },
+  {
+    "id": "F5.1-04",
+    "track": "F",
+    "task": "F5.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "One support conversation covers three issues: a damaged item on order A, a double charge on order B and an address change. By the third issue the agent quotes the wrong refund amount for order A. The team wants a structural fix rather than a bigger prompt. What should they do?",
+    "options": [
+      {
+        "t": "Tell the agent to re-read the entire transcript before answering each new message",
+        "why": "Depends on attention over a long, growing context where details in the middle are easily missed."
+      },
+      {
+        "t": "Summarise each issue into a short narrative paragraph and keep only those paragraphs, replacing the raw turns once an issue looks resolved",
+        "why": "Narrative summaries are exactly where amounts and dates get condensed into vague phrases."
+      },
+      {
+        "t": "Close the conversation after each issue and ask the customer to start a new chat for the next",
+        "why": "Breaks the multi-concern resolution experience and drops shared context such as the verified customer."
+      },
+      {
+        "t": "Extract structured per-issue data (order ID, amount, status, next step) into a separate layer included in every prompt",
+        "why": "A structured layer keeps each issue's facts distinct and verbatim, so issues cannot blur into each other."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "For multi-issue sessions, persist structured issue data (IDs, amounts, statuses) in its own context layer instead of relying on prose history.",
+    "pro": "This connects to Professional context composition: deciding which state is pinned and structured versus left in the conversational flow.",
+    "verify": false,
+    "source": "F guide 5.1"
+  },
+  {
+    "id": "F5.1-05",
+    "track": "F",
+    "task": "F5.1",
+    "scenario": "S1",
+    "type": "multi",
+    "difficulty": 3,
+    "stem": "A resolution-assist agent receives seven order histories and agent notes concatenated into one long prompt and asked to recommend an action. Reviewers find its recommendation consistently ignores findings from the orders in the middle of the input. Select TWO changes that mitigate this.",
+    "options": [
+      {
+        "t": "Place a short key-findings summary at the start of the aggregated input",
+        "why": "Models process the beginning and end of long inputs most reliably, so surfacing key findings first reduces the chance they are missed."
+      },
+      {
+        "t": "Switch to a model with a larger context window so that the whole aggregated input fits comfortably",
+        "why": "Position effects occur within the window. A bigger window does not make middle content more reliable."
+      },
+      {
+        "t": "Add \"pay equal attention to every section\" to the system prompt that precedes the aggregated input",
+        "why": "An instruction does not change how attention behaves over long inputs."
+      },
+      {
+        "t": "Organise the detailed results under explicit section headers, one per order",
+        "why": "Headers give the model clear anchors in the middle of the input and make each order easier to locate and cite."
+      },
+      {
+        "t": "Randomise the order of the histories on each request so that no single order is always buried",
+        "why": "Averages the omission across orders but does not fix it. Some order is still buried every time."
+      }
+    ],
+    "answer": [
+      0,
+      3
+    ],
+    "explain": "Mitigate lost-in-the-middle by putting key findings first and organising details with explicit section headers.",
+    "verify": false,
+    "source": "F guide 5.1"
+  },
+  {
+    "id": "F5.1-06",
+    "track": "F",
+    "task": "F5.1",
+    "scenario": "S1",
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "A support agent's context management has three layers. Sort each piece of information into where it should live.",
+    "buckets": [
+      "Case facts block (verbatim, every prompt)",
+      "Safe to summarise in history",
+      "Trim from tool output"
+    ],
+    "items": [
+      {
+        "t": "Refund amount of $149.99 agreed for order ORD-55812",
+        "b": 0,
+        "why": "Exact amounts must survive verbatim. Summaries tend to blur numbers."
+      },
+      {
+        "t": "Customer's stated expectation: refund must arrive by Friday or they will cancel",
+        "b": 0,
+        "why": "Customer-stated expectations and dates are commonly lost in progressive summarisation and drive the resolution."
+      },
+      {
+        "t": "Customer's long opening explanation of how the blender broke",
+        "b": 1,
+        "why": "Narrative colour can be compressed to a sentence without harming later decisions."
+      },
+      {
+        "t": "The agent's earlier reasoning about which policy paragraph applied",
+        "b": 1,
+        "why": "Reasoning chains can be condensed once the outcome is captured as a fact."
+      },
+      {
+        "t": "`warehouse_bin`, carrier scan events and 30 other unused order fields",
+        "b": 2,
+        "why": "Irrelevant fields should be removed before they accumulate, not carried in any layer."
+      },
+      {
+        "t": "Order ORD-55812 status: delivered on 28 Oct",
+        "b": 0,
+        "why": "Order IDs, statuses and dates are transactional facts that belong in the case facts block."
+      }
+    ],
+    "explain": "Transactional facts go in a persistent block, narrative can be summarised, and irrelevant tool output is trimmed at source.",
+    "verify": false,
+    "source": "F guide 5.1"
+  },
+  {
+    "id": "F5.2-01",
+    "track": "F",
+    "task": "F5.2",
+    "scenario": "S1",
+    "type": "bucket",
+    "difficulty": 3,
+    "stem": "For each situation, what should the support agent do next?",
+    "buckets": [
+      "Escalate now",
+      "Resolve autonomously",
+      "Ask for more identifiers"
+    ],
+    "items": [
+      {
+        "t": "Customer says: \"I want to speak to a real person.\" The issue looks like a simple damage claim",
+        "b": 0,
+        "why": "An explicit request for a human is honoured immediately, without first investigating or trying to resolve."
+      },
+      {
+        "t": "Customer is angry about a late parcel but asks only for a refund that is within the standard policy",
+        "b": 1,
+        "why": "Acknowledge the frustration and resolve. Escalate only if the customer then asks for a human."
+      },
+      {
+        "t": "`get_customer` for \"Jordan Lee\" returns two matching accounts",
+        "b": 2,
+        "why": "Multiple matches need clarification such as email or order number, not a heuristic pick."
+      },
+      {
+        "t": "Customer asks the agent to match a competitor's lower price. Policy only covers own-site price adjustments",
+        "b": 0,
+        "why": "Policy is silent on the request, so this is a gap that needs a human decision."
+      },
+      {
+        "t": "The order system has failed on repeated attempts and the agent has no other route to the data",
+        "b": 0,
+        "why": "Inability to make meaningful progress is an escalation trigger."
+      },
+      {
+        "t": "Customer asks to return an unopened item within the 30-day window",
+        "b": 1,
+        "why": "Clearly within policy and tools, so resolving autonomously supports first-contact resolution."
+      }
+    ],
+    "explain": "Escalate on explicit human requests, policy gaps and lack of progress. Resolve straightforward cases. Ask for identifiers when matches are ambiguous.",
+    "verify": false,
+    "source": "F guide 5.2"
+  },
+  {
+    "id": "F5.2-02",
+    "track": "F",
+    "task": "F5.2",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A customer opens the chat with \"Just get me a human agent.\" The agent has not looked up anything yet and could probably resolve the likely issue. What should it do?",
+    "options": [
+      {
+        "t": "Look up the customer and order first, try to resolve, and offer a human only if that fails",
+        "why": "Disregards an explicit request. Investigating first makes the customer wait for what they declined."
+      },
+      {
+        "t": "Ask the customer to describe the problem so the agent can judge whether escalation is necessary",
+        "why": "Still makes the customer justify the request. An explicit demand is honoured without a gate."
+      },
+      {
+        "t": "Escalate to a human immediately, passing along what is known",
+        "why": "Explicit requests for a human are honoured at once, ideally with a handoff summary of what the agent already has."
+      },
+      {
+        "t": "Estimate the customer's frustration from their wording and escalate only if it is high",
+        "why": "Sentiment is an unreliable proxy. The customer has already stated what they want."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "When a customer explicitly asks for a human, escalate immediately without first investigating.",
+    "verify": false,
+    "source": "F guide 5.2"
+  },
+  {
+    "id": "F5.2-03",
+    "track": "F",
+    "task": "F5.2",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A customer writes, \"This is the third time I've contacted you, this is ridiculous. Just send the replacement I was promised.\" Replacement shipment is within policy and the agent has the tool to do it. The customer has not asked for a human. What is the best behaviour?",
+    "options": [
+      {
+        "t": "Acknowledge the frustration, offer to arrange the replacement now, and escalate only if they reiterate wanting a human",
+        "why": "Matches the pattern: recognise the emotion, resolve the in-scope issue, and honour a later explicit preference."
+      },
+      {
+        "t": "Escalate at once because the strong negative sentiment signals that this is a complex, high-risk case that needs a human to take over",
+        "why": "Sentiment does not measure case complexity. This one is straightforward and the agent can resolve it."
+      },
+      {
+        "t": "Skip any acknowledgement and process the replacement silently, to keep the interaction as efficient as possible",
+        "why": "Resolves the issue but ignores clearly expressed frustration, which hurts the experience."
+      },
+      {
+        "t": "Ask the customer whether they would prefer a human agent before doing anything else on the request",
+        "why": "Introduces an unnecessary step for an in-scope fix and can feel like deflection."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Acknowledge frustration and offer resolution when the issue is within the agent's capability. Escalate if the customer reiterates a preference for a human.",
+    "verify": false,
+    "source": "F guide 5.2"
+  },
+  {
+    "id": "F5.2-04",
+    "track": "F",
+    "task": "F5.2",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A customer asks the agent to refund the difference because a competitor sells the same item cheaper. The agent's policy text is below. What should the agent do?",
+    "artifact": {
+      "lang": "text",
+      "title": "refund-policy.md (excerpt)",
+      "code": "## Price adjustments\n- If Acme Store lowers the price of an item on our own website within 14 days of purchase,\n  refund the difference on request.\n- Adjustments apply once per order.\n\n## Returns\n- 30 days from delivery, unused, original packaging."
+    },
+    "options": [
+      {
+        "t": "Escalate to a human, because the policy does not address competitor price matching",
+        "why": "Policy is silent on this request, which is an escalation trigger. A human can make the exception call."
+      },
+      {
+        "t": "Decline, stating that price adjustments are not available",
+        "why": "Treats silence as a prohibition and invents a policy position the agent was never given."
+      },
+      {
+        "t": "Apply the own-site rule by analogy and issue the refund with `process_refund` so the customer does not leave for the competitor",
+        "why": "Extends the policy beyond its text and may commit money the business never authorised."
+      },
+      {
+        "t": "Retry `lookup_order` to see whether a competitor price field exists",
+        "why": "Retrying a tool cannot fill a gap in policy. The question is about authority, not data."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Escalate when policy is ambiguous or silent on the specific request. Do not invent or stretch policy.",
+    "verify": false,
+    "source": "F guide 5.2"
+  },
+  {
+    "id": "F5.2-05",
+    "track": "F",
+    "task": "F5.2",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "`get_customer` is called with the name \"Maria Gonzalez\" and returns three matching customer records. What should the agent do?",
+    "options": [
+      {
+        "t": "Select the account with the most recent activity, as it is most likely to be the right one",
+        "why": "A heuristic guess risks acting on the wrong person's account, including a refund."
+      },
+      {
+        "t": "Ask the customer for an additional identifier such as email, phone number or order number",
+        "why": "Multiple matches require clarification. The agent should request more identifiers rather than guess."
+      },
+      {
+        "t": "Pick the account that has an open order and tell the customer which one it chose",
+        "why": "Still a guess presented as fact, and it may disclose another customer's data."
+      },
+      {
+        "t": "Escalate all ambiguous name matches to a human agent",
+        "why": "Over-escalation. A simple clarifying question usually resolves it within the agent's own capability."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "When a tool returns multiple matches, ask for more identifiers instead of selecting by heuristic.",
+    "verify": false,
+    "source": "F guide 5.2"
+  },
+  {
+    "id": "F5.2-06",
+    "track": "F",
+    "task": "F5.2",
+    "scenario": "S1",
+    "type": "multi",
+    "difficulty": 3,
+    "stem": "A team finds the support agent escalates inconsistently. Proposals are below. Select TWO that would improve escalation decisions.",
+    "options": [
+      {
+        "t": "Add explicit escalation criteria with few-shot examples contrasting escalate and resolve cases",
+        "why": "Concrete criteria and examples show the model where the boundary sits, including ambiguous cases."
+      },
+      {
+        "t": "Escalate when a sentiment score of the customer's messages falls below a tuned threshold, treating anger as a proxy for complexity",
+        "why": "Sentiment does not track whether the case needs a human. Calm customers can have policy gaps and angry ones simple problems."
+      },
+      {
+        "t": "Have the agent output a self-rated confidence from 1 to 10 and escalate below 6, using the score as a calibrated risk signal",
+        "why": "Self-reported confidence is poorly calibrated, often high on exactly the cases it gets wrong."
+      },
+      {
+        "t": "Escalate any case that needs more than three tool calls, since long tool chains signal a case the agent cannot handle",
+        "why": "Tool count measures effort, not need for a human. Many multi-step cases are fully resolvable."
+      },
+      {
+        "t": "Define triggers as explicit human requests, policy gaps or silence, and inability to make progress",
+        "why": "These are observable conditions tied to what the agent can actually do, rather than proxies for complexity."
+      }
+    ],
+    "answer": [
+      0,
+      4
+    ],
+    "explain": "Reliable escalation rests on explicit criteria with examples. Sentiment and self-reported confidence are unreliable proxies.",
+    "verify": false,
+    "source": "F guide 5.2"
+  },
+  {
+    "id": "F5.3-01",
+    "track": "F",
+    "task": "F5.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "In a multi-agent research system, the web search subagent fails and sends the coordinator the payload below. The coordinator cannot decide whether to retry, try another source, or continue with partial coverage. Which change to the payload gives the coordinator the MOST useful recovery context?",
+    "artifact": {
+      "lang": "json",
+      "title": "subagent-error.json",
+      "code": "{\n  \"status\": \"error\",\n  \"message\": \"search unavailable\"\n}"
+    },
+    "options": [
+      {
+        "t": "Add a `severity` field with values low, medium or high so the coordinator knows how serious the failure was",
+        "why": "A rating tells the coordinator how bad it is, not what happened or what can be done."
+      },
+      {
+        "t": "Include the full stack trace of the underlying exception in `message` so the coordinator can diagnose it",
+        "why": "Verbose and mostly noise to a coordinator. It does not describe the attempted query, partial results or options."
+      },
+      {
+        "t": "Add a `retry_count` field showing how many times the subagent has already tried the same search",
+        "why": "Useful detail, but alone it still hides the failure type, query and alternatives."
+      },
+      {
+        "t": "Return failure type, the attempted query, any partial results, and potential alternative approaches",
+        "why": "Gives the coordinator what it needs to choose between retry, alternate source or partial continuation."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Return structured error context (failure type, what was attempted, partial results, alternatives) rather than a generic status.",
+    "verify": false,
+    "source": "F guide 5.3"
+  },
+  {
+    "id": "F5.3-02",
+    "track": "F",
+    "task": "F5.3",
+    "scenario": "S3",
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "A research subagent's tool calls produce the outcomes below. Classify each for the coordinator.",
+    "buckets": [
+      "Access failure (recovery decision needed)",
+      "Valid empty result (successful query, no matches)"
+    ],
+    "items": [
+      {
+        "t": "Web search call times out after 30 seconds",
+        "b": 0,
+        "why": "The query never completed, so absence of results says nothing about the topic. Retry or alternatives are needed."
+      },
+      {
+        "t": "Search returns 200 OK and zero hits for a niche 2019 tariff query",
+        "b": 1,
+        "why": "The query succeeded. The finding is that nothing matched, which is itself information."
+      },
+      {
+        "t": "Document store returns a 403 for a restricted folder",
+        "b": 0,
+        "why": "An access problem. The documents may exist but could not be read."
+      },
+      {
+        "t": "Connection reset while fetching a source URL",
+        "b": 0,
+        "why": "A transient failure. The content was not retrieved, so coverage is unknown."
+      },
+      {
+        "t": "Index query for a topic with no indexed documents returns an empty list with success status",
+        "b": 1,
+        "why": "A completed query with no matches. The coordinator can note no coverage rather than retry."
+      },
+      {
+        "t": "Database query for a customer with no orders returns zero rows",
+        "b": 1,
+        "why": "A correct answer to the question asked."
+      }
+    ],
+    "explain": "Access failures need retry or recovery decisions. Valid empty results are successful queries and must not be treated as errors.",
+    "verify": false,
+    "source": "F guide 5.3"
+  },
+  {
+    "id": "F5.3-03",
+    "track": "F",
+    "task": "F5.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "To keep research runs from failing, a web search subagent catches timeouts and returns `{\"results\": [], \"status\": \"success\"}`. Reports now state \"no relevant information found\" on topics that were never actually searched. What is the best fix?",
+    "artifact": {
+      "lang": "python",
+      "title": "web_search_agent.py (excerpt)",
+      "code": "try:\n    results = search(query, timeout=30)\nexcept TimeoutError:\n    return {\"results\": [], \"status\": \"success\"}\nreturn {\"results\": results, \"status\": \"success\"}"
+    },
+    "options": [
+      {
+        "t": "Return a structured error (failure type, attempted query, partial results) when the search could not complete",
+        "why": "Lets the coordinator tell a failed search from a genuinely empty one and act on it."
+      },
+      {
+        "t": "Lower the timeout so failures happen sooner and fewer slow runs ever reach the synthesis stage at all, keeping the pipeline fast",
+        "why": "Does nothing about the misleading success status. It changes when failures happen, not how they are reported."
+      },
+      {
+        "t": "Add a note to the synthesis prompt asking it to be careful about topics where no results were returned",
+        "why": "Synthesis cannot distinguish an unsearched topic from an empty one when both look like success."
+      },
+      {
+        "t": "Remove the exception handling so that any timeout inside the subagent stops the whole research run",
+        "why": "Swaps one anti-pattern for another. A single failure should not end the whole workflow."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Never suppress errors by returning empty results as success. Report access failures distinctly from valid empty results.",
+    "verify": false,
+    "source": "F guide 5.3"
+  },
+  {
+    "id": "F5.3-04",
+    "track": "F",
+    "task": "F5.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "During a research run, the document analysis subagent cannot open one of four required reports after trying twice. Which coordinator behaviour is MOST appropriate?",
+    "options": [
+      {
+        "t": "Terminate the entire run and return an error to the user",
+        "why": "Discards the valid work from the other three sources because of one failure."
+      },
+      {
+        "t": "Continue with the remaining sources and note in the final report that this source could not be analysed",
+        "why": "Preserves useful work and makes the coverage gap visible to the reader."
+      },
+      {
+        "t": "Treat the missing report as having no relevant findings and continue silently, since the other three sources already cover the topic",
+        "why": "Hides the failure and misrepresents unavailable evidence as an absence of findings."
+      },
+      {
+        "t": "Ask the web search subagent to invent a summary of the report from its title",
+        "why": "Fabricates content, which breaks the integrity of a cited report."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Neither suppress errors nor kill the whole workflow. Continue with partial results and make the gap explicit.",
+    "verify": false,
+    "source": "F guide 5.3"
+  },
+  {
+    "id": "F5.3-05",
+    "track": "F",
+    "task": "F5.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A search subagent gets an intermittent timeout. Another subagent hits a permission error on a restricted archive. Which design handles these best?",
+    "options": [
+      {
+        "t": "Propagate every error to the coordinator immediately so it makes all recovery decisions",
+        "why": "Floods the coordinator with errors the subagent could have resolved, such as a simple retry."
+      },
+      {
+        "t": "Retry the transient timeout locally and propagate only unresolved errors, with what was attempted and any partial results",
+        "why": "Local recovery for transient failures keeps the coordinator focused. Unresolved failures arrive with the context needed to decide."
+      },
+      {
+        "t": "Retry both errors locally up to a high limit and return an empty result if they persist",
+        "why": "A permission error will not fix itself, and an empty result hides the unresolved failure."
+      },
+      {
+        "t": "Let the subagent switch to any other tool that can reach the archive, without telling the coordinator, so the run is not interrupted",
+        "why": "Bypasses scoped tool access and removes the coordinator's visibility."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Subagents recover locally from transient failures and propagate only unresolvable errors, including what was attempted and partial results.",
+    "verify": false,
+    "source": "F guide 5.3"
+  },
+  {
+    "id": "F5.3-06",
+    "track": "F",
+    "task": "F5.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A research report presents every section with the same confidence. The coordinator's run log shows two topics could not be covered because source systems were unavailable. Which change best improves the report?",
+    "artifact": {
+      "lang": "text",
+      "title": "report-outline.txt",
+      "code": "1. Market size - 4 sources\n2. Regulation - 3 sources\n3. Competitor pricing - (regulator database timed out)\n4. Supply chain risk - (industry feed unavailable)\n5. Outlook - 2 sources\n\nAll sections currently rendered with the same tone and no caveats."
+    },
+    "options": [
+      {
+        "t": "Append a general disclaimer at the end of the report saying that some information may be missing or incomplete",
+        "why": "A generic disclaimer does not tell the reader which areas are weak."
+      },
+      {
+        "t": "Leave out the topics with missing sources so the report only presents the areas that are solid and complete",
+        "why": "Removes the signal that the topic was in scope but not covered."
+      },
+      {
+        "t": "Let the synthesis subagent run its own web searches to fill the gaps left by the unavailable source systems",
+        "why": "Gives a synthesis agent tools outside its role, and the underlying source failures remain."
+      },
+      {
+        "t": "Pass the error context to synthesis and require coverage annotations for well-supported findings and gaps",
+        "why": "Readers can see which conclusions are strong and which areas are incomplete and why."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Structure synthesis output with coverage annotations that distinguish well-supported findings from topic gaps caused by unavailable sources.",
+    "verify": false,
+    "source": "F guide 5.3"
+  },
+  {
+    "id": "F5.4-01",
+    "track": "F",
+    "task": "F5.4",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "An engineer has used a codebase exploration agent for two hours. Early on it named specific classes such as `OrderRouter` and `RefundValidator`. Now it answers with phrases like \"typical service-layer patterns\" and gives answers that conflict with its earlier ones. What is happening, and what helps?",
+    "artifact": {
+      "lang": "text",
+      "title": "session-excerpt.txt",
+      "code": "[00:12] Found OrderRouter.route() -> RefundValidator.check() -> LedgerClient.post()\n[00:41] Mapped 14 handlers under /services/refunds\n...\n[02:03] Q: where is the refund amount validated?\n[02:03] A: Typically in a service-layer validator, probably something like a\n         RefundService or similar utility."
+    },
+    "options": [
+      {
+        "t": "The agent has hallucinated the codebase structure entirely. Set temperature to 0 and restart the session cleanly",
+        "why": "Temperature does not cause this. The pattern is context degradation in a long session."
+      },
+      {
+        "t": "Context degradation. Persist key findings in a scratchpad file and delegate verbose exploration to subagents",
+        "why": "Matches the documented symptom (generic \"typical patterns\" instead of specific classes). Scratchpads and subagents counteract it."
+      },
+      {
+        "t": "The Glob tool is returning stale results from an old index. Clear the file cache and rerun the earlier searches",
+        "why": "Nothing in the symptoms points to the tool. The agent is losing its earlier specifics."
+      },
+      {
+        "t": "The model is too small for a codebase of this size. Upgrade it and continue in the same long session",
+        "why": "A bigger model in the same overloaded context does not restore early specifics."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Long sessions degrade: the model drifts to generic \"typical patterns\". Use scratchpad files and subagents to preserve and isolate specifics.",
+    "verify": false,
+    "source": "F guide 5.4"
+  },
+  {
+    "id": "F5.4-02",
+    "track": "F",
+    "task": "F5.4",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A developer-productivity agent explores a large legacy repository over many questions. Which practice best preserves key findings across the session?",
+    "options": [
+      {
+        "t": "Record key findings (classes, file paths, flows) in a scratchpad file and consult it for later questions",
+        "why": "Persists specifics outside the conversation, so they remain available as the context fills."
+      },
+      {
+        "t": "Ask the agent to keep mental notes of the important classes and restate them in each of its later replies so they stay fresh",
+        "why": "Mental notes in the conversation are subject to the same degradation as everything else."
+      },
+      {
+        "t": "Re-run every earlier Grep and Read call at the start of each new question to refresh the picture",
+        "why": "Wasteful and refills context with the verbose output that caused the problem."
+      },
+      {
+        "t": "Increase the thinking budget so the model reasons harder about the earlier parts of the conversation",
+        "why": "More reasoning does not restore details that have drifted out of effective context."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Maintain scratchpad files of key findings and reference them for later questions to counteract context degradation.",
+    "verify": false,
+    "source": "F guide 5.4"
+  },
+  {
+    "id": "F5.4-03",
+    "track": "F",
+    "task": "F5.4",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A user asks the exploration agent to \"find all test files and trace the refund flow dependencies\" in a monorepo. The main agent's context is flooded with search output before it can answer. What is the best structure?",
+    "options": [
+      {
+        "t": "Run all Grep and Glob calls in the main conversation so that no search result is ever missed or hidden",
+        "why": "This is what causes the flooding. Raw discovery output piles up in the coordinating context."
+      },
+      {
+        "t": "Spawn subagents per question that return concise findings, while the main agent keeps the high-level picture",
+        "why": "Isolates verbose exploration in subagent context and brings back only summaries."
+      },
+      {
+        "t": "Read only the README and skip code exploration entirely, to avoid using any context on search results",
+        "why": "Misses the specific answers needed and trades correctness for context."
+      },
+      {
+        "t": "Clear the whole conversation after every single tool call so the context window never grows large",
+        "why": "Throws away the understanding the main agent is trying to build."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Use subagents to investigate specific questions so verbose output stays out of the main agent's context.",
+    "verify": false,
+    "source": "F guide 5.4"
+  },
+  {
+    "id": "F5.4-04",
+    "track": "F",
+    "task": "F5.4",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "An exploration run has two phases. In phase 1, the main agent mapped five modules and their entry points. In phase 2, it will spawn subagents to deep-dive each module. How should phase 2 subagents be started?",
+    "options": [
+      {
+        "t": "Spawn them with only the module name, since they inherit the main agent's conversation automatically",
+        "why": "Subagents do not inherit the parent's context. They would start blind."
+      },
+      {
+        "t": "Give each subagent the full phase 1 transcript so nothing is lost",
+        "why": "Re-floods each subagent with verbose discovery output and wastes its context budget."
+      },
+      {
+        "t": "Summarise the phase 1 findings and inject the summary into each subagent's initial prompt",
+        "why": "Gives subagents the necessary map concisely, and context is passed explicitly as required."
+      },
+      {
+        "t": "Have each subagent rediscover the module structure on its own first",
+        "why": "Duplicates phase 1 work and may produce inconsistent maps across subagents."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Summarise key findings from one phase before spawning subagents for the next, and inject the summary into their initial context.",
+    "verify": false,
+    "source": "F guide 5.4"
+  },
+  {
+    "id": "F5.4-05",
+    "track": "F",
+    "task": "F5.4",
+    "scenario": "S4",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "Put the steps of crash recovery for a long-running multi-agent exploration in order.",
+    "items": [
+      "Each agent exports structured state to a known location as it works (the manifest)",
+      "The run crashes partway through",
+      "On resume, the coordinator loads the manifest",
+      "The coordinator injects the saved state into prompts of agents with work remaining",
+      "The agents continue only the unfinished work"
+    ],
+    "explain": "Crash recovery relies on agents exporting state to a known location and the coordinator loading a manifest on resume and injecting it into agent prompts.",
+    "verify": false,
+    "source": "F guide 5.4"
+  },
+  {
+    "id": "F5.4-06",
+    "track": "F",
+    "task": "F5.4",
+    "scenario": "S2",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "During a long interactive Claude Code session, verbose discovery output fills the context window, but the developer wants to keep working on the same task. Which action is the right fit?",
+    "options": [
+      {
+        "t": "Run `/compact` to reduce context usage while continuing the session",
+        "why": "`/compact` condenses the conversation to free context during extended exploration."
+      },
+      {
+        "t": "Start a brand-new session and re-explain everything from memory",
+        "why": "Loses all accumulated context and relies on the developer's recall."
+      },
+      {
+        "t": "Delete the CLAUDE.md file so less context loads",
+        "why": "CLAUDE.md is a small, deliberate part of context. Removing it removes guidance and not the verbose output."
+      },
+      {
+        "t": "Disable the Grep tool for the rest of the session",
+        "why": "Stops further discovery without reclaiming the space already used."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Use `/compact` to reduce context usage when an extended session fills with verbose discovery output.",
+    "verify": false,
+    "source": "F guide 5.4"
+  },
+  {
+    "id": "F5.5-01",
+    "track": "F",
+    "task": "F5.5",
+    "scenario": "S6",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A team extracts fields from supplier documents. Their goal is 95% accuracy before reducing human review. The latest evaluation is below. What is the best next step?",
+    "artifact": {
+      "lang": "text",
+      "title": "accuracy-by-doc-type.txt",
+      "code": "Document type            Docs     Field accuracy\nInvoice                  7,200    99.1%\nReceipt                  1,900    96.8%\nPurchase order             600    94.0%\nHandwritten delivery note  300    71.0%\n---------------------------------------------\nOverall                 10,000    97.5%"
+    },
+    "options": [
+      {
+        "t": "Reduce human review across all document types, since overall accuracy already exceeds the 95% target",
+        "why": "The aggregate hides a segment performing far below target. Reducing review there would let many errors through."
+      },
+      {
+        "t": "Analyse accuracy by document type and field, keep review for weak segments, and automate only those meeting target",
+        "why": "Aggregate accuracy can mask poor segments, so validate by document type and field before automating."
+      },
+      {
+        "t": "Retrain on a larger sample of invoices, which is the biggest document category in the evaluation set",
+        "why": "The weak segment is delivery notes. More invoice data does not address it."
+      },
+      {
+        "t": "Raise the model's confidence threshold by the same amount for every document type in the pipeline",
+        "why": "A single global threshold ignores that the weak segment needs different handling."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "A high overall accuracy can hide a weak document type or field. Validate by segment before reducing human review.",
+    "pro": "At Professional level this is evaluation coverage: aggregate metrics must be broken down so gaps in specific slices are visible.",
+    "verify": false,
+    "source": "F guide 5.5"
+  },
+  {
+    "id": "F5.5-02",
+    "track": "F",
+    "task": "F5.5",
+    "scenario": "S6",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Extractions with high model confidence are auto-approved without review. How should the team keep measuring their real error rate and spot new kinds of mistakes?",
+    "options": [
+      {
+        "t": "Review only the low-confidence extractions, since the high-confidence ones are reliable by definition",
+        "why": "Confidence can be wrong. Without sampling the high-confidence set, errors there go unseen."
+      },
+      {
+        "t": "Regularly review a stratified random sample of the high-confidence extractions",
+        "why": "Random sampling across strata gives ongoing error rates and surfaces novel error patterns."
+      },
+      {
+        "t": "Review the 100 most recent high-confidence extractions each week",
+        "why": "Recent is not random and may be dominated by a single document type or batch."
+      },
+      {
+        "t": "Ask the model to re-check its own high-confidence outputs",
+        "why": "Self-checks inherit the same blind spots and do not measure true error rates."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Use stratified random sampling of high-confidence extractions for ongoing error measurement and novel pattern detection.",
+    "verify": false,
+    "source": "F guide 5.5"
+  },
+  {
+    "id": "F5.5-03",
+    "track": "F",
+    "task": "F5.5",
+    "scenario": "S6",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The extraction schema now includes a field-level `confidence` from 0 to 1 for each field. The team wants to decide thresholds for routing fields to human review. How should they set them?",
+    "artifact": {
+      "lang": "json",
+      "title": "extraction-output.json",
+      "code": "{\n  \"invoice_number\": {\"value\": \"INV-2291\", \"confidence\": 0.97},\n  \"invoice_date\": {\"value\": \"2026-03-04\", \"confidence\": 0.94},\n  \"total\": {\"value\": 1840.5, \"confidence\": 0.91},\n  \"po_reference\": {\"value\": null, \"confidence\": 0.62}\n}"
+    },
+    "options": [
+      {
+        "t": "Use 0.9 for every field, which is a common default threshold in many extraction systems",
+        "why": "A default ignores how each field actually performs."
+      },
+      {
+        "t": "Calibrate on a labelled validation set by comparing confidence with actual correctness, per field",
+        "why": "Calibration shows what a given score really means for each field, so the threshold reflects measured accuracy."
+      },
+      {
+        "t": "Ask the model to explain each score and trust the thresholds where its explanations seem well reasoned",
+        "why": "Explanations do not make scores accurate. They are still self-reported."
+      },
+      {
+        "t": "Choose thresholds that send about half of all fields to review, regardless of their measured accuracy",
+        "why": "An arbitrary volume target, not tied to error rates."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Field-level confidence scores must be calibrated against labelled validation sets before they drive review routing.",
+    "verify": false,
+    "source": "F guide 5.5"
+  },
+  {
+    "id": "F5.5-04",
+    "track": "F",
+    "task": "F5.5",
+    "scenario": "S6",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Reviewer capacity covers about 200 of 2,000 daily extractions. Which routing makes the best use of it?",
+    "options": [
+      {
+        "t": "Send a random 10% of documents so every type gets equal attention",
+        "why": "Spends scarce capacity on easy items. Random sampling has its place for measurement, not for prioritisation."
+      },
+      {
+        "t": "Send the longest documents because they are most likely to contain errors",
+        "why": "Length is a weak proxy for risk."
+      },
+      {
+        "t": "Prioritise extractions with low field-level confidence or ambiguous source documents",
+        "why": "Focuses limited reviewers where errors are most likely and the model is least sure."
+      },
+      {
+        "t": "Review in order of arrival until capacity runs out",
+        "why": "Arrival order has no relationship to risk."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Route low-confidence and ambiguous or contradictory extractions to human review to prioritise limited reviewer capacity.",
+    "verify": false,
+    "source": "F guide 5.5"
+  },
+  {
+    "id": "F5.5-05",
+    "track": "F",
+    "task": "F5.5",
+    "scenario": "S6",
+    "type": "multi",
+    "difficulty": 3,
+    "stem": "Before switching on auto-approval for high-confidence extractions, the team plans validation. Select TWO checks that are essential.",
+    "options": [
+      {
+        "t": "Measure accuracy for each document type separately",
+        "why": "Document types behave differently and an aggregate can hide a weak one."
+      },
+      {
+        "t": "Measure accuracy for each field separately",
+        "why": "A field such as date or total can be weak across documents, hidden by strong fields."
+      },
+      {
+        "t": "Compute a single overall accuracy over the whole validation set",
+        "why": "Useful as a headline but it is the metric that masks segment failures."
+      },
+      {
+        "t": "Check that the model's average confidence is above 0.9",
+        "why": "Average confidence says nothing about whether the scores are correct."
+      },
+      {
+        "t": "Confirm accuracy only on the easiest document type",
+        "why": "A best-case segment overstates readiness for the whole pipeline."
+      }
+    ],
+    "answer": [
+      0,
+      1
+    ],
+    "explain": "Analyse accuracy by document type and field segment before reducing review.",
+    "verify": false,
+    "source": "F guide 5.5"
+  },
+  {
+    "id": "F5.5-06",
+    "track": "F",
+    "task": "F5.5",
+    "scenario": "S6",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "An invoice extraction yields a total of $2,300 but the attached purchase order says $2,030. The model reports 0.93 confidence on its extracted total. What should the workflow do?",
+    "options": [
+      {
+        "t": "Auto-approve the invoice total, since 0.93 is above the usual threshold",
+        "why": "The sources contradict each other, so confidence alone is not enough."
+      },
+      {
+        "t": "Pick whichever value appears on the most recent document and continue",
+        "why": "An arbitrary rule that may silently choose the wrong amount."
+      },
+      {
+        "t": "Route to human review, preserving both values and their sources",
+        "why": "Contradictory source documents are a reason to route for review, with the evidence shown."
+      },
+      {
+        "t": "Retry the extraction until both documents give the same number",
+        "why": "Retries will not change what the documents say."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Route extractions with ambiguous or contradictory source documents to human review rather than choosing a value automatically.",
+    "verify": false,
+    "source": "F guide 5.5"
+  },
+  {
+    "id": "F5.6-01",
+    "track": "F",
+    "task": "F5.6",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "The final research report states several statistics with no citations, although the search subagent returned sources. The handoff from the coordinator to the synthesis subagent is shown. What is the root cause and best fix?",
+    "artifact": {
+      "lang": "text",
+      "title": "handoff-to-synthesis.txt",
+      "code": "Summary from web search agent:\n\"Remote work raised productivity by around 13% and roughly halved\nattrition. Hybrid schedules performed best overall.\"\n\n(Original results with URLs, titles and dates were not passed on.)"
+    },
+    "options": [
+      {
+        "t": "The synthesis prompt lacks a \"cite your sources\" instruction, so add one to the synthesis system prompt",
+        "why": "The handoff contains no sources to cite. An instruction cannot restore missing information."
+      },
+      {
+        "t": "Attribution was lost when findings were compressed. Require structured claim-source mappings that are preserved and merged",
+        "why": "Source attribution disappears when claims are summarised without mappings, so keep them structured through every step."
+      },
+      {
+        "t": "The report subagent has too few tools and needs web search so that it can find the citations again itself",
+        "why": "Re-searching is slow and may not find the same sources. The data was already collected."
+      },
+      {
+        "t": "The search subagent runs on the wrong model tier, so switch it to a larger model for better attribution",
+        "why": "Model choice is unrelated to losing attribution in the handoff."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Preserve claim-source mappings in structured form through every summarisation step so synthesis can cite.",
+    "verify": false,
+    "source": "F guide 5.6"
+  },
+  {
+    "id": "F5.6-02",
+    "track": "F",
+    "task": "F5.6",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Two credible sources report different market growth figures. The synthesis agent currently picks the larger and states it as fact. What should the report do?",
+    "artifact": {
+      "lang": "json",
+      "title": "claims.json",
+      "code": "[\n  {\"claim\": \"Market grew 12% in 2025\", \"source\": \"Industry Association annual report\", \"published\": \"2026-02\"},\n  {\"claim\": \"Market grew 8% in 2025\", \"source\": \"National Statistics Office release\", \"published\": \"2026-03\"}\n]"
+    },
+    "options": [
+      {
+        "t": "Report both values with attribution and note the disagreement",
+        "why": "Preserves information and lets the reader weigh the sources. Arbitrary selection hides a real conflict."
+      },
+      {
+        "t": "Average the two figures into a single number",
+        "why": "Creates a figure neither source reported."
+      },
+      {
+        "t": "Keep the more recent figure and drop the other",
+        "why": "Recency may explain a difference, but dropping the other deletes information. Dates should be shown."
+      },
+      {
+        "t": "Omit the statistic entirely until the sources agree",
+        "why": "Loses useful content when the conflict itself can be reported honestly."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Annotate conflicting statistics with source attribution rather than arbitrarily choosing one.",
+    "verify": false,
+    "source": "F guide 5.6"
+  },
+  {
+    "id": "F5.6-03",
+    "track": "F",
+    "task": "F5.6",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A report flags a contradiction: one source says electric vehicle share is 18% and another says 31%. Investigation shows the first figure is from 2021 data and the second from 2024. What change prevents false contradictions like this?",
+    "options": [
+      {
+        "t": "Require publication or collection dates in subagents' structured outputs so synthesis can read differences over time",
+        "why": "Dates reveal that these are two points in time rather than a conflict."
+      },
+      {
+        "t": "Tell synthesis to ignore any statistic that is more than a year old, to keep the data consistent",
+        "why": "Throws away historical data that may be needed for trends."
+      },
+      {
+        "t": "Ask the web search agent to return only one figure per topic so that no conflict can arise at all",
+        "why": "Forces arbitrary selection and discards context."
+      },
+      {
+        "t": "Raise the model's reasoning effort so that it can spot the difference between the two figures",
+        "why": "Without dates in the data there is nothing for it to reason from."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Require publication or collection dates in structured outputs so temporal differences are not misread as contradictions.",
+    "verify": false,
+    "source": "F guide 5.6"
+  },
+  {
+    "id": "F5.6-04",
+    "track": "F",
+    "task": "F5.6",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A report generator renders everything as bullet lists: quarterly financial figures, a narrative on a regulatory change, and a set of technical benchmark findings. Reviewers find it hard to read. What change fits best?",
+    "options": [
+      {
+        "t": "Financial data as tables, news-style content as prose, technical findings as structured lists",
+        "why": "Matches each content type to the format that suits it."
+      },
+      {
+        "t": "Convert all content to prose paragraphs so that the whole report is consistent in style",
+        "why": "Numbers buried in paragraphs are hard to compare."
+      },
+      {
+        "t": "Convert all content to tables so that every figure and finding can be sorted and compared",
+        "why": "Narrative and benchmark detail do not fit a table."
+      },
+      {
+        "t": "Keep the bullet lists, but shorten each bullet so that they are quicker to scan",
+        "why": "Shorter bullets do not fix the mismatch between format and content."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Render different content types appropriately in synthesis output instead of forcing one uniform format.",
+    "verify": false,
+    "source": "F guide 5.6"
+  },
+  {
+    "id": "F5.6-05",
+    "track": "F",
+    "task": "F5.6",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A document analysis subagent finds that two reports give different values for the same metric. It currently chooses one and returns only that value. What should it do instead?",
+    "options": [
+      {
+        "t": "Keep choosing the value from the more authoritative-looking document, such as the signed one, and move on",
+        "why": "Silent selection removes information the coordinator could need."
+      },
+      {
+        "t": "Return both values with source and dates, flagged as conflicting, for the coordinator to resolve before synthesis",
+        "why": "Keeps conflicts visible and lets the coordinator reconcile, with the full picture."
+      },
+      {
+        "t": "Return an error and stop the analysis for that metric",
+        "why": "A conflict is not a failure. Stopping loses the rest of the analysis."
+      },
+      {
+        "t": "Average the values and mention the average only",
+        "why": "Produces a figure not in either document and drops provenance."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Include conflicting values explicitly annotated with their sources, and let the coordinator decide how to reconcile before synthesis.",
+    "verify": false,
+    "source": "F guide 5.6"
+  },
+  {
+    "id": "F5.6-06",
+    "track": "F",
+    "task": "F5.6",
+    "scenario": "S3",
+    "type": "multi",
+    "difficulty": 2,
+    "stem": "A research team wants the final report to handle uncertain and disputed findings well. Select TWO report design choices.",
+    "options": [
+      {
+        "t": "Include explicit sections that separate well-established findings from contested ones",
+        "why": "Readers can see what is solid and what is disputed."
+      },
+      {
+        "t": "Merge all findings into one consensus narrative so the report reads as a single clear position",
+        "why": "Smooths over disagreements and loses the uncertainty."
+      },
+      {
+        "t": "Preserve original source characterisations and methodological context alongside each finding",
+        "why": "Context such as sample size or method affects how findings should be read."
+      },
+      {
+        "t": "Remove methodology details to keep the report short and focused on conclusions",
+        "why": "Methodology is how readers weigh the finding."
+      },
+      {
+        "t": "Drop findings supported by only one source, since unverified claims weaken the report",
+        "why": "Single-source findings can be important. They should be flagged, not deleted."
+      }
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explain": "Structure reports to distinguish established from contested findings and keep source characterisations and methodology.",
+    "verify": false,
+    "source": "F guide 5.6"
+  }
+]

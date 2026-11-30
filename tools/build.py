@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Bundle content/ into web/data/bank.js for the static app.
 
-Usage: python3 tools/build.py
+Usage: python3 tools/build.py            (current bank: content/questions/)
+       python3 tools/build.py --bank v1  (backup bank: content/questions-v1/, before the distractor rewrite)
 Runs the validator first; refuses to build if there are errors.
 """
 import glob
@@ -35,7 +36,11 @@ def main():
 
     taxonomy = load(os.path.join(ROOT, "content", "taxonomy.json"))
     questions, cards = [], []
-    for p in sorted(glob.glob(os.path.join(ROOT, "content", "questions", "*.json"))):
+    qdir = "questions"
+    if "--bank" in sys.argv:
+        qdir = "questions-" + sys.argv[sys.argv.index("--bank") + 1]
+        print("Using question bank: content/%s" % qdir)
+    for p in sorted(glob.glob(os.path.join(ROOT, "content", qdir, "*.json"))):
         try:
             questions += load(p)
         except Exception as ex:  # noqa

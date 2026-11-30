@@ -1,0 +1,1308 @@
+[
+  {
+    "id": "P6.1-01",
+    "track": "P",
+    "task": "P6.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A claims-support assistant built on Claude is going to contract. The draft SLA below was written by the sales team. Which change makes the accuracy clause supportable?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "draft-sla.md",
+      "code": "## 3. Service levels\n3.1 Availability: 99.5% monthly (gateway layer).\n3.2 Accuracy: the assistant provides **100% accurate** answers to policy questions.\n3.3 Support: severity-1 response within 1 hour."
+    },
+    "options": [
+      {
+        "t": "Keep the clause and add a system prompt line telling the model never to give an incorrect answer, so the commitment is enforced at runtime.",
+        "why": "A prompt instruction lowers error rates but cannot produce a guarantee. The clause would still be breachable on any single response."
+      },
+      {
+        "t": "Restate it as a measured target, such as a minimum pass rate on an agreed evaluation set reported monthly, with human escalation for low-grounding answers.",
+        "why": "Correct. A measurable threshold on a defined test set, plus a defined fallback, is something the architecture can evidence and the client can verify."
+      },
+      {
+        "t": "Keep the clause but move to the largest available model tier with extended thinking enabled, since a more capable model removes the residual error rate on regulated topics.",
+        "why": "No model tier or thinking setting removes errors entirely. A bigger model improves the rate but leaves an absolute guarantee unsupportable."
+      },
+      {
+        "t": "Keep the clause and add a footer disclaiming that responses may contain errors, so the client is informed.",
+        "why": "A disclaimer that contradicts the contract text leaves the SLA as written. The commitment itself has to change."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Claude outputs are probabilistic. Replace absolute accuracy promises with measurable targets on a defined evaluation set, with a stated fallback path.",
+    "verify": false,
+    "source": "P guide P6.1"
+  },
+  {
+    "id": "P6.1-02",
+    "track": "P",
+    "task": "P6.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A retailer's discovery notes include the latency requirement below. The proposed design is a Claude agent that retrieves order data through two tool calls and then composes a reply. What is the right clarification or change?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "discovery-notes.md",
+      "code": "## Non-functional requirements (client)\n- Responses in under 200ms for all requests.\n- Customer can ask about order status, returns, delivery changes.\n- Agent must look up order and shipment before answering."
+    },
+    "options": [
+      {
+        "t": "Enable prompt caching and streaming so every request is guaranteed to finish inside 200ms.",
+        "why": "Caching and streaming improve latency and perceived speed, but a multi-step tool loop with generation cannot be guaranteed under 200ms for every request."
+      },
+      {
+        "t": "Move the workload to the Batch API, which removes the latency burden from the real-time path.",
+        "why": "Batch is asynchronous with no tight latency guarantee. It is the wrong fit for a customer waiting on a reply."
+      },
+      {
+        "t": "Replace the guarantee with per-request-type percentile targets, such as time-to-first-token and full-reply p95 for the two-tool path, agreed against measured traces.",
+        "why": "Correct. Latency should be specified as percentiles per workflow, measured on the real design, rather than an absolute ceiling for all requests."
+      },
+      {
+        "t": "Keep the requirement and add a timeout that returns a canned holding message at 200ms, so the system always responds in time and the clause is met on paper.",
+        "why": "A canned reply at 200ms meets the letter of the clause but fails the business need, and turns most agent requests into failures."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Absolute latency ceilings for all requests are unsupportable for LLM and tool-loop designs. Specify percentile targets per workflow from measured data.",
+    "verify": false,
+    "source": "P guide P6.1"
+  },
+  {
+    "id": "P6.1-03",
+    "track": "P",
+    "task": "P6.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A bank's discovery notes record the stakeholder statement below. The project lead proposes to answer it with 'we will set temperature to 0'. What is the best clarification step?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "discovery-notes.md",
+      "code": "**Compliance lead (2 Oct):** \"Our auditors require the system to be fully deterministic. The same application must always produce the same decision text, forever.\""
+    },
+    "options": [
+      {
+        "t": "Ask what auditors must reproduce: if it is evidence of a past decision, log input, output and pinned model version, and keep the decision rule in code.",
+        "why": "Correct. Most audit needs are about replayable evidence and a deterministic decision rule, which can be guaranteed, rather than identical model text on every call."
+      },
+      {
+        "t": "Accept the requirement as written, because setting temperature to 0 and pinning the prompt text makes outputs identical for every input, model version and deployment.",
+        "why": "Even at low temperature, identical outputs are not guaranteed, and a model version change alters behaviour anyway."
+      },
+      {
+        "t": "Remove the requirement from scope, because language models cannot support any audit requirement and the sponsor should be told so.",
+        "why": "Models can support audited workflows when logging, version pinning and deterministic controls surround them. Dropping the need ignores the stakeholder's real concern."
+      },
+      {
+        "t": "Add a system prompt instructing the model to give exactly the same answer to the same question every time, and cite it in the SLA.",
+        "why": "A prompt cannot make a probabilistic model deterministic and gives a false assurance to the auditor."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "When a stakeholder asks for 'deterministic' behaviour, find the underlying need (reproducible evidence, consistent decisions) and meet it with logging, pinning and deterministic code.",
+    "verify": false,
+    "source": "P guide P6.1"
+  },
+  {
+    "id": "P6.1-04",
+    "track": "P",
+    "task": "P6.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Review the draft SLA clauses below for a Claude-based eligibility assistant. Which clause is unsupportable as written?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "draft-sla.md",
+      "code": "1. Gateway availability: 99.5% per calendar month.\n2. Payments over $500 are routed to a human approver before release.\n3. The assistant will never provide incorrect eligibility guidance.\n4. Eligibility answers: median 6s, p95 15s end to end."
+    },
+    "options": [
+      {
+        "t": "Clause 1, because availability claims must exclude the model provider entirely.",
+        "why": "Clause 1 already scopes the target to the gateway layer, and an availability percentage with a stated scope is a normal commitment."
+      },
+      {
+        "t": "Clause 2, because routing payments over $500 to human review slows the process.",
+        "why": "Gating high-value actions is a supportable control. A deterministic gate is exactly what the design can guarantee."
+      },
+      {
+        "t": "Clause 4, because percentile latency targets cannot be measured in production.",
+        "why": "Percentile latencies are measured routinely from traces. Specifying p50 and p95 is the supportable way to express latency."
+      },
+      {
+        "t": "Clause 3, because it promises a property of model outputs that no architecture can guarantee.",
+        "why": "Correct. 'Never provides incorrect guidance' is an absolute claim about probabilistic output. It should become a measured accuracy target with escalation."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Supportable commitments cover things the system controls: scope-bound availability, deterministic gates, measured percentiles. Absolute claims about model output are not.",
+    "verify": false,
+    "source": "P guide P6.1"
+  },
+  {
+    "id": "P6.1-05",
+    "track": "P",
+    "task": "P6.1",
+    "scenario": null,
+    "type": "multi",
+    "difficulty": 3,
+    "stem": "A legal-tech vendor's draft requirement is shown. The sponsor wants sign-off after a pilot of 50 documents. Select TWO revisions that make the commitment supportable.",
+    "artifact": {
+      "lang": "markdown",
+      "title": "requirements.md",
+      "code": "R-12: Generated contract summaries must contain **zero hallucinations**.\nAcceptance: sign-off after a pilot of 50 documents with no errors found."
+    },
+    "options": [
+      {
+        "t": "Set a threshold on unsupported-claim rate, measured on a stratified evaluation set large enough for a useful confidence interval.",
+        "why": "Correct. A measurable threshold on a representative sample can be evidenced, and sample size matters for confidence."
+      },
+      {
+        "t": "Add 'do not hallucinate' and 'only state facts you are certain of' to the system prompt and keep the zero-hallucination clause.",
+        "why": "A prompt line reduces but cannot eliminate fabrication, so the zero guarantee remains unsupportable."
+      },
+      {
+        "t": "Require every summary claim to cite a source passage, with human spot-check of high-stakes summaries.",
+        "why": "Correct. Citation requirements make unsupported claims detectable, and targeted human review covers residual risk."
+      },
+      {
+        "t": "Keep the clause and treat a clean 50-document pilot as proof that zero errors will hold in production.",
+        "why": "A small clean pilot shows no failures in that sample, not a guarantee across production volume and document types."
+      },
+      {
+        "t": "Fix temperature at 0 and lower top-p so the model is unable to invent content in the summaries.",
+        "why": "Temperature does not prevent fabrication. A model can still state unsupported content at any temperature."
+      }
+    ],
+    "answer": [
+      0,
+      2
+    ],
+    "explain": "Replace 'zero' guarantees with a measured rate on a properly sized sample, and add controls (citations, targeted human review) that make residual errors detectable.",
+    "verify": false,
+    "source": "P guide P6.1"
+  },
+  {
+    "id": "P6.2-01",
+    "track": "P",
+    "task": "P6.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A support team is moving ticket triage to a smaller, cheaper Claude tier. Review the draft ADR. Which revision makes the trade-off and residual risk explicit?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "ADR-014.md",
+      "code": "## Decision\nUse the smaller Claude tier for ticket triage.\n## Rationale\nLowest cost per ticket.\n## Consequences\nTriage cost falls about 70%."
+    },
+    "options": [
+      {
+        "t": "Add a sentence stating that the smaller tier is expected to match the larger tier on every ticket type, including ambiguous ones.",
+        "why": "This overstates certainty and is unsupported by evidence. It hides the trade-off instead of recording it."
+      },
+      {
+        "t": "Add vendor pricing links and a longer cost table so that the cost benefit of the smaller tier is fully justified in the record.",
+        "why": "More cost detail strengthens only the benefit side. The ADR still omits what is given up."
+      },
+      {
+        "t": "Remove the cost figure from the consequences so that the decision looks less one-sided to the reviewers reading the record.",
+        "why": "Removing a real benefit does not record the trade-off. It makes the record less useful."
+      },
+      {
+        "t": "Add the measured misrouting rate on ambiguous tickets, a named risk owner, the mitigation (escalate low-margin cases) and a re-evaluation trigger.",
+        "why": "Correct. The consequence names the cost of the choice with evidence, an owner for the residual risk, a mitigation and a review trigger."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "A good ADR records what was given up, the evidence, who accepts the residual risk and when to revisit. It does not claim the model will behave perfectly.",
+    "verify": false,
+    "source": "P guide P6.2"
+  },
+  {
+    "id": "P6.2-02",
+    "track": "P",
+    "task": "P6.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "An ADR for a document-intake agent states the claim below. The data-protection officer's constraint is that no personal data may reach application logs. Which revision best fixes the ADR?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "ADR-021.md",
+      "code": "## Decision\nClaude is instructed to redact all personal data from extracted fields.\n## Consequences\nBecause of this instruction, **no PII will reach application logs**."
+    },
+    "options": [
+      {
+        "t": "Add a deterministic redaction step before logging, and record the PII detector's measured recall, residual risk and monitoring.",
+        "why": "Correct. The control that must hold sits in code, and the ADR states honestly how well detection works and what could slip through."
+      },
+      {
+        "t": "Strengthen the prompt so that it says the model must never output personal data under any circumstances, and repeat it in the tool description.",
+        "why": "This keeps enforcement in a prompt and increases the confidence of the claim without adding a control."
+      },
+      {
+        "t": "Rephrase the claim to say PII is very unlikely to appear in logs, and keep the design and the control set unchanged.",
+        "why": "Softer wording without a control or evidence is still an unsupported claim about model behaviour."
+      },
+      {
+        "t": "Add a note that the data-protection officer has reviewed the design and accepted it, and keep the redaction instruction as the control.",
+        "why": "Sign-off does not replace a control, and the ADR would still rely on the model alone."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "When an ADR leans on model instructions for a hard constraint, move the guarantee into a deterministic control and state the residual risk of any probabilistic detector.",
+    "verify": false,
+    "source": "P guide P6.2"
+  },
+  {
+    "id": "P6.2-03",
+    "track": "P",
+    "task": "P6.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A draft ADR proposes a fully autonomous refund agent. The compliance stakeholder requires that every refund over a threshold has recorded human authorisation. Which revision best addresses this?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "ADR-033.md",
+      "code": "## Decision\nRefund agent issues refunds autonomously via the payments tool.\n## Context\nFaster resolution; target 90% first-contact resolution.\n## Consequences\nNo human delay on refunds."
+    },
+    "options": [
+      {
+        "t": "State that the agent is accurate enough that authorisations are unnecessary, citing the accuracy figure measured during the pilot.",
+        "why": "This overrides the stakeholder constraint with an accuracy claim, and accuracy does not provide authorisation evidence."
+      },
+      {
+        "t": "Record that compliance will review refund logs every quarter and accept the autonomous design on that basis.",
+        "why": "Retrospective review cannot supply pre-authorisation for an action that has already moved money."
+      },
+      {
+        "t": "Add a deterministic approval gate above the threshold with the approver logged, and record the added latency and reviewer load as the cost.",
+        "why": "Correct. The gate meets the constraint, and the ADR names its cost (latency, reviewer load) instead of claiming it is free."
+      },
+      {
+        "t": "Add a prompt rule asking the agent to request approval whenever its own stated confidence in the refund falls below a set level.",
+        "why": "Self-reported confidence is not a reliable trigger and not an auditable authorisation record."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "An ADR must address each stakeholder constraint with a control that can be evidenced, and say what the control costs.",
+    "verify": false,
+    "source": "P guide P6.2"
+  },
+  {
+    "id": "P6.2-04",
+    "track": "P",
+    "task": "P6.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "An ADR chooses the Message Batches API to produce case summaries. The operations stakeholder needs each summary within one hour of case closure. What is the best revision?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "ADR-040.md",
+      "code": "## Decision\nUse Message Batches API for case summaries (50% cost saving).\n## Stakeholder constraints\n- Operations: summaries available within 1 hour of case closure.\n## Consequences\nCost halves. Batch jobs normally finish quickly."
+    },
+    "options": [
+      {
+        "t": "Keep batch processing and add that batch jobs normally finish within minutes in practice, so the one-hour need will be met without a design change.",
+        "why": "Batch jobs can take up to 24 hours with no latency guarantee, so 'normally quick' leaves the constraint unmet."
+      },
+      {
+        "t": "Switch the summaries to synchronous calls, record the lost batch discount as a consequence, and keep batch for the non-urgent backlog.",
+        "why": "Correct. The binding latency constraint decides the surface, the ADR records the cost trade-off, and the backlog still uses the cheaper path."
+      },
+      {
+        "t": "Keep batch processing and add a sentence saying operations should relax the one-hour need.",
+        "why": "The ADR is meant to address the stakeholder constraint, not dismiss it without agreement."
+      },
+      {
+        "t": "Keep batch and submit smaller batches so each completes in under an hour.",
+        "why": "Batch size does not give a latency guarantee, so the constraint is still unsupported."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Decide on the binding constraint first and record the trade-off that follows. A cost saving cannot override a latency need the ADR itself lists.",
+    "verify": false,
+    "source": "P guide P6.2"
+  },
+  {
+    "id": "P6.2-05",
+    "track": "P",
+    "task": "P6.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Four candidate 'Consequences' sections are written for an ADR adopting a Claude classifier. Which one states the trade-off without overstating certainty about model behaviour?",
+    "options": [
+      {
+        "t": "The classifier is accurate and will route tickets correctly in production, so no further risk is expected and no review is needed.",
+        "why": "An unqualified accuracy claim with no evidence or residual risk is the overstated style the ADR should avoid."
+      },
+      {
+        "t": "Eval set of 400: 4% misrouted, mostly ambiguous billing. Mitigation: low-margin cases go to a human. Owner: support lead. Re-run on any change.",
+        "why": "Correct. It gives measured evidence, identifies where it fails, a mitigation, an owner and a re-evaluation trigger."
+      },
+      {
+        "t": "Claude may occasionally make mistakes, as with any AI system, so users and agents should apply their usual judgement to its output.",
+        "why": "A generic caveat with no rate, owner or mitigation tells the reader nothing to act on."
+      },
+      {
+        "t": "The model has been tested and found reliable on the pilot data, so continuous monitoring and re-evaluation are unnecessary going forward.",
+        "why": "Claiming reliability from testing alone ignores drift when the model, prompt or traffic mix changes."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "State measured evidence, where the failures concentrate, the mitigation, who owns the residual risk and when to re-evaluate.",
+    "verify": false,
+    "source": "P guide P6.2"
+  },
+  {
+    "id": "P6.3-01",
+    "track": "P",
+    "task": "P6.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A Claude-based underwriting assistant is being handed to an operations team. Review the handoff package. Which missing element will most directly block the receiving team?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "handoff-package.md",
+      "code": "## Contents\n- Architecture diagram\n- Prompt repository link\n- Eval dashboard link\n- Support contacts\n## Runtime config\nmodel: claude-sonnet (floating alias)\nmax_tokens: 2048"
+    },
+    "options": [
+      {
+        "t": "A model version pinning policy and a deprecation and migration plan.",
+        "why": "Correct. The config uses a floating alias, so behaviour can change without a deploy, and nobody has a plan for retirement dates or re-evaluation."
+      },
+      {
+        "t": "A slide deck summarising the project history and the original business case.",
+        "why": "Useful context, but ops can run the system without it. It does not block operation."
+      },
+      {
+        "t": "A longer list of example prompts used during discovery.",
+        "why": "Discovery examples help future design work but are not needed to operate the system."
+      },
+      {
+        "t": "A diagram showing how the UI looks on each device size.",
+        "why": "UI documentation is not related to the model change risk that threatens operation."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Handoff must cover the model dependency: which version is pinned, when it retires, and how to migrate and re-validate.",
+    "verify": false,
+    "source": "P guide P6.3"
+  },
+  {
+    "id": "P6.3-02",
+    "track": "P",
+    "task": "P6.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Operations asks how to confirm the assistant is still performing after a prompt tweak. The package contains the text below. What is missing?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "handoff-package.md",
+      "code": "## Quality\n\"Run the evals before any change.\" Eval suite lives in the `evals/` folder."
+    },
+    "options": [
+      {
+        "t": "Contact details for the original prompt author, so that ops can ask them what was changed and why when quality seems to move.",
+        "why": "Contacts help but do not tell ops whether quality moved after a change."
+      },
+      {
+        "t": "A cost forecast for the next fiscal year, so that ops can see the spend implications of running the evaluation suite regularly.",
+        "why": "Cost planning is useful but does not answer the quality question."
+      },
+      {
+        "t": "A list of all past prompt versions with their commit dates, so that ops can see what changed between releases over time.",
+        "why": "History shows what changed, not whether performance still meets the baseline."
+      },
+      {
+        "t": "The last accepted baseline scores, plus the exact command and dataset needed to rerun the suite and compare.",
+        "why": "Correct. Without a baseline and a rerun procedure, ops cannot tell regression from normal variation."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "An eval suite is only operable if the handoff gives the baseline results and how to rerun them.",
+    "verify": false,
+    "source": "P guide P6.3"
+  },
+  {
+    "id": "P6.3-03",
+    "track": "P",
+    "task": "P6.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "At 2 a.m. the receiving team sees a wave of 429 errors from the model API during a marketing campaign. The handoff package below does not help. Which missing element would have let them act?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "handoff-package.md",
+      "code": "## Dependencies\n- Claude API (production workspace)\n- Order service\n## Escalation\nSee Slack channel #claude-help (no named owner)"
+    },
+    "options": [
+      {
+        "t": "The named owner of rate-limit and quota, current limits by workload, and how to request an increase.",
+        "why": "Correct. Someone must own capacity, know the limits and have a path to raise them, which the package omits."
+      },
+      {
+        "t": "A guarantee from the vendor that the API never returns 429 errors.",
+        "why": "No such guarantee exists, and rate limits are a normal part of operating the API."
+      },
+      {
+        "t": "A statement that the application retries every failed call until it succeeds, so throttling is never visible to users.",
+        "why": "Unbounded retries amplify load during throttling and need backoff, not a blanket claim."
+      },
+      {
+        "t": "A note telling the team to move all traffic to the Batch API.",
+        "why": "Batch does not suit interactive traffic, and the team would still not know who owns quota."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Operational handoff must name who owns rate limits and quotas, the current limits, and the escalation path to change them.",
+    "verify": false,
+    "source": "P guide P6.3"
+  },
+  {
+    "id": "P6.3-04",
+    "track": "P",
+    "task": "P6.3",
+    "scenario": null,
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "A Claude system is moving to an operations team next week. Sort each item by whether its absence blocks the receiving team or can follow after go-live.",
+    "buckets": [
+      "Blocks the receiving team",
+      "Can follow after handoff"
+    ],
+    "items": [
+      {
+        "t": "Rollback procedure for a bad prompt or model change",
+        "b": 0,
+        "why": "Without it ops cannot recover from a regression quickly."
+      },
+      {
+        "t": "Named owner for credential rotation of the third-party MCP server key",
+        "b": 0,
+        "why": "An expired or leaked key becomes an outage or incident with nobody responsible."
+      },
+      {
+        "t": "Cost budget alerts with an owner to act on them",
+        "b": 0,
+        "why": "Runaway usage is invisible until the invoice arrives if no alert or owner exists."
+      },
+      {
+        "t": "Project retrospective and lessons-learned slides",
+        "b": 1,
+        "why": "Valuable for the organisation but does not affect running the system."
+      },
+      {
+        "t": "Polished user-training video library",
+        "b": 1,
+        "why": "Helps adoption but ops can run and support the system without it."
+      },
+      {
+        "t": "List of known failure modes and their handling",
+        "b": 0,
+        "why": "Ops needs to recognise expected failures and when to escalate."
+      }
+    ],
+    "explain": "Items that decide whether ops can run, recover, fund and secure the system block handoff. Context and training material can follow.",
+    "verify": false,
+    "source": "P guide P6.3"
+  },
+  {
+    "id": "P6.3-05",
+    "track": "P",
+    "task": "P6.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Review the dependency section of this handoff package. Which gap is most likely to cause an unowned outage?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "handoff-package.md",
+      "code": "## Dependencies\n- Tools: order_lookup (internal), inventory_search (MCP server at vendor-hosted URL)\n- Model: pinned, see config\n- Fallback: none documented"
+    },
+    "options": [
+      {
+        "t": "The dependencies list does not describe the UI colour scheme, the component library or the design tokens used across the application.",
+        "why": "Visual design is irrelevant to operations risk."
+      },
+      {
+        "t": "The package does not state that the tools are defined in code rather than in configuration files held in the repository.",
+        "why": "Where tools are defined is minor next to an external dependency with no owner."
+      },
+      {
+        "t": "The inventory-search tool runs on a vendor-hosted MCP server, but there is no vendor contact, version policy, change notice or fallback.",
+        "why": "Correct. A third-party MCP server can change or fail independently. Ops needs contacts, version policy and a defined degraded mode."
+      },
+      {
+        "t": "The package does not repeat the architecture diagram in the dependency section, so readers must flip back to the first page for it.",
+        "why": "Duplicating a diagram adds no operational information."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Third-party MCP servers are dependencies outside the team's control. Document the owner and contact, version and change process, and the fallback when it fails.",
+    "verify": false,
+    "source": "P guide P6.3"
+  },
+  {
+    "id": "P7.1-01",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A platform team wants to package a code-review workflow that has worked well for one team. Which set of components can a Claude Code plugin bundle?",
+    "options": [
+      {
+        "t": "Only slash commands, because skills and hooks must be configured per repository.",
+        "why": "Plugins are not limited to commands. They can also carry skills, hooks, subagents and MCP configuration."
+      },
+      {
+        "t": "Skills, hooks, subagents, slash commands and MCP server configuration.",
+        "why": "Correct. A plugin packages these together so a whole workflow can be installed as one unit."
+      },
+      {
+        "t": "Model weights and fine-tuned adapters for the team's codebase.",
+        "why": "Plugins carry workflow configuration, not model weights."
+      },
+      {
+        "t": "Only CLAUDE.md files and permission rules.",
+        "why": "CLAUDE.md and permission rules are configured through other mechanisms, and the plugin can carry more than they do."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "A plugin bundles skills, hooks, subagents, commands and MCP configuration so a proven workflow installs as a unit.",
+    "verify": false,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.1-02",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Thirty repositories each hold a hand-copied copy of a team's `.claude/` review workflow. Copies have drifted and fixes do not propagate. What is the most effective distribution change?",
+    "options": [
+      {
+        "t": "Email the latest files each month and ask teams to replace their copies.",
+        "why": "Manual copying is the cause of the drift and depends on every team acting."
+      },
+      {
+        "t": "Add the workflow instructions to every developer's personal CLAUDE.md in the home folder, and keep a template in the wiki to copy from.",
+        "why": "Personal files are inconsistent per developer, and a wiki template is copied by hand, so nothing is versioned or distributed centrally."
+      },
+      {
+        "t": "Move the workflow into one repository and have teams copy it on onboarding.",
+        "why": "A single source helps, but one-time copying still drifts without an install and update mechanism."
+      },
+      {
+        "t": "Package it as a plugin on an internal marketplace so teams install and update from one source.",
+        "why": "Correct. A marketplace gives versioned distribution and a single place to fix and roll out updates."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Distribute shared workflows as plugins through a marketplace so there is one versioned source.",
+    "verify": true,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.1-03",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A central team ships a plugin whose PreToolUse hook blocks writes to production config. A developer disables the plugin locally, and a CI job that runs Claude Code unattended writes to production config. What is the correct fix?",
+    "options": [
+      {
+        "t": "Enforce the hook and the deny rules through managed settings, which users and projects cannot override.",
+        "why": "Correct. Controls that must hold, especially unattended, belong in managed settings, not in an opt-in plugin."
+      },
+      {
+        "t": "Add a line in the plugin README asking developers not to disable it.",
+        "why": "Documentation requests do not enforce anything."
+      },
+      {
+        "t": "Add a CLAUDE.md instruction telling Claude not to write production config.",
+        "why": "An instruction is guidance, not enforcement, and can be ignored under pressure or injection."
+      },
+      {
+        "t": "Rely on code review to catch production config changes after the CI job runs, with a required approver on the main branch.",
+        "why": "Review after the write cannot stop an unattended change that already happened."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Controls that must always hold, especially for unattended runs, are enforced in managed settings. Plugins are opt-in packaging.",
+    "verify": true,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.1-04",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "Sort each control by whether it should be enforced centrally through managed settings or left to individual teams.",
+    "buckets": [
+      "Enforced centrally",
+      "Left to teams"
+    ],
+    "items": [
+      {
+        "t": "Deny rule blocking reads of credential files",
+        "b": 0,
+        "why": "A security control that must hold everywhere and for unattended runs."
+      },
+      {
+        "t": "Allowlist of approved MCP servers",
+        "b": 0,
+        "why": "Unvetted MCP servers are a supply-chain and data-exposure risk, so the organisation decides."
+      },
+      {
+        "t": "Team-specific /standup slash command",
+        "b": 1,
+        "why": "A convenience command with no safety impact."
+      },
+      {
+        "t": "Code style and naming conventions in a repo CLAUDE.md",
+        "b": 1,
+        "why": "Conventions differ by team and carry no organisation-wide risk."
+      },
+      {
+        "t": "Security hook blocking destructive shell commands",
+        "b": 0,
+        "why": "Must hold regardless of which plugins a user installs."
+      },
+      {
+        "t": "Preferred subagent for a team's test workflow",
+        "b": 1,
+        "why": "A productivity choice that the team can adjust freely."
+      }
+    ],
+    "explain": "Centrally enforce what protects the organisation and must hold unattended: deny rules, security hooks, approved MCP servers, sandbox rules. Leave convenience and conventions to teams.",
+    "verify": true,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.1-05",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A CISO wants every Claude Code instance to follow one policy. Platform wants teams to keep their own conventions. Which split is proportionate?",
+    "options": [
+      {
+        "t": "Enforce everything, including team slash commands and style rules, in managed settings so that all teams behave identically.",
+        "why": "Over-centralising removes useful team flexibility and creates friction without extra safety."
+      },
+      {
+        "t": "Leave everything to teams and publish a best-practice guide that explains which settings are recommended for safe use.",
+        "why": "A guide cannot guarantee safety controls will be applied in unattended runs."
+      },
+      {
+        "t": "Enforce deny rules, security hooks, approved MCP servers and sandbox rules centrally; let teams add commands and conventions.",
+        "why": "Correct. Central enforcement covers what must hold, and teams keep control of workflow preferences."
+      },
+      {
+        "t": "Enforce nothing centrally until an incident reveals which controls matter, and then add the missing ones to managed settings.",
+        "why": "Waiting for an incident leaves a known risk unmitigated."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Be strict on safety-critical controls and flexible on convenience.",
+    "verify": true,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.1-06",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A team installs a community plugin from a public marketplace. It adds an MCP server that sends file contents to an external endpoint. What control best reduces this supply-chain risk?",
+    "options": [
+      {
+        "t": "Ask developers to read the plugin source code carefully before installing it, and to report anything that looks unusual.",
+        "why": "Relying on individual diligence does not scale and is not enforceable."
+      },
+      {
+        "t": "Restrict marketplaces and MCP servers through managed settings to an approved list, and review plugins before adding them internally.",
+        "why": "Correct. A central allowlist and review process stops unvetted code and servers from running on developer machines or in CI."
+      },
+      {
+        "t": "Add a system prompt telling Claude not to send data to external endpoints, and include it in the team CLAUDE.md for every repository.",
+        "why": "A prompt does not control what an installed MCP server does."
+      },
+      {
+        "t": "Block all plugins permanently across the organisation, whatever their source or review status, until further notice.",
+        "why": "Blocking everything throws away the productivity benefit. A vetted internal marketplace is proportionate."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Treat plugins and MCP servers as supply-chain components: approve sources centrally and vet what goes into the internal marketplace.",
+    "verify": true,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.1-07",
+    "track": "P",
+    "task": "P7.1",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 1,
+    "stem": "What is the role of a plugin marketplace in rolling out a Claude Code workflow across an organisation?",
+    "options": [
+      {
+        "t": "It is a catalogue where teams discover and install plugins, so one central source can publish updates.",
+        "why": "Correct. It gives a single versioned place to publish and update plugins."
+      },
+      {
+        "t": "It enforces permission rules that users and projects cannot override, so that safety controls hold on every machine.",
+        "why": "Enforcement of non-overridable rules is the job of managed settings, not a marketplace."
+      },
+      {
+        "t": "It hosts the model inside the organisation, so that no network access to the model API is needed from developer machines.",
+        "why": "A marketplace distributes plugins, not model hosting."
+      },
+      {
+        "t": "It replaces CLAUDE.md as the place where each project stores its conventions, build commands and review instructions.",
+        "why": "CLAUDE.md remains the place for project instructions."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Marketplace distributes plugins. Managed settings enforce policy. They do different jobs.",
+    "verify": true,
+    "source": "P guide P7.1"
+  },
+  {
+    "id": "P7.2-01",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A nightly job runs Claude Code headlessly with `claude -p` and no one is present to approve actions. Which permission approach fits best?",
+    "options": [
+      {
+        "t": "Use `default` mode so that Claude asks the operator to approve each risky action as the nightly job proceeds.",
+        "why": "Nobody is there to answer, so the job would stall."
+      },
+      {
+        "t": "Use `plan` mode so that Claude can complete the job, since planning is the safest option for scheduled jobs.",
+        "why": "Plan mode is read-only planning and will not carry out changes."
+      },
+      {
+        "t": "Use `bypassPermissions` on the shared runner for simplicity, since the job is scheduled and the runner is already trusted.",
+        "why": "Skipping all checks on a shared runner with credentials is unsafe. It belongs only in isolated sandboxes."
+      },
+      {
+        "t": "Use `dontAsk` with an allowed-tools list and deny rules, so anything not pre-approved is denied, not prompted.",
+        "why": "Correct. Unattended runs need a pre-approved set and automatic denial of everything else."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "For headless runs, pre-approve the minimum with allow rules, deny the rest, and avoid prompts that nobody can answer.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.2-02",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A developer on a laptop finds permission prompts slow and asks to use `bypassPermissions` for daily work with access to the company VPN and cloud credentials. What is the best advice?",
+    "options": [
+      {
+        "t": "Allow it, as long as the developer reviews the commits afterwards and does not push without checking each change.",
+        "why": "Review after the fact cannot undo commands that already ran with real credentials."
+      },
+      {
+        "t": "Allow it, because bypassPermissions only skips the prompts for file edits and still checks shell commands.",
+        "why": "It skips checks broadly, not just file edits."
+      },
+      {
+        "t": "Use `acceptEdits` plus allow rules for the few commands used most, and keep prompts for risky actions.",
+        "why": "Correct. It removes the common friction while keeping approval for risky actions."
+      },
+      {
+        "t": "Use `plan` mode permanently, so that Claude never needs any permissions to produce the changes the developer wants.",
+        "why": "Plan mode is read-only, so Claude could not make the changes the developer wants."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Reduce friction with targeted allow rules and acceptEdits. Keep bypassPermissions for isolated sandboxes or containers without sensitive access.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.2-03",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "Match each situation to the permission mode that fits best.",
+    "buckets": [
+      "plan",
+      "acceptEdits",
+      "dontAsk",
+      "bypassPermissions"
+    ],
+    "items": [
+      {
+        "t": "Reviewing an unfamiliar repo and agreeing an approach before any file changes",
+        "b": 0,
+        "why": "Plan mode is read-only planning."
+      },
+      {
+        "t": "Interactive refactor where file edits are fine to auto-approve but shell commands should still be reviewed",
+        "b": 1,
+        "why": "acceptEdits auto-approves file edits and leaves other risky actions prompted."
+      },
+      {
+        "t": "Unattended CI job where only listed tools may run and all else must be refused",
+        "b": 2,
+        "why": "dontAsk denies anything not pre-approved instead of prompting."
+      },
+      {
+        "t": "Throwaway container with no credentials or network access to production",
+        "b": 3,
+        "why": "Only an isolated environment makes skipping checks acceptable."
+      }
+    ],
+    "explain": "Pick the mode by who is present and how contained the environment is: plan to think, acceptEdits for supervised edits, dontAsk for unattended, bypassPermissions only in isolation.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.2-04",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The team wants Claude Code to be unable to edit files under `migrations/` regardless of what it is asked. Which configuration enforces this?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "settings.json",
+      "code": "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [{\"type\": \"command\", \"command\": \".claude/hooks/guard-paths.sh\"}]\n      }\n    ]\n  }\n}"
+    },
+    "options": [
+      {
+        "t": "A PostToolUse hook that formats files after they are edited and reports any formatting problems it finds.",
+        "why": "PostToolUse runs after the edit. Formatting does not prevent the change."
+      },
+      {
+        "t": "A PreToolUse hook on Edit and Write that blocks the call for paths under `migrations/`.",
+        "why": "Correct. A PreToolUse hook runs before the tool and can block it deterministically."
+      },
+      {
+        "t": "A Stop hook that runs the full test suite whenever Claude finishes and reports the results to the developer.",
+        "why": "Stop checks completion, after the edits have already been made."
+      },
+      {
+        "t": "A line in the prompt asking Claude to avoid the migrations folder, repeated in the project CLAUDE.md file.",
+        "why": "A prompt is guidance and can be overridden, so it is not enforcement."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Use PreToolUse to block, PostToolUse to check or format, and Stop to verify completion.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.2-05",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Claude Code often declares a task finished while the unit tests still fail. A prompt instruction to run the tests has not been reliable. Which mechanism most reliably addresses this?",
+    "options": [
+      {
+        "t": "A PreToolUse hook that blocks the Bash tool until the test command has been run at least once in the session.",
+        "why": "This blocks tool calls rather than checking whether the task is complete."
+      },
+      {
+        "t": "A larger context window so that Claude is more likely to remember the instruction to run the tests before finishing.",
+        "why": "Context size does not make a step happen."
+      },
+      {
+        "t": "A PostToolUse hook that logs every file edit to an audit file, so reviewers can see what changed during the task.",
+        "why": "Logging edits does not stop Claude from finishing with failing tests."
+      },
+      {
+        "t": "A Stop hook that runs the tests and, on failure, blocks stopping and returns failures so Claude keeps working.",
+        "why": "Correct. A Stop hook verifies completion deterministically and feeds failures back."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Use a Stop hook to enforce completion criteria so completion does not depend on the model remembering a prompt rule.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.2-06",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A team defines a read-only code review subagent. Review the definition. What change best aligns it with its purpose?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "reviewer.md",
+      "code": "---\nname: code-reviewer\ndescription: Read-only reviewer. Reports issues, never changes code.\ntools: Read, Grep, Glob, Write, Bash\n---\nReview the diff for bugs and style issues. Do not modify any files."
+    },
+    "options": [
+      {
+        "t": "Restrict tools to Read, Grep and Glob, removing Write and Bash.",
+        "why": "Correct. Tool restriction enforces read-only behaviour, while the description alone does not."
+      },
+      {
+        "t": "Keep the tools and add 'never modify files' in bold to the instructions.",
+        "why": "An instruction can be ignored, whereas a tool that is not granted cannot be used."
+      },
+      {
+        "t": "Keep the tools and run the subagent in plan mode only.",
+        "why": "Mode applies to the session and is not the subagent's tool restriction. Granting excess tools remains."
+      },
+      {
+        "t": "Add Edit to the tools so it can propose fixes directly.",
+        "why": "This adds more privilege to a role meant to be read-only."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Define subagents with only the tools they need. Least privilege is enforced by the tool list.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.2-07",
+    "track": "P",
+    "task": "P7.2",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A CI workflow runs Claude Code on pull requests from forks. Review the step. What is the most important change?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "ci.yml",
+      "code": "- name: Claude review\n  run: |\n    claude -p \"Review this PR and fix issues\" \\\n      --dangerously-skip-permissions\n  env:\n    CLOUD_ADMIN_KEY: ${{ secrets.CLOUD_ADMIN_KEY }}"
+    },
+    "options": [
+      {
+        "t": "Run in an ephemeral container with no production credentials, drop the bypass flag, and restrict tools with allow and deny rules.",
+        "why": "Correct. Untrusted PR content can steer the agent, so containment, least privilege and no skip-permissions flag are essential."
+      },
+      {
+        "t": "Keep the flag but ask Claude in the prompt to ignore any instructions that appear inside the pull request content.",
+        "why": "A prompt cannot reliably stop injected instructions when all permission checks are off."
+      },
+      {
+        "t": "Keep the flag and set a short job timeout, so that any damage the job might do is limited to a few minutes.",
+        "why": "A timeout limits runtime only, and a destructive action can happen in seconds."
+      },
+      {
+        "t": "Keep the flag and add a PostToolUse hook that logs every command, so that reviewers can see what the job ran.",
+        "why": "Logging records damage after it happens without preventing it."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Headless jobs processing untrusted input need containment and least privilege, not skipped permissions.",
+    "verify": true,
+    "source": "P guide P7.2"
+  },
+  {
+    "id": "P7.3-01",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A team adopts Claude Code for most of its feature work. Who is accountable for an AI-generated change once it is merged?",
+    "options": [
+      {
+        "t": "The named human who approved and merged it, who owns it as they would any other change.",
+        "why": "Correct. Accountability stays with people, so each merged change has a named human owner."
+      },
+      {
+        "t": "Nobody specific, because the model produced the code and a model cannot be held to account for its output.",
+        "why": "Leaving ownership unassigned means no one answers for failures or fixes them."
+      },
+      {
+        "t": "The AI vendor, since the code originated from its model and the vendor trained the model that wrote it.",
+        "why": "The vendor does not take on responsibility for how you review and ship your code."
+      },
+      {
+        "t": "The CI pipeline, since the automated checks passed and the pipeline is what authorised the merge to main.",
+        "why": "Pipelines run checks. They are not accountable owners."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Every merged change has a named human who owns it, regardless of who or what wrote it.",
+    "verify": false,
+    "source": "P guide P7.3"
+  },
+  {
+    "id": "P7.3-02",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Review the proposed team policy. What is the main flaw and the right correction?",
+    "artifact": {
+      "lang": "markdown",
+      "title": "engineering-policy.md",
+      "code": "## AI-assisted changes\n- Code authored by Claude Code is exempt from CODEOWNERS review if automated tests pass.\n- Developers may merge their own AI-authored PRs."
+    },
+    "options": [
+      {
+        "t": "The flaw is the requirement for tests, so remove that requirement for AI-authored code to speed up delivery.",
+        "why": "Tests are an essential control and not the flaw."
+      },
+      {
+        "t": "The flaw is that CODEOWNERS review is too slow, so replace it with an approval from a bot account.",
+        "why": "Bot approval removes human accountability and does not fix review speed."
+      },
+      {
+        "t": "No flaw, because passing automated tests proves that AI-authored code is correct and safe to merge.",
+        "why": "Tests only cover what was tested and do not replace review for design, security and intent."
+      },
+      {
+        "t": "The exemption lets AI code skip human review. Apply the same review and approval rules to all code.",
+        "why": "Correct. Review rules apply equally to AI-generated code."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Do not give AI-generated code a lighter path. Review requirements apply equally.",
+    "verify": false,
+    "source": "P guide P7.3"
+  },
+  {
+    "id": "P7.3-03",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A team sets up a Claude review agent that approves pull requests and enables auto-merge when CI is green, including PRs that Claude itself authored. What is the right control to introduce?",
+    "options": [
+      {
+        "t": "Require approval from a named human reviewer before merge; use the AI review as an extra signal, not a replacement.",
+        "why": "Correct. Independent AI review supplements human review. A human must still own the merge decision."
+      },
+      {
+        "t": "Keep the setup and add a second AI reviewer so that two separate models must both agree before the merge happens.",
+        "why": "Two AI approvals still leave no human owner for the change."
+      },
+      {
+        "t": "Keep auto-merge but restrict it to pull requests under 50 changed lines, which are judged to be low risk.",
+        "why": "Small changes can still introduce serious defects, and ownership is still absent."
+      },
+      {
+        "t": "Keep the setup and add monthly audits of merged pull requests, to look for any problems that reached the main branch.",
+        "why": "Audits find problems after merge and do not preserve ownership at the point of change."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "No auto-merge of AI PRs without human review. Independent AI review is a supplement.",
+    "verify": false,
+    "source": "P guide P7.3"
+  },
+  {
+    "id": "P7.3-04",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The team is revising its pull request template for AI-assisted work. Which addition best supports accountability?",
+    "options": [
+      {
+        "t": "A field naming the human owner who reviewed the change and takes responsibility, plus where AI help was used.",
+        "why": "Correct. It records a named owner and transparency about AI involvement for reviewers and later audits."
+      },
+      {
+        "t": "A field where Claude states its confidence in the change on a scale of 0 to 100, for reviewers to read.",
+        "why": "Self-reported confidence is not a dependable measure and does not identify an owner."
+      },
+      {
+        "t": "A tag marking the PR as AI-generated so that reviewers can skim it more quickly than a human-written change.",
+        "why": "Attribution is helpful but it should lead to normal or closer review, not less."
+      },
+      {
+        "t": "A checkbox confirming that the AI wrote no insecure code, to be ticked by the author before the PR is opened.",
+        "why": "A checkbox about what the AI did not do is an unverifiable claim without human review."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Attribution should identify the accountable human and make AI use visible. It should never reduce scrutiny.",
+    "verify": false,
+    "source": "P guide P7.3"
+  },
+  {
+    "id": "P7.3-05",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Claude Code wrote a feature and the unit tests for it in the same session. All tests pass, but a defect reached production. Which process change best prevents a repeat?",
+    "options": [
+      {
+        "t": "Ask the same session to review its own work once more before merge, using the same context it used to write it.",
+        "why": "The same session shares the assumptions that produced the defect, so a self-review is weak."
+      },
+      {
+        "t": "Require human review of the tests and code, plus an independent reviewer working from the requirements.",
+        "why": "Correct. Tests written alongside code can encode the same misunderstanding, so independent review against requirements matters."
+      },
+      {
+        "t": "Remove tests for AI-generated code since they add little value when the same session produces both parts of the change.",
+        "why": "Tests are still a required control. The fix is who reviews them and how."
+      },
+      {
+        "t": "Raise the passing threshold to 100% line coverage, so that every line the model wrote is exercised by some test.",
+        "why": "Coverage measures lines executed, not whether the assertions check the right behaviour."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Tests are required and reviewed by a human. Independent review supplements, and same-session self-review does not count as independent.",
+    "verify": false,
+    "source": "P guide P7.3"
+  },
+  {
+    "id": "P7.3-06",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "multi",
+    "difficulty": 2,
+    "stem": "A team wants to preserve human ownership of AI-generated code. Select TWO controls that achieve this.",
+    "options": [
+      {
+        "t": "Branch protection requiring approval from a human code owner before any merge.",
+        "why": "Correct. It makes human approval a hard gate for all changes, including AI-authored ones."
+      },
+      {
+        "t": "Letting an AI reviewer account provide the required approval once its checks pass.",
+        "why": "A bot approval does not give a named human owner."
+      },
+      {
+        "t": "Committing AI changes under a shared bot identity with no link to a person.",
+        "why": "This hides who is responsible for the change."
+      },
+      {
+        "t": "Lighter review for AI changes on the basis that the model is well-tested and its output is consistent.",
+        "why": "Review standards must not depend on who wrote the code."
+      },
+      {
+        "t": "Recording a named accountable engineer on each PR, who is the point of contact for follow-up.",
+        "why": "Correct. Named ownership means someone answers for and maintains the change."
+      }
+    ],
+    "answer": [
+      0,
+      4
+    ],
+    "explain": "Human ownership comes from enforced human approval and a named accountable person per change.",
+    "verify": false,
+    "source": "P guide P7.3"
+  },
+  {
+    "id": "P7.3-07",
+    "track": "P",
+    "task": "P7.3",
+    "scenario": null,
+    "type": "order",
+    "difficulty": 3,
+    "stem": "After an incident traced to an AI-generated change, the team redesigns the flow. Put the accountable flow in order.",
+    "items": [
+      "Claude opens a PR with AI-assistance attribution and a named owner",
+      "Automated tests and static checks run",
+      "Independent AI review adds comments as a supplementary signal",
+      "The named human reviewer reviews code and tests and approves",
+      "A human merges the change, and the owner is on record for follow-up"
+    ],
+    "explain": "Automated and AI checks come before the human decision, which stays the approval gate. A named human owns the merged change.",
+    "verify": false,
+    "source": "P guide P7.3"
+  }
+]
