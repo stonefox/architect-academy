@@ -1,0 +1,1107 @@
+[
+ {
+  "id": "F1.1-81",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A team built a codebase-explainer as a fixed script: Grep for the symbol, Read the first three matching files, then ask Claude to summarise. It works on tidy modules but gives thin answers on legacy code, where the real definition is often reached through dynamic imports or config files that the script never opens. The team wants the tool to follow the evidence wherever it leads. Which change fits best?",
+  "options": [
+   {
+    "t": "Add more if/else branches to the script for dynamic imports, config-driven loading and re-exports, so each known legacy pattern has its own fixed tool sequence.",
+    "why": "Each branch covers only a pattern someone already knew about. The next unfamiliar structure falls through the same way, and the branches keep growing."
+   },
+   {
+    "t": "Lengthen the fixed pipeline to ten steps (Grep, Read, Grep for imports, Read configs and so on) so more files are always opened.",
+    "why": "Opening more files in a set order still ignores what was found. It adds cost on easy modules and still misses files the script never lists."
+   },
+   {
+    "t": "Run the tool as a loop where Claude picks the next tool call from what each result shows, continuing until it returns an end_turn.",
+    "why": "Claude can follow an import chain or open a config file because the previous result pointed there. The path is chosen from context, not scripted."
+   },
+   {
+    "t": "Add a classifier that labels each query as simple or legacy and sends it to one of two fixed pipelines.",
+    "why": "Routing between two scripts is a decision tree with an extra model call. Both pipelines still cannot react to what a tool result reveals mid-investigation."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "In an agentic loop the model decides the next tool call from the conversation so far. Pre-configured trees and fixed sequences only cover paths their authors anticipated.",
+  "verify": false,
+  "source": "F guide 1.1",
+  "decider": "Next step depends on prior results. Extra branches would also cover more cases, but only ones already anticipated, so unfamiliar legacy structures still fail."
+ },
+ {
+  "id": "F1.1-82",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S1",
+  "type": "bucket",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "Sort each statement by the style of decision-making it describes in a support agent.",
+  "explain": "Model-driven loops let Claude choose the next tool from context; pre-configured sequences fix the order in code, which is predictable but cannot adapt.",
+  "verify": false,
+  "source": "F guide 1.1",
+  "decider": "Who chooses the next step. A fixed sequence is easier to audit, but it cannot adapt when a result changes what is needed.",
+  "buckets": [
+   "Model-driven loop",
+   "Pre-configured sequence"
+  ],
+  "items": [
+   {
+    "t": "After get_customer shows a closed account, Claude skips lookup_order and explains how to reopen it",
+    "b": 0,
+    "why": "The next action was chosen from what the previous result showed."
+   },
+   {
+    "t": "A router maps the label \"refund\" to the fixed list get_customer, lookup_order, process_refund",
+    "b": 1,
+    "why": "The order is written in code ahead of time, whatever the results contain."
+   },
+   {
+    "t": "Two customers with different problems trigger different tool orders in the same code",
+    "b": 0,
+    "why": "The same loop produces different paths because the model reasons about each case."
+   },
+   {
+    "t": "Every run calls the same three tools in the same order, so the path can be read straight from the source",
+    "b": 1,
+    "why": "Identical, code-defined order is the hallmark of a pre-configured sequence."
+   },
+   {
+    "t": "The loop continues while stop_reason is tool_use and exits on end_turn, with Claude deciding which tools to request",
+    "b": 0,
+    "why": "Control flow only passes results back; tool selection stays with the model."
+   },
+   {
+    "t": "An if/else tree on the customer's intent decides which tool runs next",
+    "b": 1,
+    "why": "A decision tree is a pre-configured sequence, even when it has many branches."
+   }
+  ]
+ },
+ {
+  "id": "F1.1-83",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A research agent's final reports are often cut off mid-analysis on broad questions. Logs show the loop always runs exactly 5 iterations on these requests, and the last response still has `stop_reason` of `\"tool_use\"`. What is the root cause?",
+  "artifact": {
+   "lang": "python",
+   "title": "research_loop.py",
+   "code": "for _ in range(5):\n    resp = client.messages.create(\n        model=MODEL, max_tokens=4096, tools=TOOLS, messages=messages\n    )\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n    results = run_requested_tools(resp.content)\n    if results:\n        messages.append({\"role\": \"user\", \"content\": results})\n\nreturn extract_text(messages[-2])"
+  },
+  "options": [
+   {
+    "t": "The cap of 5 is too low, so raising it to 50 resolves the problem for any request.",
+    "why": "A larger cap moves the cut-off point but keeps the same design flaw. Broad enough requests will still hit the new ceiling mid-task."
+   },
+   {
+    "t": "The loop treats an arbitrary iteration cap as its stopping mechanism, so it exits while Claude still has tool calls pending.",
+    "why": "The loop ends because the counter runs out, not because Claude finished. A cap should only be a safety backstop behind the stop_reason check."
+   },
+   {
+    "t": "Claude is ending its turns early, so the system prompt needs an instruction to keep going until the report is complete.",
+    "why": "The logs show Claude still wants tools, so it is not ending early. The code stops the loop before Claude is done."
+   },
+   {
+    "t": "The loop should also stop when the response text contains phrases such as \"final report\", so it ends sooner on easy questions.",
+    "why": "Scanning text for completion phrases is another anti-pattern. It is unreliable and would not fix the cut-off requests."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Terminate on `stop_reason == \"end_turn\"`. An iteration cap belongs only as a safeguard, never as the primary stopping mechanism.",
+  "verify": false,
+  "source": "F guide 1.1",
+  "decider": "Root cause shown by logs. A higher cap would also reduce the cut-offs, but it keeps the arbitrary ceiling instead of letting end_turn end the loop."
+ },
+ {
+  "id": "F1.1-84",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "In one response, Claude returns two `tool_use` blocks: `get_customer` and `lookup_order`, each with its own `id`. Your code has run both tools. How should the results be returned to Claude?",
+  "options": [
+   {
+    "t": "Send only the first result now, and the second in the next loop iteration, so each message stays small.",
+    "why": "Every `tool_use` block must have a matching `tool_result` in the next user message. Leaving one out causes an API error."
+   },
+   {
+    "t": "As one `tool_result` whose content joins both outputs into a single string, since the assistant turn was a single message.",
+    "why": "Results are matched to calls by `tool_use_id`, one per call. A combined block cannot be matched to two ids."
+   },
+   {
+    "t": "As an assistant message that records the two tool outputs, so that Claude sees them as its own earlier reasoning.",
+    "why": "Tool results are sent in a user message, not an assistant one. Placing them in the assistant role breaks the expected turn structure."
+   },
+   {
+    "t": "As one user message containing two `tool_result` blocks, each carrying the `tool_use_id` of the call it answers.",
+    "why": "Each requested call needs a matching result, and all results for one assistant turn go back together in a single user message."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Append the assistant turn, then one user message holding a `tool_result` for every `tool_use` block, matched by `tool_use_id`.",
+  "verify": true,
+  "source": "F guide 1.1",
+  "decider": "Every tool call needs its own matched result. Returning one result per iteration would cut message size, but the API rejects unanswered tool calls."
+ },
+ {
+  "id": "F1.1-85",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S3",
+  "type": "multi",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A research agent's loop needs safer termination logic. A reviewer lists the checks currently in the code. Select TWO checks that should be removed.",
+  "options": [
+   {
+    "t": "Exit when the assistant's reply contains the phrase \"research complete\".",
+    "why": "Parsing natural language for completion is unreliable: Claude may phrase it differently or say it while still wanting a tool."
+   },
+   {
+    "t": "Exit when `stop_reason` is `\"end_turn\"`.",
+    "why": "This is the correct primary signal and should stay."
+   },
+   {
+    "t": "Exit when the first assistant message contains any text block.",
+    "why": "Claude often writes text alongside a `tool_use` block, so text presence is not a completion indicator."
+   },
+   {
+    "t": "Stop with an error after 40 iterations as a runaway safeguard, behind the stop_reason check.",
+    "why": "As a backstop this is fine. The anti-pattern is using a cap as the primary mechanism."
+   },
+   {
+    "t": "Stop with an error when a 10-minute wall-clock budget is exceeded.",
+    "why": "A time budget is a legitimate guard against runaway loops and does not replace stop_reason."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Use `stop_reason` as the termination signal. Text parsing and text-presence checks are anti-patterns; caps and budgets are acceptable only as backstops.",
+  "verify": false,
+  "source": "F guide 1.1",
+  "decider": "Primary completion signal. The iteration cap would also end the loop, but it is a backstop and not a substitute for checking stop_reason."
+ },
+ {
+  "id": "F1.2-81",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A user asked for a report on \"the impact of AI on creative industries\". The finished report covers only digital art, graphic design and photography, and each section is well sourced. Nothing in the logs shows a tool failure. What is the most likely root cause?",
+  "artifact": {
+   "lang": "text",
+   "title": "coordinator-log.txt",
+   "code": "[coordinator] query: impact of AI on creative industries\n[coordinator] plan:\n  1. AI in digital art (search + analysis)\n  2. AI in graphic design (search + analysis)\n  3. AI in photography (search + analysis)\n[search-1] 12 sources, ok\n[search-2] 9 sources, ok\n[search-3] 11 sources, ok\n[synthesis] report generated, 3 sections"
+  },
+  "options": [
+   {
+    "t": "The coordinator split the topic into subtasks covering only visual arts, so music, film, writing and games were never assigned.",
+    "why": "The coordinator's decomposition is the only place scope is set. Subagents did what they were asked, so the narrow scope came from the task list."
+   },
+   {
+    "t": "The synthesis subagent dropped the music, film and writing findings while it was merging the research into one report.",
+    "why": "Synthesis can only merge what it receives. The log shows no research tasks for those areas, so nothing existed to drop."
+   },
+   {
+    "t": "The web search subagent phrased its queries too narrowly, so the search tool returned only visual-arts results to the analysts.",
+    "why": "The queries matched the assigned subtopics. Each subagent was told to cover visual arts only, so narrow queries are a symptom."
+   },
+   {
+    "t": "The search tool has poor recall for non-visual industries, so sources for those areas never appeared in any of the results.",
+    "why": "No search for these industries was ever run, so tool recall is not the cause."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A coordinator that decomposes a broad topic too narrowly produces incomplete coverage even when every subagent performs well.",
+  "verify": false,
+  "source": "F guide 1.2",
+  "decider": "Where scope is set. Search recall would also cause gaps, but the log shows no searches were assigned for the missing industries."
+ },
+ {
+  "id": "F1.2-82",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "Two web-search subagents were both assigned \"renewable energy adoption in Europe\" with different wording. Their results share about 60% of the same sources, so the team pays for twice the searching and gains little. The coordinator must stay within the same two-agent budget. What is the best fix?",
+  "options": [
+   {
+    "t": "Give each subagent a distinct slice of scope, such as policy sources for one and industry reports for the other.",
+    "why": "Distinct subtopics or source types remove the overlap at its cause, and both agents still contribute new material."
+   },
+   {
+    "t": "Let the synthesis step remove duplicate sources after both searches have finished, before it writes anything up.",
+    "why": "This cleans the output but the duplicated searching has already happened. The cost is the stated problem."
+   },
+   {
+    "t": "Run the two subagents one after the other, so the second one sees the first agent's results and avoids repeating them.",
+    "why": "This adds latency and still gives both agents the same overlapping brief. Partitioning scope is simpler and keeps parallelism."
+   },
+   {
+    "t": "Drop to a single subagent with one broader query that covers the whole topic from every angle at once.",
+    "why": "This breaks the two-agent plan and risks shallow coverage of a wide topic, rather than splitting the work cleanly."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Partition research scope across subagents by distinct subtopics or source types so the work is divided, not duplicated.",
+  "verify": false,
+  "source": "F guide 1.2",
+  "decider": "Fix the cause within budget. Deduplicating afterwards would also tidy the report, but it leaves the doubled search cost in place."
+ },
+ {
+  "id": "F1.2-83",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A synthesis subagent returns a draft on the economics of remote work. The coordinator checks it against the original request and sees nothing at all on productivity data from outside the US. The report must be cited and comprehensive before release. What should the coordinator do?",
+  "options": [
+   {
+    "t": "Re-delegate targeted non-US searches to the search and analysis subagents, then re-invoke synthesis until coverage suffices.",
+    "why": "The coordinator evaluates output for gaps, sends focused queries back to the right subagents and re-runs synthesis."
+   },
+   {
+    "t": "Ask the synthesis subagent to fill the gap from its own background knowledge before the draft is finalised and sent on.",
+    "why": "Content added this way has no source, which breaks the citation requirement, and synthesis is not the agent that gathers evidence."
+   },
+   {
+    "t": "Restart the whole pipeline with a broader original query, so that every subagent searches again from the very beginning.",
+    "why": "This repeats work that was already good and duplicates sources, when only one gap needs targeted queries."
+   },
+   {
+    "t": "Release the draft as it stands, with a clear note saying that non-US productivity data was not covered in this version.",
+    "why": "Disclosing the gap is honest but ships an incomplete report when the stem says it must be comprehensive."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Coordinator-driven refinement loops: evaluate synthesis for gaps, re-delegate targeted queries, then re-synthesise until coverage is sufficient.",
+  "verify": false,
+  "source": "F guide 1.2",
+  "decider": "Must be comprehensive and cited. Restarting the whole pipeline would also fill the gap, but it repeats good work instead of targeting the single missing area."
+ },
+ {
+  "id": "F1.2-84",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A coordinator runs all four subagents (search, document analysis, synthesis, report) for every request. Simple questions like \"what year was this company founded?\" take the same time and cost as full research reports. What change fits best?",
+  "options": [
+   {
+    "t": "Remove the coordinator and send every request straight to the search subagent, which can answer simple factual questions fast.",
+    "why": "Complex requests would lose decomposition, analysis and synthesis, so quality would fall to save cost."
+   },
+   {
+    "t": "Cache each subagent's results, so that repeated runs of the pipeline for similar questions complete more quickly overall.",
+    "why": "Caching helps repeat queries, but new simple questions still trigger the full four-stage pipeline."
+   },
+   {
+    "t": "Have the coordinator analyse each query and invoke only the subagents it needs, using the full pipeline for complex research.",
+    "why": "Dynamic selection by query complexity lets simple questions skip unneeded stages."
+   },
+   {
+    "t": "Switch every subagent to a smaller model, so that running the full pipeline for each request costs noticeably less.",
+    "why": "The pipeline still runs every stage on simple questions, so the waste remains, with a quality risk on complex ones."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "A coordinator should decide which subagents a query needs, instead of always routing through the full pipeline.",
+  "verify": false,
+  "source": "F guide 1.2",
+  "decider": "Right-sizing per query. A smaller model would also cut cost, but it keeps running every stage and weakens complex answers."
+ },
+ {
+  "id": "F1.2-85",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "multi",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "In the hub-and-spoke research system, which TWO responsibilities belong to the coordinator rather than to a subagent? Select TWO.",
+  "options": [
+   {
+    "t": "Decomposing the request and deciding which subagents to invoke.",
+    "why": "Task decomposition and delegation are core coordinator roles."
+   },
+   {
+    "t": "Running the web searches that gather sources for each subtopic.",
+    "why": "This is the search subagent's job and requires its search tools."
+   },
+   {
+    "t": "Routing information between subagents and aggregating their results.",
+    "why": "The coordinator manages all inter-subagent communication and result aggregation."
+   },
+   {
+    "t": "Keeping a shared conversation history that every subagent can read.",
+    "why": "Subagents have isolated context. Nothing is shared unless the coordinator passes it in a prompt."
+   },
+   {
+    "t": "Checking each source document's text against the claims it supports.",
+    "why": "This is analysis work done by a document-analysis or verification subagent."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "The coordinator decomposes, delegates, routes and aggregates. Subagents do the specialised work in isolated context.",
+  "verify": false,
+  "source": "F guide 1.2",
+  "decider": "Role split in hub-and-spoke. Shared history would help subagents coordinate, but they have none, so everything passes through coordinator prompts."
+ },
+ {
+  "id": "F1.3-81",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "The synthesis subagent writes fluent reports, but the finished reports have no source URLs or page numbers, which the client requires. The coordinator currently passes it the search agent's prose summaries. What is the best fix?",
+  "artifact": {
+   "lang": "python",
+   "title": "coordinator.py",
+   "code": "synthesis_prompt = f\"\"\"\nWrite a report from these findings.\n\n{search_agent.summary}\n\n{analysis_agent.summary}\n\"\"\"\n# search_agent.summary example:\n# \"Remote work raised output 13% in a Stanford trial.\n#  Firms report mixed results in later studies.\""
+  },
+  "options": [
+   {
+    "t": "Pass findings as structured records with claim text plus source URL, document name and page kept in separate fields.",
+    "why": "Separating content from metadata keeps every claim traceable through the hand-off, and synthesis can cite from the data it receives."
+   },
+   {
+    "t": "Add a line to the synthesis prompt requiring a citation for every claim it makes, with URL and page number where possible.",
+    "why": "Synthesis cannot cite what it was never given. The summaries carry no URLs or pages for it to use."
+   },
+   {
+    "t": "Ask the search agent to write longer summaries with the source URLs embedded inline in the prose beside each claim.",
+    "why": "This helps a little, but attribution mixed into prose is easily lost when synthesis condenses text and is hard to check."
+   },
+   {
+    "t": "Give the synthesis subagent the web search tool, so it can look up the sources for each claim by itself when writing.",
+    "why": "Re-searching duplicates work and breaks the link between a claim and the source that actually supported it."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "When passing context between agents, use structured formats that keep content and metadata (URL, document, page) separate so attribution is preserved.",
+  "verify": false,
+  "source": "F guide 1.3",
+  "decider": "Attribution must survive the hand-off. Embedding URLs in prose might also carry some metadata, but it blends them into text that synthesis can drop."
+ },
+ {
+  "id": "F1.3-82",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A coordinator gives the search subagent numbered steps: open the first three Google results, copy any statistics, then stop. On obscure topics the subagent follows the steps and returns thin or irrelevant evidence. The coordinator author wants the subagent to adapt to each topic. What should change?",
+  "artifact": {
+   "lang": "text",
+   "title": "search-subagent-prompt.txt",
+   "code": "You are a search subagent.\nTopic: {topic}\n\nSteps:\n1. Search Google for the topic.\n2. Open the first three results.\n3. Copy any statistics you see.\n4. Return the list and stop."
+  },
+  "options": [
+   {
+    "t": "Add branches for the commonest failure cases, such as obscure topics, paywalled results and non-English pages, to the steps.",
+    "why": "Each added branch is another step to follow. The prompt stays rigid and only covers cases someone predicted."
+   },
+   {
+    "t": "State the research goal and quality criteria, such as source types and recency, and let the subagent choose the method.",
+    "why": "Goals plus criteria give a subagent room to adapt its method to what it finds."
+   },
+   {
+    "t": "Extend the steps to open the first ten results rather than three, to give the subagent more raw material to work from.",
+    "why": "More of the same procedure still fixes the method. A subagent that follows steps cannot choose better sources."
+   },
+   {
+    "t": "Add three worked example runs of the procedure to the prompt, so that the subagent can imitate them on new topics.",
+    "why": "Examples reinforce the fixed procedure further, and the subagent copies the method instead of adapting it."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Coordinator prompts should specify goals and quality criteria, not step-by-step procedures, so subagents can adapt their approach.",
+  "verify": false,
+  "source": "F guide 1.3",
+  "decider": "Enables adaptability. More branches in the steps would also handle some failures, but each one hard-codes a path the subagent then cannot depart from."
+ },
+ {
+  "id": "F1.3-83",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A developer defines three subagents with `AgentDefinition` for a coordinator, but when the coordinator runs, it never delegates anything and does all the work itself. The coordinator's options are below. What is the most likely cause?",
+  "artifact": {
+   "lang": "python",
+   "title": "coordinator_options.py",
+   "code": "options = ClaudeAgentOptions(\n    allowed_tools=[\"Read\", \"Grep\"],\n    agents={\n        \"searcher\": AgentDefinition(description=\"Finds web sources\", prompt=SEARCH_PROMPT, tools=[\"WebSearch\"]),\n        \"analyst\": AgentDefinition(description=\"Analyses documents\", prompt=ANALYST_PROMPT, tools=[\"Read\"]),\n        \"writer\": AgentDefinition(description=\"Synthesises reports\", prompt=WRITER_PROMPT, tools=[]),\n    },\n)"
+  },
+  "options": [
+   {
+    "t": "The coordinator's `allowedTools` does not include `\"Task\"`, so it cannot spawn subagents.",
+    "why": "The Task tool is how subagents are spawned, and the coordinator must be allowed to use it."
+   },
+   {
+    "t": "The subagents' own `allowedTools` lists lack `\"Task\"`, so they cannot accept delegated work.",
+    "why": "Subagents are spawned by the coordinator's Task call. Their tool lists control what they can do after being spawned."
+   },
+   {
+    "t": "The subagent descriptions are too short, so the coordinator ignores them.",
+    "why": "Descriptions affect which subagent is chosen, but a coordinator that lacks the Task tool cannot spawn any of them."
+   },
+   {
+    "t": "The subagents need to share a memory store with the coordinator before they can be invoked.",
+    "why": "Subagents do not share memory. Context is passed in the prompt, and no store is needed to invoke them."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A coordinator spawns subagents via the Task tool, so `\"Task\"` must be in its `allowedTools`.",
+  "verify": false,
+  "source": "F guide 1.3",
+  "decider": "Spawning needs the Task tool. Longer descriptions would also help routing, but they cannot enable a tool the coordinator is not allowed to call."
+ },
+ {
+  "id": "F1.3-84",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A coordinator needs results from three independent research subagents, one per region. Run time is three times longer than expected, and the trace shows the coordinator issued one Task call per turn, waiting for each to finish. What is the best fix?",
+  "options": [
+   {
+    "t": "Have the coordinator emit all three Task tool calls in a single response, so the subagents run in parallel.",
+    "why": "Multiple Task calls in one coordinator response are spawned together, which removes the sequential waiting."
+   },
+   {
+    "t": "Raise `max_tokens` on the coordinator so that it has room to plan all three delegations before it starts any of them.",
+    "why": "Planning room is not the issue. The coordinator already knows the three tasks and just issues them one per turn."
+   },
+   {
+    "t": "Share one subagent conversation across all three regions so that the shared context is loaded only one time in total.",
+    "why": "Subagents have isolated context and are meant to be independent. Sharing a conversation would also mix the regions' findings."
+   },
+   {
+    "t": "Run each region's subagent in a separate script outside the SDK and merge the outputs together by hand afterwards.",
+    "why": "This replaces the built-in orchestration with extra plumbing, when emitting the calls together is enough."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Spawn parallel subagents by emitting multiple Task tool calls in one coordinator response rather than across separate turns.",
+  "verify": false,
+  "source": "F guide 1.3",
+  "decider": "Calls must share one response. Separate scripts would also run in parallel, but they discard the SDK's built-in orchestration for no gain."
+ },
+ {
+  "id": "F1.4-81",
+  "track": "F",
+  "task": "F1.4",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "The agent verified a customer, found a duplicate charge and prepared a $240 refund. A hook blocked it because refunds over $200 need human approval, and the case moves to a human agent. Human agents cannot see the chat transcript. What should the escalation include?",
+  "options": [
+   {
+    "t": "The full conversation transcript attached as plain text, so that the human can read everything the agent saw and said.",
+    "why": "The stem says humans cannot see the transcript. Attaching it would also bury the key facts in a long thread."
+   },
+   {
+    "t": "Just the case ID and the label \"refund over threshold\", so the human can look the customer up in the system themselves.",
+    "why": "The human would have to redo the investigation. Root cause and recommended action are the reason to hand off with context."
+   },
+   {
+    "t": "The customer's sentiment score and the agent's own confidence that the refund is justified, as two short numbers.",
+    "why": "Self-reported scores are unreliable and tell the human nothing about the cause, the amount or the next step."
+   },
+   {
+    "t": "A structured summary: customer ID, duplicate-charge root cause, amount, actions taken and a recommended action.",
+    "why": "The human can act at once because the key facts, cause and recommendation arrive together, without the transcript."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Mid-process escalations should carry structured handoffs: customer details, root cause analysis and a recommended action.",
+  "verify": false,
+  "source": "F guide 1.4",
+  "decider": "The human lacks the transcript. A full transcript would also contain the facts, but it is not available to them and hides what matters."
+ },
+ {
+  "id": "F1.4-82",
+  "track": "F",
+  "task": "F1.4",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A customer writes one message with three concerns: a damaged item refund, a change of delivery address, and a question about a charge. The agent currently answers them one at a time and re-fetches the customer record for each. The team wants one coherent reply with fewer repeated lookups. What is the best approach?",
+  "options": [
+   {
+    "t": "Resolve the first concern and ask the customer to send the other two concerns again as new and separate messages later.",
+    "why": "This leaves two concerns unresolved in the first contact, and the customer repeats themselves."
+   },
+   {
+    "t": "Start three independent agent sessions, each handling a single concern from scratch, then paste the three replies together.",
+    "why": "Each session would repeat customer verification and lookups, and nothing joins their findings into one reply."
+   },
+   {
+    "t": "Ask Claude to write the full reply in one pass from the customer's message alone, without calling any tools at all.",
+    "why": "Without tool calls the reply would be unverified guesses about the refund, address and charge."
+   },
+   {
+    "t": "Split it into three items, investigate them in parallel with the shared customer context, then write one combined reply.",
+    "why": "Decomposing and investigating in parallel with shared context avoids repeat lookups and allows one unified resolution."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Break multi-concern requests into distinct items, investigate each in parallel with shared context, then synthesise a unified resolution.",
+  "verify": false,
+  "source": "F guide 1.4",
+  "decider": "Shared context, parallel work. Three independent sessions would also run in parallel, but each repeats verification and none feeds a single reply."
+ },
+ {
+  "id": "F1.4-83",
+  "track": "F",
+  "task": "F1.4",
+  "scenario": "S1",
+  "type": "bucket",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "The agent must escalate a refund dispute to a human who cannot see the conversation. Sort each item by whether it belongs in the handoff summary.",
+  "explain": "Hand-offs should contain only what a human needs to act: identity, cause, money and recommendation. Raw output and unreliable self-assessments add noise.",
+  "verify": false,
+  "source": "F guide 1.4",
+  "decider": "Information the human needs to act. Pasting raw tool output would also be complete, but it buries the four key facts.",
+  "buckets": [
+   "Include in summary",
+   "Leave out"
+  ],
+  "items": [
+   {
+    "t": "Customer ID and account holder name",
+    "b": 0,
+    "why": "Needed to find the right account without the transcript."
+   },
+   {
+    "t": "Root cause: order was charged twice by the payment gateway on 3 June",
+    "b": 0,
+    "why": "The human needs the cause to resolve the issue and respond to the customer."
+   },
+   {
+    "t": "Refund amount requested: $240",
+    "b": 0,
+    "why": "The amount is the decision the human is being asked to make."
+   },
+   {
+    "t": "Recommended action: approve full refund and flag the gateway error",
+    "b": 0,
+    "why": "A recommendation saves the human from re-deriving the plan."
+   },
+   {
+    "t": "The 38 KB raw JSON returned by every tool call during the chat",
+    "b": 1,
+    "why": "Raw output buries the key facts. Include only the facts drawn from it."
+   },
+   {
+    "t": "The agent's self-reported confidence score for the case",
+    "b": 1,
+    "why": "Self-reported confidence is poorly calibrated and does not help the human act."
+   }
+  ]
+ },
+ {
+  "id": "F1.5-81",
+  "track": "F",
+  "task": "F1.5",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Two MCP tools feed the support agent: `get_customer` returns `last_login` as a Unix timestamp, while `lookup_order` returns `placed_at` as an ISO 8601 string and `status` as a number. The agent sometimes mis-orders events and mislabels statuses. Both servers are owned by other teams and cannot be changed. What is the best fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool-results.json",
+   "code": "// get_customer\n{\"id\": \"C-1042\", \"last_login\": 1717401600}\n\n// lookup_order\n{\"order\": \"A-889\", \"placed_at\": \"2024-06-02T09:15:00Z\", \"status\": 3}"
+  },
+  "options": [
+   {
+    "t": "A PostToolUse hook that converts timestamps to ISO 8601 and maps numeric status codes before the model sees them.",
+    "why": "The hook normalises results deterministically, in your own code, without touching the third-party servers."
+   },
+   {
+    "t": "A system prompt table explaining each tool's date and status formats, so that Claude converts them itself while reasoning.",
+    "why": "This is probabilistic: Claude can still misconvert a value, and the stem shows errors happening already."
+   },
+   {
+    "t": "Ask each owning team to change their server so that both return one common format for dates and status values.",
+    "why": "This is a valid long-term step, but the stem says the servers cannot be changed, and it blocks the fix on other teams."
+   },
+   {
+    "t": "Add example conversions to each tool's description so that Claude learns the formats from the examples it is shown.",
+    "why": "Descriptions guide tool selection and do not transform results, so conversions stay inconsistent."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "PostToolUse hooks intercept tool results and normalise heterogeneous formats (timestamps, status codes) before the model processes them.",
+  "verify": false,
+  "source": "F guide 1.5",
+  "decider": "Servers cannot change. Asking owners to align formats would also fix it eventually, but the stem rules that out."
+ },
+ {
+  "id": "F1.6-81",
+  "track": "F",
+  "task": "F1.6",
+  "scenario": "S5",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A single-pass Claude review of 14-file pull requests gives deep feedback on some files and superficial feedback on others, and it misses bugs where one file calls another with the wrong argument. The checks every PR needs are the same each time. What is the best restructuring?",
+  "options": [
+   {
+    "t": "Switch to a model with a larger context window, so that all 14 files fit in a single pass more comfortably than now.",
+    "why": "The files probably already fit. The symptoms come from diluted attention, and more room does not fix that."
+   },
+   {
+    "t": "Run a separate local analysis pass on each file, then a dedicated cross-file integration pass over the results.",
+    "why": "A fixed chain of per-file and integration passes keeps attention on one file at a time and gives cross-file bugs their own step."
+   },
+   {
+    "t": "Let Claude invent its own review plan for each PR and adapt the subtasks as it goes along, based on what it finds.",
+    "why": "Adaptive decomposition suits open-ended investigation. These reviews have the same predictable aspects each time."
+   },
+   {
+    "t": "Run the single pass three times and keep only the issues that are reported in at least two of the three separate runs.",
+    "why": "Consensus filtering helps with noise, but the same diluted pass still produces uneven depth and misses cross-file issues."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Prompt chaining suits predictable reviews: per-file local passes plus a separate cross-file integration pass avoid attention dilution.",
+  "verify": false,
+  "source": "F guide 1.6",
+  "decider": "Predictable review aspects. Running the single pass repeatedly would also filter noise, but each run keeps the same uneven depth and misses cross-file calls."
+ },
+ {
+  "id": "F1.7-81",
+  "track": "F",
+  "task": "F1.7",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "An engineer has a named investigation session that has analysed 40 files of a legacy service. Overnight a colleague refactored three of those files. Everything else analysed is still valid. What is the best way to continue?",
+  "options": [
+   {
+    "t": "Resume the named session with `--resume` and tell the agent which three files changed, so it re-analyses only those.",
+    "why": "Most prior context is still valid, so resuming and flagging targeted changes saves a full re-exploration."
+   },
+   {
+    "t": "Start a new session with a short summary of the earlier analysis, leaving the old session's tool results behind entirely.",
+    "why": "Right when most results are stale. Here 37 of 40 remain valid, so this throws away good context."
+   },
+   {
+    "t": "Resume the session and ask the original question again without mentioning the changes, to see whether it notices them.",
+    "why": "The session still holds tool results from the old files, so the agent may answer from stale reads."
+   },
+   {
+    "t": "Use `fork_session` to branch the investigation and let the new branch re-read all 40 files to refresh the analysis.",
+    "why": "Forking is for exploring divergent approaches from a shared baseline. It does not address stale results and repeats all the reading."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Resume when prior context is mostly valid and inform the agent of specific changes; start fresh with a summary when most tool results are stale.",
+  "verify": false,
+  "source": "F guide 1.7",
+  "decider": "Mostly valid context. A fresh session with a summary would also work, but it discards 37 still-valid analyses that resuming keeps."
+ },
+ {
+  "id": "F2.1-81",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "The research agent has two well-differentiated tools, `extract_data_points` and `summarize_content`. Tool descriptions were reviewed last week and are clear. Even so, when users ask for figures, the agent calls `summarize_content`. The system prompt is below. What is the most likely cause?",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.txt",
+   "code": "You are a research assistant.\nAlways summarise the source material before answering any question.\nBe concise and cite every claim."
+  },
+  "options": [
+   {
+    "t": "The descriptions of the two tools are still too short, so they need more example queries added to each of them.",
+    "why": "The stem says descriptions were reviewed and are clear. A prompt keyword is the remaining difference."
+   },
+   {
+    "t": "The agent needs `tool_choice` forced to `extract_data_points` whenever a request mentions figures or other numbers.",
+    "why": "Forcing the tool treats the symptom with a rigid rule and hides the prompt wording that caused it."
+   },
+   {
+    "t": "Two tools with related purposes confuse the model, so the two of them should be merged into one single tool.",
+    "why": "The tools have distinct purposes and descriptions. Merging removes a useful split and ignores the prompt wording."
+   },
+   {
+    "t": "The system prompt keyword \"summarise\" steers the agent toward `summarize_content`, overriding the clear descriptions.",
+    "why": "Keyword-sensitive wording in the system prompt can create tool associations that outweigh descriptions."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "System prompt wording can create unintended tool associations. Review prompts for keyword-sensitive instructions that override good descriptions.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Descriptions already reviewed. Forcing tool_choice would also fix this case, but it hides the prompt keyword and fails for other requests."
+ },
+ {
+  "id": "F2.1-82",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A support agent calls `lookup_order` at the start of every conversation, even for billing questions where the customer gave no order number, and the call fails. The tool descriptions have been reviewed and are accurate. Which is the most proportionate first step?",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.txt",
+   "code": "You are a support agent for Northwind Retail.\nAlways check the order status first.\nBe polite and keep replies under 120 words."
+  },
+  "options": [
+   {
+    "t": "Review the system prompt for a blanket instruction, such as \"check the order status first\", and make it conditional.",
+    "why": "A broad keyword-driven rule in the prompt can override accurate descriptions, and editing a line is the smallest change."
+   },
+   {
+    "t": "Add a further paragraph to the `lookup_order` description explaining the situations in which it should not be used.",
+    "why": "The stem says the description is accurate, so more text is unlikely to beat a blanket prompt instruction."
+   },
+   {
+    "t": "Add a programmatic gate that blocks `lookup_order` whenever no order number appears anywhere in the conversation.",
+    "why": "A gate would work, but it adds code to hide a prompt instruction that should simply be corrected."
+   },
+   {
+    "t": "Split the agent so that a separate classifier routes billing questions away from the order tools before they start.",
+    "why": "A new routing layer is heavy for a problem that a one-line prompt fix may solve."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Check system prompts for keyword-sensitive or blanket instructions that can override well-written tool descriptions before changing the tools themselves.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "First step, lowest effort. A programmatic gate would also stop the failing call, but it patches over a prompt line that should simply be fixed."
+ },
+ {
+  "id": "F2.1-83",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "The agent has `analyze_content` (\"Analyzes content from web pages\") and `analyze_document` (\"Analyzes document content\"). It picks the wrong one in roughly 40% of requests. Two other agents call `analyze_document` by name and cannot be changed, while `analyze_content` is used only by this agent. The team's only remaining lever this sprint is the tool definitions. What is the best change?",
+  "options": [
+   {
+    "t": "Rename `analyze_content` to `extract_web_results` and give it a description specific to web pages and outputs.",
+    "why": "A distinctive name and web-specific description remove the functional overlap that causes the misrouting."
+   },
+   {
+    "t": "Lengthen both descriptions with much more detail on how each tool analyses the input that it receives from the agent.",
+    "why": "Longer text does not help when both tools still claim the same job. The overlap needs removing."
+   },
+   {
+    "t": "Add a note to each description telling the agent to try the other tool if the results from the first look poor.",
+    "why": "This builds retries around an unresolved overlap and spends extra tool calls."
+   },
+   {
+    "t": "Merge both into a single `analyze` tool with a `source_type` parameter that tells it which kind of input it has.",
+    "why": "Merging removes the `analyze_document` name that two other agents call, breaking them, and leaves one generic tool with branching behaviour."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Rename tools and update descriptions to remove functional overlap, such as `analyze_content` becoming `extract_web_results` with a web-specific description.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Overlap is the cause. Longer descriptions would also add detail, but both tools would still claim the same job, so misrouting continues."
+ },
+ {
+  "id": "F2.1-84",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A single `analyze_document` tool returns a prose summary for some calls, a list of figures for others, and a yes/no verdict when asked to check a claim. The downstream code that parses its output breaks often. What is the best redesign?",
+  "options": [
+   {
+    "t": "Keep one tool and add a `mode` parameter, documented in the description, so that callers choose which output type they get.",
+    "why": "The tool still returns three different shapes, and parsing code must branch on the mode."
+   },
+   {
+    "t": "Split it into `extract_data_points`, `summarize_content` and `verify_claim_against_source`, each with a defined contract.",
+    "why": "Purpose-specific tools with fixed contracts make output predictable for downstream code and selection clearer for the model."
+   },
+   {
+    "t": "Tell the agent in the system prompt to always return the tool's output as JSON in one fixed shape that downstream code expects.",
+    "why": "The prompt cannot change the tool's own output, and instructions are probabilistic."
+   },
+   {
+    "t": "Add a PostToolUse hook that reshapes each of the variable outputs into one common schema before the parsing code runs.",
+    "why": "A hook can normalise output but it leaves a vague generic tool and complex reshaping logic in place."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Split generic tools into purpose-specific tools with defined input and output contracts.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Predictable contracts. A PostToolUse hook would also give uniform output, but it adds reshaping logic and leaves the tool vague for the model."
+ },
+ {
+  "id": "F2.2-81",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A customer asks for a refund 45 days after purchase, outside the 30-day policy. `process_refund` returns the response below. The agent retries three times, then tells the customer \"there was a technical issue\". What change to the tool response best fixes this?",
+  "artifact": {
+   "lang": "json",
+   "title": "process_refund response",
+   "code": "{\n  \"isError\": true,\n  \"content\": [{\"type\": \"text\", \"text\": \"Refund failed\"}]\n}"
+  },
+  "options": [
+   {
+    "t": "Return a business-rule error with `retriable: false` and a customer-friendly explanation of the 30-day policy.",
+    "why": "The agent learns not to retry and has wording it can safely relay to the customer."
+   },
+   {
+    "t": "Mark the error `transient` with a retry delay, so that the agent waits a short while before trying the refund again.",
+    "why": "The refund will never succeed on retry. Marking it transient invites exactly the wasted retries seen here."
+   },
+   {
+    "t": "Add a system prompt line saying that the agent should never retry `process_refund` more than a single time per request.",
+    "why": "This is probabilistic, and still gives the agent nothing accurate to tell the customer."
+   },
+   {
+    "t": "Return a success response with an explanatory message, so that the agent does not go on to retry the refund call.",
+    "why": "This disguises a failure as success and risks the agent telling the customer the refund went through."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Business rule violations should return `retriable: false` and a customer-friendly explanation, so the agent can communicate the outcome appropriately.",
+  "verify": false,
+  "source": "F guide 2.2",
+  "decider": "Non-retryable business error. A retry cap in the prompt would also limit retries, but it leaves the agent with no accurate explanation for the customer."
+ },
+ {
+  "id": "F2.3-81",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "The document-analysis subagent has a generic `fetch_url` tool. It sometimes fetches login pages, ad networks and social profiles when asked to analyse reports, wasting calls. It should only ever load report PDFs and filings from approved hosts. What is the best change?",
+  "options": [
+   {
+    "t": "Add a prompt rule telling the subagent to fetch only document URLs from the approved hosts and to skip everything else.",
+    "why": "A prompt rule is probabilistic and the agent already ignores the implied intent of its role."
+   },
+   {
+    "t": "Move `fetch_url` to the coordinator and have the coordinator pass the fetched text across to the subagent in its prompt.",
+    "why": "This relocates the same unrestricted tool and makes the coordinator fetch anything it is asked."
+   },
+   {
+    "t": "Add a reviewer subagent that checks each fetched page and discards the off-topic ones before analysis begins on them.",
+    "why": "This adds cost and cleans up after the wasted fetch has already happened."
+   },
+   {
+    "t": "Replace `fetch_url` with a `load_document` tool that validates URLs against approved hosts and document types.",
+    "why": "A constrained tool makes the wrong fetches impossible rather than discouraged, and it fits the subagent's role."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Replace generic tools with constrained alternatives, such as `load_document` that validates URLs, to keep subagents inside their specialisation.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Enforced by the tool. A prompt rule would also state the limit, but it is probabilistic, so off-topic fetches would continue."
+ },
+ {
+  "id": "F2.4-81",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "An MCP server exposes `find_references`, which resolves symbols through the language's syntax tree, follows renamed imports across files and returns file, line and symbol kind. Developers report that the agent uses Grep for symbol searches and ignores it. The server's tool description is shown. What is the best fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "mcp tool definition",
+   "code": "{\n  \"name\": \"find_references\",\n  \"description\": \"Finds references.\",\n  \"inputSchema\": {\"type\": \"object\", \"properties\": {\"symbol\": {\"type\": \"string\"}}}\n}"
+  },
+  "options": [
+   {
+    "t": "Rewrite the description to explain what it resolves and returns, and when to prefer it over text search.",
+    "why": "Agents choose tools from descriptions. A detailed one lets Claude see why this tool beats Grep for symbols."
+   },
+   {
+    "t": "Remove Grep from the agent's allowed tools, so the MCP tool becomes the only way for it to search the codebase.",
+    "why": "Grep is still the right tool for plain text search. Removing it makes the agent worse at those tasks."
+   },
+   {
+    "t": "Add a CLAUDE.md line telling Claude never to use Grep for code searches, whatever the kind of search involved.",
+    "why": "A broad absolute rule is probabilistic and still blocks sensible Grep use for non-symbol searches."
+   },
+   {
+    "t": "Move the server from `.mcp.json` to `~/.claude.json` so that Claude treats it as a higher-priority tool in use.",
+    "why": "Server scope controls who gets the server, not how Claude ranks its tools."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Detailed MCP tool descriptions of capabilities and outputs stop the agent preferring built-in tools like Grep over more capable MCP tools.",
+  "verify": false,
+  "source": "F guide 2.4",
+  "decider": "Descriptions drive selection. Removing Grep would also force the tool, but it cripples plain text searching that the MCP tool does not cover."
+ },
+ {
+  "id": "F2.4-82",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A two-person platform team wants Claude to read and update Jira tickets, and also to call an in-house deployment-approval service that has no public integration. They need both working this quarter. Which approach fits best?",
+  "options": [
+   {
+    "t": "Build custom MCP servers for both systems, so that the team has full control over the fields and behaviour of each.",
+    "why": "A custom Jira server duplicates work that already exists, which two people cannot afford this quarter."
+   },
+   {
+    "t": "Adopt an existing community Jira MCP server, and build a custom server only for the in-house approval service.",
+    "why": "Standard integrations have ready servers, so effort goes only to the team-specific workflow."
+   },
+   {
+    "t": "Use community servers for both, since community servers exist for almost every system that a team might ever need.",
+    "why": "An in-house approval service has no community server, so this option leaves it uncovered."
+   },
+   {
+    "t": "Skip MCP and have Claude call Jira's REST API through Bash and curl, documenting each of the calls in CLAUDE.md.",
+    "why": "This forgoes typed tools and structured results, and pushes credential handling into ad hoc shell commands."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Prefer existing community MCP servers for standard integrations like Jira, and reserve custom servers for team-specific workflows.",
+  "verify": false,
+  "source": "F guide 2.4",
+  "decider": "Limited capacity, standard integration. Building custom servers for both would also work, but it spends scarce effort re-implementing Jira."
+ },
+ {
+  "id": "F2.5-81",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "You must find every caller of `formatCurrency`. It is defined in `money/core.ts`, then re-exported under other names through `utils/index.ts` and wrapped by `billing/helpers.ts`, so callers may use names you do not know yet. Which approach finds them reliably?",
+  "options": [
+   {
+    "t": "Read the wrapper modules to list every exported name for the function, then Grep for each name across the codebase.",
+    "why": "Wrappers hide aliases. Finding all exported names first lets you search for each one."
+   },
+   {
+    "t": "Grep for `formatCurrency` across the codebase and treat the matches that come back as the complete list of callers.",
+    "why": "Callers that import an alias, such as the re-exported name, never contain the original string."
+   },
+   {
+    "t": "Grep for the word `currency` case-insensitively across the codebase and read every one of the files it returns.",
+    "why": "A fuzzy search is noisy and still misses aliases with unrelated names."
+   },
+   {
+    "t": "Glob all TypeScript files in the repository and Read each of them in full, looking for calls to the function.",
+    "why": "This loads far more code than needed and still gives no list of names to search for."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "To trace usage through wrappers, first identify all exported names (Read), then Grep for each name across the codebase.",
+  "verify": false,
+  "source": "F guide 2.5",
+  "decider": "Aliases hide callers. Grepping the original name would also be quick, but it misses every caller that uses a re-exported or wrapped name."
+ }
+]

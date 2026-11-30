@@ -1,5 +1,5 @@
 /* Offline cache for the app shell + content. VERSION is bumped by tools/build.py. */
-const VERSION = '20261130142112';
+const VERSION = '20261130144307';
 const CACHE = 'caa-' + VERSION;
 const FILES = ['./', 'index.html', 'styles.css', 'data/bank.js', 'js/store.js', 'js/engine.js', 'js/md.js', 'js/ui.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

@@ -1,0 +1,637 @@
+[
+ {
+  "id": "P3.1-81",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A platform agent investigates incidents. Its `get_service_logs` tool returns every log line for a service from the last 24 hours, and the model scans them for errors. The agent only ever needs the ERROR lines from the last 15 minutes for one service. The tool call takes about 12 seconds and each result is large. Which replacement is the best context-efficient access pattern?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool-call trace",
+   "code": "{\n  \"tool\": \"get_service_logs\",\n  \"args\": {\"service\": \"checkout\", \"hours\": 24},\n  \"tool_latency_s\": 12.4,\n  \"result_lines\": 212000,\n  \"result_tokens\": 96000,\n  \"lines_needed\": \"level=ERROR, last 15 min (about 40 lines)\"\n}"
+  },
+  "options": [
+   {
+    "t": "Add a harness step that truncates each log result to its first 2,000 tokens before the model sees it.",
+    "why": "Truncation cuts tokens, but the 12 second full pull still runs, and the first 2,000 tokens are the oldest lines, so the recent errors are likely dropped."
+   },
+   {
+    "t": "Send the full log dump to a cheaper subagent that summarises the errors and returns only that summary to the main agent.",
+    "why": "This protects the main agent's context, but the full dump is still fetched on every call and the subagent pays for reading it. The filtering belongs at the source."
+   },
+   {
+    "t": "Move to a model with a larger context window so that the whole 24-hour log fits in a single request without any truncation.",
+    "why": "A bigger window hides the cost problem. Tokens, latency and attention dilution all remain, and every call still moves the entire dump."
+   },
+   {
+    "t": "Replace it with `query_logs(service, level, since_minutes)` that filters at the log store and returns only matching lines.",
+    "why": "Filtering server-side returns a few hundred tokens, shortens the call itself and keeps unrelated services' logs out of the agent entirely."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Replace bulk export with a scoped query so only task-relevant rows are fetched. Truncating or summarising downstream still pays to move the full dump.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "Filter at the source. A summarising subagent would also protect the main context, but the full 24-hour dump is still pulled and read on every call."
+ },
+ {
+  "id": "P3.1-82",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A reporting agent's `run_report` tool only ever issues SELECT statements against two tables, and the tool code was reviewed and approved. Security's requirement is that, even if the tool code is later changed or replaced by a bug-ridden version, the agent cannot modify or read beyond those two tables. The connection settings are below. Which change meets the requirement?",
+  "artifact": {
+   "lang": "yaml",
+   "title": "reporting-agent.yaml",
+   "code": "tools:\n  - name: run_report\n    allowed_statements: [SELECT]\n    allowed_tables: [orders, order_lines]\nconnection:\n  host: reports-db.internal\n  user: app_owner\n  password_ref: env:DB_PASSWORD"
+  },
+  "options": [
+   {
+    "t": "Add a SQL parser in the tool code that rejects anything except a single SELECT on the two approved tables, and logs rejections.",
+    "why": "This is deterministic and worth having, but it lives in the code the requirement says may change. The connection still carries owner rights, so a regression undoes it."
+   },
+   {
+    "t": "Connect as a dedicated role with SELECT on only those two tables, and remove the owner credential from the agent.",
+    "why": "The database enforces the limit whatever the tool code does, so a changed or buggy tool still cannot write or read other tables."
+   },
+   {
+    "t": "Move the connection string into the secret manager so the owner password is no longer stored in the config file.",
+    "why": "Better storage hygiene, but the credential is still `app_owner`. The agent still has full rights when it runs."
+   },
+   {
+    "t": "State in the system prompt that the agent may only read the two reporting tables and must never run writes.",
+    "why": "A prompt instruction is advisory and cannot hold if the tool code or model behaviour changes. The owner role can still do anything."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Least privilege is strongest at the credential or role layer, because it holds when application code, prompts or tool wrappers fail. Code-level checks are a second layer, not a substitute.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "Must hold if the tool code changes. A SQL parser would also block writes today, but it sits in the code that may be replaced, while the owner credential stays connected."
+ },
+ {
+  "id": "P3.2-81",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "At 09:10 a developer pushed a `.env` file containing a payments API key and the production database password to a public repository. A secret-scanning alert fired at 09:30 and the developer force-pushed a commit that removes the file. The database accepts connections from the internet. Which response best closes the exposure?",
+  "options": [
+   {
+    "t": "Rewrite the repository history with a filter tool and force-push, then ask contributors to re-clone, keeping the current credentials.",
+    "why": "Purging history is needed, but copies, forks and scrapers may already hold the secrets. Credentials that were public must be treated as compromised."
+   },
+   {
+    "t": "Add `.env` to `.gitignore` and install a pre-commit secret scanner so the file cannot be committed again.",
+    "why": "This prevents a repeat, but the two secrets already published still work and are still valid."
+   },
+   {
+    "t": "Revoke and reissue both secrets now, review access logs since 09:10, purge history, and use a secret manager at runtime.",
+    "why": "Rotation removes the value's usefulness, log review shows whether it was used, purging reduces further spread, and a secret manager prevents a repeat."
+   },
+   {
+    "t": "Rotate only the payments API key, because the database sits behind authentication and the password alone is unlikely to be tried.",
+    "why": "The database is internet-reachable, so its password is as exposed as the API key. Rotating one leaves a live credential public."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "A credential that reached source control must be treated as compromised: revoke and reissue first, then audit use, purge history and move secrets to a manager. Deleting the file alone does nothing.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Public means compromised. Purging history would also stop further spread, but it cannot recall copies already taken, so only rotation closes the exposure."
+ },
+ {
+  "id": "P3.2-82",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A support agent calls a partner shipping API through an `http_request` tool. A debug trace shows the tool returns the full request and response, including the `Authorization` header. The model quoted the bearer token in a ticket note. The agent must keep calling the partner API. Which change best prevents a repeat?",
+  "artifact": {
+   "lang": "text",
+   "title": "debug-trace.txt",
+   "code": "tool: http_request(url=\"https://api.partner.example/v2/shipments/88123\")\nresult: {\n  \"request_headers\": {\"Authorization\": \"Bearer ptk_8f2a...e91c\"},\n  \"status\": 200,\n  \"body\": {\"shipment\": \"88123\", \"state\": \"delayed\"}\n}\nmodel: Noted in the ticket. (token used: ptk_8f2a...e91c)"
+  },
+  "options": [
+   {
+    "t": "Have the wrapper attach the token from the secret manager at call time and strip auth headers from results.",
+    "why": "If the credential is never in the model's context, no prompt, output or tool argument can reveal it. The wrapper, not the model, holds the secret."
+   },
+   {
+    "t": "Scan the agent's final replies and ticket notes for token patterns and redact matches before they are posted.",
+    "why": "This is a useful last line of defence, but the token is still in context and can leak through tool arguments, logs or another channel the scan misses."
+   },
+   {
+    "t": "Add a system prompt rule telling the agent never to repeat headers or credentials from tool results.",
+    "why": "The leak just happened despite normal behaviour, and an instruction does not remove the token from context or stop an injected request from extracting it."
+   },
+   {
+    "t": "Rotate the partner token every 24 hours so that a token quoted by the model expires quickly afterwards.",
+    "why": "Short lifetimes shrink the window, but the token is still delivered to the model on every call, so it keeps appearing in context and traces."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Keep credentials out of model context entirely: inject them in the harness at call time and redact them from tool results. Redaction of outputs and prompt rules are secondary controls.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Remove the secret from context. Output redaction would also catch this quote, but the token remains in context and can leave by routes the scanner does not check."
+ },
+ {
+  "id": "P3.2-83",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A nightly agent opens pull requests in a single repository. It authenticates with a personal access token that has the broad `repo` scope on every repository the owner can reach, and the token never expires. Security wants a leak of this credential to do as little damage as possible. Which change does that best?",
+  "artifact": {
+   "lang": "yaml",
+   "title": "nightly-agent-ci.yaml",
+   "code": "job: nightly-pr-agent\nschedule: \"0 2 * * *\"\nenv:\n  GITHUB_TOKEN: ${{ secrets.OWNER_PAT }}   # scope: repo (all), expires: never\ntarget_repo: acme/billing-docs"
+  },
+  "options": [
+   {
+    "t": "Store the same token in the secret manager instead of a CI variable and restrict who can read it.",
+    "why": "This improves where the token lives, but a leaked token is still all-repository and never expires."
+   },
+   {
+    "t": "Mint a token at job start for only that repository, with pull-request and contents write, expiring in about an hour.",
+    "why": "Narrow scope limits what a leak can touch, and a short lifetime means a stolen token is dead soon after the job ends."
+   },
+   {
+    "t": "Rotate the existing token every 90 days, using a calendar reminder owned by the repository maintainers.",
+    "why": "Rotation shortens exposure to months, not minutes, and the token stays broad. A leak early in the cycle has a long window."
+   },
+   {
+    "t": "Restrict the token to the CI runners' IP range so it cannot be used from anywhere else on the internet.",
+    "why": "A network allowlist is a good addition, but the token keeps its all-repository scope and no expiry for anything that does run from that range."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Prefer short-lived tokens minted per job with the narrowest scope. Lifetime and scope together bound the blast radius of a leak.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Limit scope and lifetime. An IP allowlist would also reduce misuse, but it leaves an unexpiring all-repository token valid for anything running inside the range."
+ },
+ {
+  "id": "P3.2-84",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "An MCP server exposes `get_invoices` to an agent used by many business customers. Each connection to the server is authenticated with the customer user's OAuth token, whose claims include `tenant_id`. The current tool schema is below, and a prompt-injected email caused the model to pass another customer's account. Which change addresses the root cause?",
+  "artifact": {
+   "lang": "json",
+   "title": "get_invoices tool schema",
+   "code": "{\n  \"name\": \"get_invoices\",\n  \"description\": \"List invoices for a customer account\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"account_id\": {\"type\": \"string\"},\n      \"status\": {\"type\": \"string\"}\n    },\n    \"required\": [\"account_id\"]\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Compare the model-supplied `account_id` with the account named earlier in the conversation and reject mismatches.",
+    "why": "The conversation is model-visible and attacker-influenced text, so a match against it is not proof of identity."
+   },
+   {
+    "t": "Add a system prompt rule that the agent must only ever use the account ID of the customer it is chatting with.",
+    "why": "The injected content already overrode behavioural guidance once. An instruction cannot guarantee tenant isolation."
+   },
+   {
+    "t": "Deploy a separate server instance and database for each customer so that cross-tenant access is impossible by construction.",
+    "why": "This isolates tenants but is a large operational cost, and it is unnecessary when the server already has a trusted tenant claim on each connection."
+   },
+   {
+    "t": "Remove `account_id` from the schema and have the server take the tenant from the token for every query.",
+    "why": "Identity comes from the session the server authenticated, not from model output, so no argument the model supplies can select another tenant."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Derive tenant and user identity from the authenticated session and enforce it server-side. Never let the model supply a value that authorises access.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Identity from the session, not the model. Per-tenant deployments would also isolate tenants, but they add heavy operational cost when the token already carries a trusted tenant claim."
+ },
+ {
+  "id": "P3.2-85",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "order",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A review of a customer-facing agent platform finds four credential exposures. Rank them from largest to smallest blast radius, largest first.",
+  "items": [
+   "An organisation-wide admin API key readable as a variable by every pipeline in the company",
+   "One employee's OAuth token with read-write access to their own mailbox, printed in debug logs",
+   "A read-only token for one staging dataset of synthetic data, pasted in a team wiki page",
+   "A revoked key for a decommissioned service, still present in old git history"
+  ],
+  "explain": "Rank by what an attacker can do with the credential and how many people or systems it reaches: org-wide admin first, a single user's write access next, narrow read-only synthetic data after, and a revoked key last because it grants nothing.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Rank by reach times privilege. A single user's mailbox token is serious, but one person's data is a far smaller radius than an organisation-wide admin key."
+ },
+ {
+  "id": "P3.3-81",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A claims-intake agent extracts six fields from emails and must meet a p95 latency SLA of 4 seconds. Accuracy is above target. The trace shows the model writes a paragraph of reasoning before the JSON, and output tokens dominate the call time. The telemetry is below. Which change relieves the binding constraint at least cost to accuracy?",
+  "artifact": {
+   "lang": "json",
+   "title": "latency telemetry (p95)",
+   "code": "{\n  \"input_tokens\": 700,\n  \"output_tokens\": 910,\n  \"time_to_first_token_s\": 0.6,\n  \"generation_s\": 6.8,\n  \"total_s\": 7.4,\n  \"sla_s\": 4.0,\n  \"fields_needed\": 6,\n  \"avg_json_tokens\": 120\n}"
+  },
+  "options": [
+   {
+    "t": "Switch to the next-smaller model tier to reduce the time taken per output token across every single call in the pipeline.",
+    "why": "A smaller tier is faster but risks accuracy that is currently above target. Cutting the unneeded output removes the dominant cost without that risk."
+   },
+   {
+    "t": "Stream the response so the first tokens reach the downstream system and the user sooner than now.",
+    "why": "Streaming improves perceived latency but the full response still takes the same time, and the SLA is measured on the complete result consumed by a downstream system."
+   },
+   {
+    "t": "Return the six fields via a schema-constrained tool call, and set `max_tokens` just above the largest valid output.",
+    "why": "Output length drives latency here. A tight schema removes the reasoning paragraph and a cap bounds the worst case, with no change to the model."
+   },
+   {
+    "t": "Enable prompt caching on the system prompt so repeated input tokens are cheaper and processed faster.",
+    "why": "Input is only 700 tokens, so caching would barely move latency. The constraint is output generation time."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When output generation dominates latency, shorten the output: structured output with only the needed fields plus a sensible length cap. Match the lever to the binding constraint.",
+  "verify": false,
+  "source": "P guide P3.3",
+  "decider": "Output tokens dominate. Streaming would also help perceived speed, but the SLA is on the complete response, so total generation time still has to fall."
+ },
+ {
+  "id": "P3.4-81",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A coordinator hands work to eight subagents over a message queue. Each component logs to its own file. A customer complained that a refund was refunded to the wrong order, and on-call could not tell which subagent produced the wrong order ID or what input it received. Logs show correct-looking entries everywhere. Which instrumentation fixes this gap?",
+  "options": [
+   {
+    "t": "Raise the log verbosity and retention on every component so that more detail is available whenever a complaint arrives later.",
+    "why": "More detail in separate files still cannot be joined to one request, so on-call would still be matching entries by guesswork."
+   },
+   {
+    "t": "Carry one trace ID through the queue, every subagent and tool call, recording each hop's inputs, outputs and parent span.",
+    "why": "A shared ID with parent-child spans reconstructs the whole path for a request and shows exactly where the wrong order ID entered."
+   },
+   {
+    "t": "Send all component logs to one central store and match the entries by timestamp and customer name.",
+    "why": "Timestamp matching breaks under concurrency and queue delays, and customer name is not unique, so the join is unreliable."
+   },
+   {
+    "t": "Log the coordinator's final answer together with the full user conversation for every single request.",
+    "why": "The final answer shows the symptom, not which hop dropped or changed the order ID."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "End-to-end tracing needs one correlation ID carried across every agent hop and tool call, with inputs and outputs per span. Per-component logs cannot be joined reliably.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Join across hops. A central log store would also gather the entries, but without a shared ID the join is guesswork under concurrency."
+ },
+ {
+  "id": "P3.4-82",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "After prompt version v14 shipped, monthly spend on a high-volume agent doubled, with quality and latency unchanged. The usage data is below. The team wants monitoring that would have flagged this within a day of release, and pointed at the cause. Which monitoring would have done that?",
+  "artifact": {
+   "lang": "text",
+   "title": "usage by prompt version (daily)",
+   "code": "version  input_uncached  cache_read  cache_create  cache_read_ratio\nv13      0.9M            7.1M        0.2M          88%\nv14      7.4M            0.9M        3.3M          11%\n\nv14 diff: added \"Current time: {now}\" as the first line of the system prompt."
+  },
+  "options": [
+   {
+    "t": "A budget alert that fires when month-to-date spend passes 120% of the forecast for the agent.",
+    "why": "This fires late in the month and shows only that spend rose, not which release caused it."
+   },
+   {
+    "t": "A p95 latency alert on the agent's end-to-end response time, tuned to the current baseline.",
+    "why": "Latency barely moved here, so this alert would not have fired, and latency does not identify a caching regression."
+   },
+   {
+    "t": "Running the full quality eval suite on every prompt change before it is released to production.",
+    "why": "Quality was unchanged, so the suite would pass. It does not measure cost behaviour."
+   },
+   {
+    "t": "Daily cache-read ratio per prompt version, alerting when a new version drops far below the last.",
+    "why": "The ratio fell from about 88% to 11% for v14, which is an early, specific signal of a changed cacheable prefix."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Track cost telemetry (cache read versus creation tokens) per prompt version and alert on regressions. Spend totals show impact late, and they never name the cause.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Per-version cache ratio. A monthly budget alert would also eventually fire, but only weeks later and without naming the prompt change that broke caching."
+ },
+ {
+  "id": "P3.4-83",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "multi",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A ticket-triage system runs an agent loop per ticket. Last week one ticket consumed 31 times the median tokens through repeated tool retries before finishing. Per-request token alerts did not fire because every individual request was small. Legitimate complex tickets can use up to 10 times the median. Select TWO changes that would catch or stop the next runaway.",
+  "options": [
+   {
+    "t": "Lower `max_turns` to 8 for every ticket in the system so that no loop can ever run for very long.",
+    "why": "A blanket cap would cut off legitimate complex tickets that need more turns, and it does not alert on anything."
+   },
+   {
+    "t": "Aggregate tokens and tool calls per ticket ID, alerting above a high percentile of historical task totals.",
+    "why": "Per-task aggregates reveal what per-request metrics hide, and a percentile threshold ignores normal heavy tickets."
+   },
+   {
+    "t": "Alert on any single request over 20,000 tokens, since a runaway should show up as a very large call.",
+    "why": "Each request in the loop was small, so this threshold would stay silent for exactly this failure."
+   },
+   {
+    "t": "Enforce a per-task budget of about 15 times the median that halts the loop and escalates to a human.",
+    "why": "A hard budget above legitimate usage stops runaways deterministically and hands the case to a person."
+   },
+   {
+    "t": "Add a daily total-spend alert for the whole system, with a threshold set above the usual daily peak.",
+    "why": "Daily spend moves little for one outlier among thousands of tickets and says nothing about which task caused it."
+   }
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explain": "Use per-task aggregates for detection and a per-task budget in the harness for containment, set above legitimate peaks. Per-request or global thresholds miss loops made of small steps.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Aggregate per task. A lower global turn cap would also stop loops, but it would cut off legitimate tickets that run to ten times the median."
+ },
+ {
+  "id": "P3.4-84",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A meeting-summary agent was moved to a new prompt and model version. The operations dashboard below stays green for two weeks, yet product managers report that summaries often miss action items. Which addition would have surfaced this regression soonest, without waiting for complaints?",
+  "artifact": {
+   "lang": "text",
+   "title": "ops dashboard, last 14 days",
+   "code": "error_rate        0.3%   (alert at 2%)\np95_latency       3.1 s  (alert at 6 s)\navg_output_tokens 410    (stable)\navg_input_tokens  5,800  (stable)\nrequests          ~9,000/day\n\nstatus: all green"
+  },
+  "options": [
+   {
+    "t": "Score sampled production summaries for action-item recall, alerting when the score drops below a calibrated baseline.",
+    "why": "A quality signal measured on real outputs is the only one of these that observes what users noticed, and it can alert within days."
+   },
+   {
+    "t": "A lower threshold on the error-rate alert, so that smaller blips in failed calls fire sooner than they do today.",
+    "why": "The error rate measures failed calls. The summaries completed successfully, so a tighter threshold stays silent."
+   },
+   {
+    "t": "A p99 latency panel and a token-usage panel added alongside the existing infrastructure panels.",
+    "why": "These are further infrastructure signals. Missing action items do not change latency or token counts in any obvious way."
+   },
+   {
+    "t": "A thumbs-up and thumbs-down button on each summary, with the collected results reviewed by the product team weekly.",
+    "why": "User feedback is a real quality signal, but it is sparse and slow, which is the wait for complaints the team wants to avoid."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Infrastructure signals (errors, latency, tokens) show whether the system runs. Quality failures need quality signals measured on real outputs, such as sampled rubric scoring.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Measure quality directly. User feedback buttons would also reveal the drop, but only after enough users notice, so they lag the sampled scoring."
+ },
+ {
+  "id": "P3.5-81",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A company has 90 product specification documents totalling about 140,000 tokens, revised weekly. The set is stable at about 90 documents and is not expected to grow. Product managers ask comparison questions across several specs, roughly 40 an hour, one about every 90 seconds. The target model's context window is 200,000 tokens and the team accepts up to 10 seconds per answer. Which retrieval architecture best fits?",
+  "options": [
+   {
+    "t": "Build a chunked embedding index and retrieve the top 8 passages for each question.",
+    "why": "Chunking splits related spec sections apart, which hurts cross-document comparisons, and it adds a pipeline to maintain for a corpus that fits in context."
+   },
+   {
+    "t": "Give the agent search and read tools and let it explore the specs iteratively for each question.",
+    "why": "Multiple tool round trips add latency and variation for a corpus small enough to supply whole, with no need to discover where to look."
+   },
+   {
+    "t": "Load all 90 specs into a cached prompt prefix and answer each question against the full corpus.",
+    "why": "The corpus fits, comparisons see every spec at once, and with questions every 90 seconds the cached prefix stays warm so repeated reads are cheap."
+   },
+   {
+    "t": "Build a hybrid index with contextual chunk prefixes and a reranker to maximise passage precision.",
+    "why": "This gives strong retrieval, but it is index engineering the corpus size does not justify, and it still gives the model only fragments."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When the corpus fits the context window and queries need cross-document reasoning, full-corpus context with prompt caching beats building retrieval. Cache hits keep repeated cost low.",
+  "verify": false,
+  "source": "P guide P3.5",
+  "decider": "Corpus fits and queries are frequent. A contextual hybrid index would also retrieve well, but it adds a build to maintain and still gives the model only fragments for cross-spec comparisons."
+ },
+ {
+  "id": "P3.5-82",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "multi",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A policy-search assistant uses an embedding index. When no passage clears the 0.55 relevance threshold, it currently answers anyway and sometimes invents details. Only 8% of queries miss, and one extra retrieval step is allowed within the 2 second latency budget when a miss happens. Select TWO fallback settings that maximise retrieval quality within those limits.",
+  "artifact": {
+   "lang": "yaml",
+   "title": "retrieval-config.yaml",
+   "code": "index: policies-v3\nembedding: dense\ntop_k: 5\nmin_score: 0.55\non_miss: answer_anyway\nlatency_budget_ms: 2000\n\nstats (last 30 days):\n  queries: 21400\n  below_threshold: 8%"
+  },
+  "options": [
+   {
+    "t": "On a miss, re-run as hybrid lexical plus semantic search over a wider candidate set, reranked to the top 5.",
+    "why": "A wider hybrid pass catches exact-term and paraphrase matches the first pass missed, and it costs the extra step only for the 8% that need it."
+   },
+   {
+    "t": "Always retrieve 50 candidates and rerank them for every query so that misses become very rare.",
+    "why": "This pays the larger retrieval and reranking cost on all queries to fix an 8% problem, putting the latency budget at risk."
+   },
+   {
+    "t": "If the wider pass still finds nothing, reply that the policies do not cover it and log the query.",
+    "why": "When the data is absent, saying so is correct and the logged queries show index gaps. Answering anyway is what produces invented details."
+   },
+   {
+    "t": "Lower the relevance threshold to 0.30 so that every query returns some passages to the model.",
+    "why": "A lower threshold passes irrelevant chunks, which gives the model weak evidence to build an answer on and increases fabrication."
+   },
+   {
+    "t": "Retry the original query against the same index up to three times before giving up on it.",
+    "why": "The same query returns the same results, so retrying never finds a passage that is absent."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Configure a fallback for retrieval misses that widens or changes the method only when needed, and end in an honest not-found response. Retrying identically or lowering thresholds only hides the miss.",
+  "verify": false,
+  "source": "P guide P3.5",
+  "decider": "Widen only on a miss. Always retrieving 50 candidates would also reduce misses, but it charges all queries the extra cost and threatens the latency budget."
+ },
+ {
+  "id": "P3.6-81",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A backend service calls the Messages API directly. It needs Claude to use the company's inventory MCP server, which is hosted at an HTTPS URL reachable from the internet and protected with an OAuth bearer token. The team does not want to write its own MCP client or run the tool-calling loop for these tools. Which approach fits?",
+  "options": [
+   {
+    "t": "Place an `.mcp.json` file with the server URL in the service's repository so that the API discovers it.",
+    "why": "`.mcp.json` is Claude Code configuration. The Messages API does not read files from your repository."
+   },
+   {
+    "t": "Pass the server in `mcp_servers` with its URL, name and authorization token, using the MCP connector beta header.",
+    "why": "The connector lets the API connect to a remote MCP server and run its tools for the request, so the team needs no client or tool loop."
+   },
+   {
+    "t": "List the server as a `command` with arguments in `mcp_servers` so the API starts it as a local process.",
+    "why": "The connector talks to remote servers over HTTP. It does not launch local stdio processes."
+   },
+   {
+    "t": "Fetch the server's tool list, convert each tool to a custom tool definition, and run the tool-calling loop in the service.",
+    "why": "This works but requires the client code and loop the team wants to avoid. It is the fallback when the connector does not fit."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "The Messages API MCP connector takes remote, network-reachable MCP servers in the `mcp_servers` parameter (URL, name, optional bearer token), behind a beta header. Local stdio servers and `.mcp.json` do not apply.",
+  "verify": true,
+  "source": "P guide P3.6",
+  "decider": "Remote server and no client code. Converting tools to custom definitions would also work, but it needs exactly the MCP client and tool loop the team is trying to avoid."
+ },
+ {
+  "id": "P3.7-81",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A coding agent must follow internal API documentation. The 350 documents total about 1.5 million tokens, sit in a git repository, and a typical task needs 2 to 4 of them, with exact method signatures copied verbatim. The team has no vector-search infrastructure and wants to avoid building any. Which approach fits best?",
+  "options": [
+   {
+    "t": "Embed every document and retrieve the top matching passages for each task from a vector index built over the repository.",
+    "why": "This works, but it needs an index to build and keep fresh, and passages can cut off the exact signatures the task must copy."
+   },
+   {
+    "t": "Generate a one-paragraph summary of every document and load all the summaries into the agent's context.",
+    "why": "350 summaries are a large load, and a summary can drop the exact signatures needed, so the agent still has to fetch the original."
+   },
+   {
+    "t": "Load the 30 most frequently used documents in full and leave the rest out of the agent's reach.",
+    "why": "Everything outside the 30 becomes unreachable, and the 30 still cost heavy context on every task."
+   },
+   {
+    "t": "Keep a short index of titles, descriptions and paths in context, plus a read tool to fetch full documents on demand.",
+    "why": "A small index lets the agent choose the 2 to 4 relevant files and read them whole, so signatures arrive intact with no new infrastructure."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "For corpora too large to load, keep a compact index in context and fetch full documents on demand. This preserves exact content and avoids building retrieval.",
+  "verify": false,
+  "source": "P guide P3.7",
+  "decider": "Index plus fetch on demand. Embedding retrieval would also find the right documents, but it needs new infrastructure and can truncate the exact signatures the task must copy."
+ },
+ {
+  "id": "P3.7-82",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "An operations agent exposes 60 tools across billing, shipping, HR and IT. Wrong-tool selection runs at 14% and the tool definitions use about 30,000 tokens per request. Tool descriptions were reviewed and are already distinct. Tasks almost never span two domains, and each domain needs different permissions and its own instructions. Which change best fits?",
+  "options": [
+   {
+    "t": "Increase the model tier so that it can choose among all 60 tools more accurately on each call that it makes to them.",
+    "why": "A bigger model may help a little but does not shrink the 30,000 tokens, and the permission separation requirement is untouched."
+   },
+   {
+    "t": "Set `tool_choice` to force one specific tool on each request before the model responds at all.",
+    "why": "Forcing a tool needs the right tool to be known first, which is the problem, and does not reduce the tools sent."
+   },
+   {
+    "t": "Route each request to a domain subagent holding only its own 15 or so tools, instructions and permissions.",
+    "why": "Each subagent sees a small, relevant toolset, selection accuracy improves, and domain-level permissions are enforced by who holds which tools."
+   },
+   {
+    "t": "Rewrite all 60 tool descriptions with longer, more detailed usage guidance and extra examples.",
+    "why": "Descriptions are already distinct, and longer ones add to the token load that the team wants to shrink."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Splitting tools across specialised subagents shrinks each agent's context and tool choice, and it aligns tool access with domain permissions. A coordinator delegates and holds few tools itself.",
+  "verify": false,
+  "source": "P guide P3.7",
+  "decider": "Tasks stay in one domain and permissions differ. A larger model would also select better, but it leaves 30,000 tokens per request and every domain's permissions on one agent."
+ }
+]

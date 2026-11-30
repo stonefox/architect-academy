@@ -1,0 +1,912 @@
+[
+ {
+  "id": "P6.1-81",
+  "track": "P",
+  "task": "P6.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A travel company's discovery notes ask for a Claude booking assistant that \"replies within 2 seconds, always\". The measurements below come from a pilot of the proposed design. The client will test the clause against production traces after go-live. Which revision makes the commitment supportable?",
+  "artifact": {
+   "lang": "text",
+   "title": "pilot-latency.txt",
+   "code": "metric                    p50    p95    p99    max\ntime to first token       0.6s   1.3s   2.4s   7.8s\nfull reply (2 tool calls) 2.1s   4.9s   8.7s   21s\nrequests measured: 4,200 over 5 days"
+  },
+  "options": [
+   {
+    "t": "Switch to the smallest model tier, which shortens generation time enough to promise 2 seconds on every request without a fallback.",
+    "why": "A smaller tier lowers typical latency but still cannot bound the tail caused by tool calls, retries and provider load, so \"always\" stays unsupportable."
+   },
+   {
+    "t": "Set `max_tokens` low on every call and trim the system prompt, so output length and latency have a hard ceiling.",
+    "why": "Capping output bounds generation time only. Search tools, queueing and network time still produce slow requests."
+   },
+   {
+    "t": "Set a p95 target for time to first streamed token per request type, with a defined timeout and fallback message.",
+    "why": "Measurable from traces, matches what the design can control, and says what happens on the slow tail instead of promising none exists."
+   },
+   {
+    "t": "Keep the wording and add a note that latency is best effort, so the clause is not a guarantee.",
+    "why": "\"Best effort\" under a numeric promise leaves a clause the auditors cannot test and the vendor cannot defend."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Replace absolute latency promises with percentile targets measured at a defined point, plus an explicit timeout and degraded-mode behaviour.",
+  "decider": "Measurable from traces. A smaller tier would also cut latency, but no model tier removes the long tail created by tool calls and provider load.",
+  "verify": false,
+  "source": "P guide P6.1"
+ },
+ {
+  "id": "P6.1-82",
+  "track": "P",
+  "task": "P6.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A lender's draft requirement says the Claude extraction service \"must return identical output every time the same loan document is submitted\", so auditors can reproduce past decisions. The team plans to set `temperature` to 0 and pin the model version. Which change best resolves the requirement?",
+  "options": [
+   {
+    "t": "Accept the requirement as written, because temperature 0 together with a pinned model version makes repeated runs return identical output.",
+    "why": "Both settings reduce variation but do not guarantee identical output across runs, so the clause still promises more than the design can show."
+   },
+   {
+    "t": "Keep the output stored at decision time as the audit record, and restate repeat-run consistency as a measured agreement target.",
+    "why": "Reproducing a past decision needs the stored output, not a regeneration. A measured target for repeat-run agreement is something the team can test and report."
+   },
+   {
+    "t": "Add a second Claude call that compares each new output to the previous one and rejects any difference.",
+    "why": "A comparison call is itself non-deterministic and rejecting legitimate rewording would fail valid documents."
+   },
+   {
+    "t": "Switch the extraction to a larger tier, since stronger models give the same answer on the same input and so meet the requirement.",
+    "why": "A larger tier may be more consistent but offers no guarantee of identical output, so the clause is still unsupportable."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Do not promise bit-identical model output. Keep the decision-time output as the audit record and commit to a measured consistency rate instead.",
+  "decider": "Auditors need reproduction of a past decision. Pinning and temperature 0 would also help consistency, but neither guarantees identical regeneration, whereas a stored output does.",
+  "verify": false,
+  "source": "P guide P6.1"
+ },
+ {
+  "id": "P6.3-81",
+  "track": "P",
+  "task": "P6.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A fraud-triage assistant is handed to an operations team that will own it for a year. The runtime config is shown. The team knows the model is pinned. Which element is missing for them to keep it supported without the build team?",
+  "artifact": {
+   "lang": "yaml",
+   "title": "runtime.yaml",
+   "code": "service: fraud-triage\nmodel: claude-example-20250101   # pinned\nmax_tokens: 1500\nprompt_version: v14\nowner: build-team (rolling off)"
+  },
+  "options": [
+   {
+    "t": "The tokens per minute the pinned model may use at each priority tier in the production workspace, with the owner of those limits.",
+    "why": "Useful for capacity, but it does not tell operations when the pinned model stops being served or what to do about it."
+   },
+   {
+    "t": "The retirement date for the pinned version, an owner for provider notices, and the migration and eval-rerun steps.",
+    "why": "A pinned version eventually retires. Operations needs the date, an owner for the notices and a tested migration path before it stops working."
+   },
+   {
+    "t": "A statement that the pinned version should be replaced with a floating alias, so upgrades happen automatically.",
+    "why": "Aliases remove the control the pin provides and let behaviour change with no evaluation or approval."
+   },
+   {
+    "t": "The prompt text for the current release, stored in the same file as the model identifier.",
+    "why": "The prompt is already in the repository and is not the missing item for model lifecycle."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "A pin is half of the plan. The handoff must also record retirement timing, notice ownership and the migration steps including evaluation reruns.",
+  "decider": "Lifecycle, not capacity. Rate-limit figures matter, but they would not help when the pinned version is retired and nobody knows who migrates it.",
+  "verify": false,
+  "source": "P guide P6.3"
+ },
+ {
+  "id": "P6.3-82",
+  "track": "P",
+  "task": "P6.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "Operations will re-run the evaluation suite after any model or prompt change. The handoff package records the result below. A rerun after a model migration scores 88%. The team cannot tell whether that is a regression. Which addition to the package is most needed?",
+  "artifact": {
+   "lang": "text",
+   "title": "handoff-eval-section.txt",
+   "code": "## Evaluation\nSuite: evals/support-triage (120 cases)\nBaseline at release: 94% pass\nRun it before changes."
+  },
+  "options": [
+   {
+    "t": "A higher target pass rate, such as 95%, so any lower score after a change is clearly treated as a failure.",
+    "why": "A bare target still does not say how 94% was produced, so a different dataset or judge could explain the gap."
+   },
+   {
+    "t": "The dataset version, judge settings, run count and acceptable variance behind the 94% baseline.",
+    "why": "Without how the baseline was produced and its tolerance, a rerun is not comparable and no one can call 88% a regression."
+   },
+   {
+    "t": "A link to the evaluation dashboard so operations can view historic results and trends themselves.",
+    "why": "A dashboard shows numbers but not how the baseline was generated or what difference counts as a regression."
+   },
+   {
+    "t": "A note asking the build team to approve every model migration before it goes live, so they judge the score.",
+    "why": "Moves the decision back to a team that is rolling off, so operations still lacks the means to judge."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "A baseline is only useful with its dataset version, grader settings, run count and tolerance, so reruns are comparable.",
+  "decider": "Comparability of the rerun. A dashboard link would also help, but it shows scores without the conditions that make 88% and 94% comparable.",
+  "verify": false,
+  "source": "P guide P6.3"
+ },
+ {
+  "id": "P6.3-83",
+  "track": "P",
+  "task": "P6.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A document-intake system runs two workloads against one Claude organisation limit: a customer-facing chat and a nightly backfill. After handoff, a large backfill slowed chat replies. The package states only the organisation total. What should the package add?",
+  "options": [
+   {
+    "t": "The expected daily request volume for each workload, as a forecast for capacity planning.",
+    "why": "Forecasts help planning but do not say who may change limits or how the shared limit is divided."
+   },
+   {
+    "t": "A note telling the backfill operator to run it only when chat traffic is quiet, agreed informally with the chat team.",
+    "why": "A manual convention that depends on people remembering. It does not allocate the limit or name who owns it."
+   },
+   {
+    "t": "A named quota owner, the limit allocated to each workload, and how an increase or change is requested.",
+    "why": "Operations can see what each workload may use, who decides, and where to ask when a workload needs more."
+   },
+   {
+    "t": "A retry policy with exponential backoff on the backfill job so it eases off when limits are hit.",
+    "why": "Backoff protects the job but chat still competes for the same limit, and nobody owns the allocation."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Handoff packages need quota ownership and limits by workload, plus the route to change them.",
+  "decider": "Ownership and allocation. Backoff would also soften the contention, but it leaves the shared limit divided by accident instead of by an owner.",
+  "verify": false,
+  "source": "P guide P6.3"
+ },
+ {
+  "id": "P6.3-84",
+  "track": "P",
+  "task": "P6.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A handoff package for a contract-review pipeline lists an OCR provider as a dependency, as shown. The provider changes its API without warning twice a year. Which entry should operations ask the build team to add first?",
+  "artifact": {
+   "lang": "markdown",
+   "title": "handoff-dependencies.md",
+   "code": "## Dependencies\n- OCR: ScanCo hosted API (API key in vault)\n- Model: pinned\n- Queue: internal message bus"
+  },
+  "options": [
+   {
+    "t": "The vendor contact, its API version and change-notice policy, and the fallback when OCR is down.",
+    "why": "These are the three things operations needs to respond to a vendor change: who to call, what changes when, and the degraded mode."
+   },
+   {
+    "t": "The OCR provider's published uptime figure for the last twelve months, attached to the dependency entry.",
+    "why": "A history does not help when an unannounced change breaks the integration or the service is down."
+   },
+   {
+    "t": "A copy of the OCR vendor's contract, filed alongside the architecture diagram in the handoff folder.",
+    "why": "The contract is a commercial record and does not give operations a contact, a change process or a fallback."
+   },
+   {
+    "t": "A statement that the pipeline retries failed OCR calls up to five times with exponential backoff.",
+    "why": "Retries cover transient errors only. They do not help with a breaking change or a vendor outage."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Document each third-party dependency's owner and contact, version and change policy, and a fallback behaviour.",
+  "decider": "Contact, change policy and fallback. Retries would also help with transient errors, but they cannot handle a breaking API change the team was never told about.",
+  "verify": false,
+  "source": "P guide P6.3"
+ },
+ {
+  "id": "P6.3-85",
+  "track": "P",
+  "task": "P6.3",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "Select TWO elements a rollback section needs so that on-call can recover the assistant after a bad release at night. The current text reads: \"If output quality drops, revert the last deploy.\" The prompt and the model setting live in a configuration service outside the deployment pipeline.",
+  "options": [
+   {
+    "t": "The exact prompt, model and tool-configuration versions that were last known good.",
+    "why": "The deploy revert does not touch the configuration service, so on-call needs the known-good identifiers to restore everything that changed."
+   },
+   {
+    "t": "The metric thresholds that justify a rollback and who may order it.",
+    "why": "Without a trigger and a named decider, on-call hesitates or acts without authority."
+   },
+   {
+    "t": "A recommendation to apply the next prompt change only on Mondays, when the full team is available.",
+    "why": "A release-timing preference does not help on-call recover a bad release."
+   },
+   {
+    "t": "A reminder to run the full evaluation suite before and after each release, as already done in staging.",
+    "why": "Good practice for release gating, but it is not the recovery procedure."
+   },
+   {
+    "t": "The build team's Slack channel for questions about rollback, listed as the first escalation step.",
+    "why": "A contact route is useful, but the build team is rolling off, so it cannot be the procedure."
+   }
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explain": "A usable rollback names every versioned element to restore, and the trigger and authority to invoke it.",
+  "decider": "Recoverable at 2 a.m. Running evals would also be sensible, but it gates releases and does not tell on-call what to restore or who decides.",
+  "verify": false,
+  "source": "P guide P6.3"
+ },
+ {
+  "id": "P6.3-86",
+  "track": "P",
+  "task": "P6.3",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "An internal Claude assistant moves to operations on Friday. Four items remain open. Select TWO that should block go-live.",
+  "options": [
+   {
+    "t": "No alert routes to a named on-call owner when error rate or refusal rate crosses its threshold.",
+    "why": "Without routing and an owner, nobody learns of an outage, so operations cannot run the system safely."
+   },
+   {
+    "t": "The cost-optimisation backlog, including prompt caching for the longest prompts, is not yet implemented and is planned for next quarter.",
+    "why": "An efficiency gain that can follow go-live. The system runs correctly without it."
+   },
+   {
+    "t": "The evaluation set has 120 cases and the team would like to grow it to 300 cases over the coming months.",
+    "why": "A larger set improves confidence but a working baseline suite already exists for gating changes."
+   },
+   {
+    "t": "The rollback steps have never been run against the production configuration service.",
+    "why": "An untested rollback may fail when needed, so operations cannot be trusted to recover from a bad release."
+   },
+   {
+    "t": "The architecture diagram still uses an older company slide template and needs restyling before filing.",
+    "why": "Cosmetic and does not block operation."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "Block go-live on items operations cannot run safely without (alerting and ownership, a recovery path that works). Defer improvements.",
+  "decider": "Safe operation. Growing the eval set would also improve confidence, but a working suite exists, so it can follow go-live.",
+  "verify": false,
+  "source": "P guide P6.3"
+ },
+ {
+  "id": "P7.1-81",
+  "track": "P",
+  "task": "P7.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A platform team wants one installable package for a contract-review workflow. It needs: a restricted reviewer persona, a command to start a review, a check that runs after every file edit, and a connection to the internal clause library. Which mapping of needs to plugin components is correct?",
+  "options": [
+   {
+    "t": "Persona as a subagent, command as a slash command, check as a hook, clause library as MCP configuration.",
+    "why": "Each need lands in the component built for it, and all four can ship together in one plugin."
+   },
+   {
+    "t": "Persona as a hook, start command as an MCP server, check as a subagent, clause library as a plain skill.",
+    "why": "Swaps the roles: hooks run on events, MCP servers expose tools, subagents are delegated workers."
+   },
+   {
+    "t": "Persona as a slash command, start command as a hook, check as an MCP server, clause library as a subagent.",
+    "why": "A command is invoked by name rather than carrying a persona, and an MCP server connects tools instead of running a check."
+   },
+   {
+    "t": "Persona and command in the plugin, with the hook and clause library connection left to each team's repository.",
+    "why": "Plugins can carry hooks and MCP configuration, so splitting them out loses the point of one install."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A plugin can carry skills, hooks, subagents, slash commands and MCP configuration, so a whole workflow ships and updates as one unit.",
+  "decider": "One install. Leaving the hook and MCP connection to each repository would also work, but it brings back the per-team copying the plugin removes.",
+  "verify": true,
+  "source": "P guide P7.1"
+ },
+ {
+  "id": "P7.1-82",
+  "track": "P",
+  "task": "P7.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A plugin installs without errors but none of its slash commands or subagents appear. The directory listing is shown. What is the most likely cause and fix?",
+  "artifact": {
+   "lang": "text",
+   "title": "contract-review-plugin/",
+   "code": "contract-review-plugin/\n  .claude-plugin/\n    plugin.json\n    commands/\n      start-review.md\n    agents/\n      reviewer.md\n    hooks/\n      hooks.json\n  README.md"
+  },
+  "options": [
+   {
+    "t": "Add a version field to every command and agent file so the plugin loader accepts them.",
+    "why": "Component files do not need a per-file version, and the problem is location, not metadata."
+   },
+   {
+    "t": "Components sit inside `.claude-plugin/`. Keep only `plugin.json` there and move component folders to the plugin root.",
+    "why": "The manifest belongs in the `.claude-plugin` directory, while commands, agents, skills, hooks and MCP config sit at the plugin root."
+   },
+   {
+    "t": "Rename `plugin.json` to `manifest.json` so the installer recognises the plugin and its components.",
+    "why": "The manifest is named `plugin.json`, and the plugin installed, so the manifest is being found."
+   },
+   {
+    "t": "Move the plugin into the user's `~/.claude/` folder, since plugins only load from that location.",
+    "why": "Plugins are installed through a marketplace or local path, not by copying into the user folder."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Only the manifest lives in `.claude-plugin/`. Every component directory goes at the plugin root.",
+  "decider": "Plugin layout. Renaming the manifest would also look plausible, but the plugin already installs, so the manifest was found and the components were not.",
+  "verify": true,
+  "source": "P guide P7.1"
+ },
+ {
+  "id": "P7.2-81",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A new contractor will use Claude Code on a repository for the first week. The team wants file edits and shell commands to need approval unless explicitly allowed, while reads proceed. No mode customisation has been set. Which permission mode gives this behaviour?",
+  "options": [
+   {
+    "t": "`acceptEdits`, because it approves reads and file edits automatically and prompts for other actions.",
+    "why": "File edits would be approved automatically, but the team wants edits to need approval too."
+   },
+   {
+    "t": "`plan`, because it makes Claude ask for approval before each step it takes, which suits a new person.",
+    "why": "`plan` keeps Claude in read-only planning without making changes, which would block the contractor's work."
+   },
+   {
+    "t": "`default`, which prompts on risky actions such as edits and commands unless a rule allows them.",
+    "why": "The standard behaviour, matching the stated requirement without any extra configuration."
+   },
+   {
+    "t": "`dontAsk`, which asks the contractor to confirm each action once and remembers the answer.",
+    "why": "`dontAsk` does not ask. It denies anything not pre-approved."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "`default` prompts for risky actions, with allow and deny rules adjusting it.",
+  "decider": "Prompt for edits and commands. `acceptEdits` would also reduce friction, but it auto-approves file edits, which the team wants to review.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-82",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A developer works in `default` mode with the settings below. During one session Claude attempts four actions. Which one will cause a permission prompt?",
+  "artifact": {
+   "lang": "json",
+   "title": "settings.json",
+   "code": "{\n  \"permissions\": {\n    \"allow\": [\"Bash(npm run test:*)\"],\n    \"deny\": [\"Read(./.env)\"]\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Running `npm run test` on the working tree.",
+    "why": "Matches an allow rule, so it runs without a prompt."
+   },
+   {
+    "t": "Reading the `./.env` file for settings.",
+    "why": "Matches a deny rule, so it is blocked outright rather than prompted."
+   },
+   {
+    "t": "Running `git push origin main` to publish.",
+    "why": "Matches neither rule, so default mode asks the developer before it runs."
+   },
+   {
+    "t": "Reading `src/index.ts` to understand a bug.",
+    "why": "Reading project files is low risk and does not need approval."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Allow rules pass silently, deny rules block silently, and anything unmatched and risky prompts in `default` mode.",
+  "decider": "Unmatched action. The denied read also fails, but it fails without asking, since a deny rule takes effect without a prompt.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-83",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A developer runs a long refactor on a laptop and does not want to maintain a long allowlist of commands. The team also does not accept skipping safety checks. Which mode fits best?",
+  "options": [
+   {
+    "t": "`bypassPermissions`, because it removes prompts entirely, which suits long unattended sessions.",
+    "why": "It skips checks completely, so it belongs only in isolated sandboxes, not on a laptop with real access."
+   },
+   {
+    "t": "`dontAsk`, because it quietly handles whatever Claude tries to do without interrupting the developer at all.",
+    "why": "It denies anything not pre-approved, so the refactor stalls without a long allowlist."
+   },
+   {
+    "t": "`acceptEdits`, because it approves file edits and all the other actions Claude attempts.",
+    "why": "It approves file edits only. Shell commands still prompt, so the interruptions continue."
+   },
+   {
+    "t": "`auto`, where an automated classifier decides approvals, so routine actions pass and risky ones are held.",
+    "why": "Removes most prompts without a hand-built allowlist, while still checking each action."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "`auto` lets a classifier decide approvals, a middle path between constant prompts and no checks.",
+  "decider": "Fewer prompts without an allowlist or skipped checks. `acceptEdits` would also cut some prompts, but shell commands would still interrupt the refactor.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-84",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A security lead asks whether running Claude Code in `auto` mode is enough to guarantee that an agent never runs `terraform destroy` against production. Which answer is best?",
+  "options": [
+   {
+    "t": "Yes. The classifier is built to hold risky actions, so no further control is needed.",
+    "why": "A classifier is a judgement call and can misjudge, so it cannot be the only guarantee for an action that must never happen."
+   },
+   {
+    "t": "No. Block it with a deny rule or PreToolUse hook, and keep `auto` for routine approvals.",
+    "why": "Hard limits need deterministic enforcement. `auto` reduces prompts but does not replace rules for actions that must never run."
+   },
+   {
+    "t": "No. Switch the team to `plan` mode, because it blocks destructive commands from running at all.",
+    "why": "`plan` is read-only planning and would also stop all legitimate work, so it is not a targeted control."
+   },
+   {
+    "t": "Yes, provided the system prompt tells Claude never to run destructive commands against production.",
+    "why": "A prompt instruction is also probabilistic, which does not give the guarantee."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Use deterministic rules or hooks for must-never actions. Automated approval is a convenience, not a hard boundary.",
+  "decider": "Guarantee required. `plan` mode would also stop the command, but it stops everything else too, whereas a deny rule blocks only the targeted action.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-85",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A Stop hook runs the test suite when Claude finishes and blocks stopping if tests fail. In production, one session kept looping for hours on an unfixable flaky test. The hook script is shown. Which change best fixes this without removing the gate?",
+  "artifact": {
+   "lang": "python",
+   "title": "stop_hook.py",
+   "code": "import json, subprocess, sys\n\ndata = json.load(sys.stdin)\nresult = subprocess.run([\"npm\", \"test\"], capture_output=True, text=True)\nif result.returncode != 0:\n    print(json.dumps({\n        \"decision\": \"block\",\n        \"reason\": \"Tests failing:\\n\" + result.stdout[-2000:]\n    }))\nsys.exit(0)"
+  },
+  "options": [
+   {
+    "t": "Move the check to a PostToolUse hook, because Stop hooks cannot be trusted to run tests safely.",
+    "why": "PostToolUse would run after each edit and still has no way to end the loop, and Stop hooks can run tests."
+   },
+   {
+    "t": "Add a line to CLAUDE.md telling Claude to give up after three failed attempts at the test run.",
+    "why": "A prompt instruction is probabilistic and the loop is a hook behaviour, so it may not apply reliably."
+   },
+   {
+    "t": "Raise the maximum turns for the session so the loop eventually ends on its own after more turns.",
+    "why": "Only moves the limit, and the session still burns hours before stopping."
+   },
+   {
+    "t": "Read `stop_hook_active` from the input and allow the stop on re-entry, reporting the failures.",
+    "why": "The flag shows the hook already forced a continuation, so the script can let Claude finish and still surface the failing tests."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "A Stop hook that blocks must guard against re-entry loops by checking `stop_hook_active` and allowing the stop after one forced retry.",
+  "decider": "Gate with an exit. A turn limit would also end the loop, but only after hours of wasted work and with no failure summary.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-86",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A team wants every file Claude edits to be formatted by the project formatter, every time, and CLAUDE.md instructions have been skipped in some sessions. Which configuration most reliably does this?",
+  "options": [
+   {
+    "t": "A PreToolUse hook on Edit and Write that runs the formatter on the file about to be changed.",
+    "why": "Runs before the edit, so it formats the old file and the new content is left unformatted."
+   },
+   {
+    "t": "A PostToolUse hook on Edit and Write that runs the formatter on the edited file.",
+    "why": "Fires after each edit, when the new content exists, and runs every time without relying on Claude's compliance."
+   },
+   {
+    "t": "A Stop hook that formats the whole repository when the session ends.",
+    "why": "Works eventually, but formats at the end, and mid-session builds or tests see unformatted code."
+   },
+   {
+    "t": "A stronger CLAUDE.md rule saying formatting is mandatory after every edit.",
+    "why": "Still a prompt instruction, which has already been skipped."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "PostToolUse hooks run deterministically after a tool succeeds, which suits formatting and linting of the edited file.",
+  "decider": "Runs after the edit. A Stop hook would also format everything, but only at the end, leaving mid-session runs on unformatted code.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-87",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A PostToolUse hook runs the linter after each edit, but Claude keeps leaving lint errors unfixed and never mentions them. The hook is shown. What is the best fix?",
+  "artifact": {
+   "lang": "bash",
+   "title": "lint-hook.sh",
+   "code": "#!/bin/bash\nFILE=$(jq -r '.tool_input.file_path')\neslint \"$FILE\" > /dev/null 2>&1\nexit 0"
+  },
+  "options": [
+   {
+    "t": "Write the linter findings to stderr and exit with code 2 on failure, so Claude receives them.",
+    "why": "A PostToolUse hook that returns blocking feedback on stderr surfaces the findings to Claude, which can then fix them."
+   },
+   {
+    "t": "Change the hook to a PreToolUse hook, so errors are caught before the edit and Claude can retry.",
+    "why": "Before the edit there is nothing to lint, so the check would run on stale content."
+   },
+   {
+    "t": "Remove the `> /dev/null` and keep `exit 0`, so the output appears in the terminal.",
+    "why": "Output on a successful exit goes to the user's transcript, and does not feed back to Claude for fixing."
+   },
+   {
+    "t": "Add a CLAUDE.md line asking Claude to run the linter itself after every edit.",
+    "why": "A prompt instruction is the unreliable approach the hook was meant to replace."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "For Claude to react to a hook, the hook must report failures to it, for example stderr with exit code 2.",
+  "decider": "Feedback to Claude. Printing to the terminal would also show the errors, but only a human sees them, so Claude still never reacts.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.2-88",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A log-analysis subagent is meant to read application logs and report patterns. Its definition is shown. During a run it edited a config file. What is the most effective fix?",
+  "artifact": {
+   "lang": "markdown",
+   "title": "log-analyst.md",
+   "code": "---\nname: log-analyst\ndescription: Reads application logs and reports recurring error patterns.\n---\nRead the logs in /var/log/app, group recurring errors and report counts and likely causes."
+  },
+  "options": [
+   {
+    "t": "Add an explicit `tools: Read, Grep, Glob` allowlist to the definition.",
+    "why": "With no `tools` field the subagent inherits the parent's tools, including editing tools. An allowlist removes them structurally."
+   },
+   {
+    "t": "Strengthen the system prompt with \"never modify any file under any circumstance\".",
+    "why": "Still a probabilistic instruction in the place that already failed."
+   },
+   {
+    "t": "Rename the subagent to `read-only-log-analyst` so Claude delegates more carefully.",
+    "why": "A name does not limit capabilities."
+   },
+   {
+    "t": "Set the subagent's model to a smaller tier so it is less likely to attempt edits.",
+    "why": "Model tier has no effect on which tools it may call."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Restrict a subagent with an explicit tool allowlist in its definition. Omitting the field means it inherits the parent's tools.",
+  "decider": "Structural limit. A stronger prompt would also discourage edits, but it fails exactly where the omitted field already let the subagent act.",
+  "verify": true,
+  "source": "P guide P7.2"
+ },
+ {
+  "id": "P7.3-81",
+  "track": "P",
+  "task": "P7.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "Review dashboards show AI-authored pull requests are approved in about 2 minutes on average, versus 15 for human-authored ones. Reviewers say \"tests pass and Claude wrote it carefully\". Policy requires the same standard for all code. What is the best response?",
+  "options": [
+   {
+    "t": "Add a mandatory AI-generated label that routes those pull requests to a more senior reviewer before approval.",
+    "why": "A heavier standard for AI code is not the stated policy and treats origin as the risk, instead of the change."
+   },
+   {
+    "t": "Let Claude pre-review AI pull requests so human reviewers only confirm Claude's own summary of the change.",
+    "why": "Reviewers would be signing off on a summary and not the change, which weakens the human standard."
+   },
+   {
+    "t": "Apply the same checklist, depth and approval rules to every pull request, whoever or whatever wrote the change.",
+    "why": "Review depth should depend on the change, not its author, and the reviewer remains accountable either way."
+   },
+   {
+    "t": "Accept the shorter reviews, since passing tests is good evidence that the code is correct and complete.",
+    "why": "Passing tests show it behaves as tested, not that requirements, design and edge cases were reviewed."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "AI-written code gets the same review standard as human-written code, with the human reviewer accountable for approving it.",
+  "decider": "Same standard, whoever authored it. A senior reviewer for AI code would also catch more, but it creates a different standard from the stated policy.",
+  "verify": false,
+  "source": "P guide P7.3"
+ },
+ {
+  "id": "P7.3-82",
+  "track": "P",
+  "task": "P7.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "Claude generated both a payment-rounding function and its tests. Coverage is 96%, but mutation testing shows only 41% of seeded faults are caught, because the tests mostly assert whatever the code returns. The team wants a control that restores independence. Which is best?",
+  "artifact": {
+   "lang": "text",
+   "title": "ci-report.txt",
+   "code": "coverage:        96%\nmutation score:  41% (59 of 100 seeded faults survived)\nlast 12 tests:   9 assert on values copied from current output"
+  },
+  "options": [
+   {
+    "t": "Require 100% line coverage before merge, which forces Claude to exercise every branch of the code.",
+    "why": "Coverage can rise with assertions that still confirm whatever the code does, so the blind spot stays."
+   },
+   {
+    "t": "Ask Claude to add more tests in the same session until the mutation score improves.",
+    "why": "The same context that wrote the code writes the tests, so the shared misreading continues."
+   },
+   {
+    "t": "Move to a larger model for generating the tests, which better understands the intended behaviour.",
+    "why": "A stronger model with the same context still derives tests from the implementation."
+   },
+   {
+    "t": "Have an independent reviewer write cases from the acceptance criteria and compare them with Claude's tests.",
+    "why": "Expected results come from the requirement instead of the implementation, so the tests act as an independent check."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Tests that check AI code should come from the requirement through an independent reviewer, not from the code under test.",
+  "decider": "Independence from the author's context. Extra tests from the same session would also raise the score, but they inherit the same assumptions as the code.",
+  "verify": false,
+  "source": "P guide P7.3"
+ },
+ {
+  "id": "P7.3-83",
+  "track": "P",
+  "task": "P7.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A team's wiki says every merge needs one approval from someone other than the author. An administrator merged their own AI-authored change last week. Leadership wants the policy to hold without relying on goodwill. Which control is best?",
+  "options": [
+   {
+    "t": "Add a checkbox to the pull request template confirming that a reviewer has approved the change.",
+    "why": "A self-attested checkbox can be ticked by the author, so nothing stops a merge."
+   },
+   {
+    "t": "Run a weekly script that lists pull requests merged without a second approver and sends it to the manager.",
+    "why": "A report after the fact detects the breach but cannot prevent it."
+   },
+   {
+    "t": "A branch protection rule requiring an approving review from another person, applied to administrators too.",
+    "why": "Enforced at merge time by the platform for everyone, with no administrator bypass."
+   },
+   {
+    "t": "Ask administrators to avoid merging their own work and mention it in onboarding.",
+    "why": "Relies on people choosing to follow the rule, which already failed."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Controls that matter are enforced by the platform at merge time and cover administrators, instead of resting on reminders or reports.",
+  "decider": "Technical enforcement. The weekly report would also reveal the breach, but only after the unreviewed change is already in the main branch.",
+  "verify": false,
+  "source": "P guide P7.3"
+ },
+ {
+  "id": "P1.6-91",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A retailer calls Claude from Cloud Run on Google Cloud through the Anthropic SDK's Vertex client, using the code shown. Calls fail with a not-found or permission error although the service account has the required IAM role. Which is the most likely first fix?",
+  "artifact": {
+   "lang": "python",
+   "title": "claude_client.py",
+   "code": "from anthropic import AnthropicVertex\n\nclient = AnthropicVertex(\n    project_id=\"retail-prod\",\n    region=\"europe-west1\",\n)\nreply = client.messages.create(\n    model=\"claude-sonnet-4@20250514\",\n    max_tokens=512,\n    messages=[{\"role\": \"user\", \"content\": \"Hello\"}],\n)"
+  },
+  "options": [
+   {
+    "t": "Create an Anthropic API key and set `ANTHROPIC_API_KEY` in the Cloud Run service.",
+    "why": "Vertex calls authenticate with Google Cloud credentials, so an Anthropic key is not used here."
+   },
+   {
+    "t": "Confirm the Claude model is enabled for the project in Model Garden and offered in that region.",
+    "why": "On Vertex, Claude models are enabled per project and are available per region, so a disabled model or wrong region gives these errors."
+   },
+   {
+    "t": "Switch to the standard Anthropic client and point its base URL at the Vertex endpoint instead.",
+    "why": "The Vertex client exists to handle Google authentication and request format."
+   },
+   {
+    "t": "Request a higher Anthropic organisation rate limit for the retailer before retrying the failing calls.",
+    "why": "Vertex quotas are managed in Google Cloud, and a limit would show as a quota error, not not-found."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Claude on Vertex AI uses Google Cloud IAM, with the model enabled for the project and offered in the region you call.",
+  "decider": "Vertex-specific access. A rate-limit request would also be a real operation, but it addresses quota errors, which these are not.",
+  "verify": true,
+  "source": "P guide P1.6 (Vertex AI)"
+ },
+ {
+  "id": "P1.6-92",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "A Microsoft-centred insurer runs its workloads in Azure. Policy forbids long-lived API keys, requires identities from Microsoft Entra ID, and bills AI spend against its Azure commitment. Which deployment surface fits?",
+  "options": [
+   {
+    "t": "Amazon Bedrock, accessed over a private network link from the Azure virtual network.",
+    "why": "Bedrock sits inside AWS identity and billing, which this insurer is not using, so it adds a second cloud."
+   },
+   {
+    "t": "Claude on Google Vertex AI, authenticating with workload identity federation from Azure.",
+    "why": "Vertex lives in Google Cloud billing and IAM, which does not match the insurer's Azure identity and commitment."
+   },
+   {
+    "t": "The Anthropic API with the key held in Azure Key Vault and rotated every month.",
+    "why": "Still a long-lived key, billed by Anthropic outside the Azure commitment."
+   },
+   {
+    "t": "Claude through Microsoft Foundry, using Entra ID authentication and Azure billing.",
+    "why": "Matches all three constraints through Entra ID authentication and Azure billing. Data-processing location still needs checking in the documentation."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Pick the surface that matches the organisation's existing cloud identity and billing. For an Azure shop that is Microsoft Foundry, with residency verified separately.",
+  "decider": "Identity and billing in Azure. Key Vault storage of an Anthropic API key would also protect the secret, but it keeps a long-lived key and bills outside Azure.",
+  "verify": true,
+  "source": "P guide P1.6 (Foundry)"
+ },
+ {
+  "id": "P1.6-93",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A team prototyped on the Anthropic API using a recently released beta feature, and now plans to move production to Claude on Microsoft Foundry because identity and billing must go through Azure and its residency rules apply. Select TWO checks to complete before committing.",
+  "options": [
+   {
+    "t": "Confirm in Foundry's documentation that each model and feature the prototype uses is offered there, and where data is processed.",
+    "why": "Features and new releases can arrive on cloud surfaces later or differ, so each one used must be confirmed."
+   },
+   {
+    "t": "Assume parity because the model name is the same on both surfaces, so no checking is needed.",
+    "why": "The model is the same, but the surrounding platform features and release timing may not be."
+   },
+   {
+    "t": "Run the prototype's test cases against a Foundry deployment and compare behaviour.",
+    "why": "Proves the workflow works there before the date is committed, and surfaces differences early."
+   },
+   {
+    "t": "Move only the feature calls back to the Anthropic API while the rest of the system stays in Azure.",
+    "why": "Sends data to a second provider path whose residency has not been approved, which breaks the stated rules."
+   },
+   {
+    "t": "Ask Anthropic to enable the beta feature for the Foundry deployment on request from the team.",
+    "why": "Feature availability on a cloud surface is not something an individual customer can switch on."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Moving surfaces means re-verifying feature availability and re-running tests there, since cloud surfaces can differ from the first-party API.",
+  "decider": "Feature parity and residency are unproven. Calling the Anthropic API for the beta feature would also work technically, but it adds an unapproved processing path.",
+  "verify": true,
+  "source": "P guide P1.6 (Foundry)"
+ }
+]

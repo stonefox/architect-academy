@@ -1,0 +1,492 @@
+[
+ {
+  "id": "P2.2-81",
+  "track": "P",
+  "task": "P2.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "Incident summaries from an on-call assistant are read by engineers in a Slack channel at 3am. Some summaries are two lines and others fill two screens, and engineers say they cannot scan them quickly. The prompt is shown. Which revision fixes this at least cost?",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.txt",
+   "code": "You are the on-call assistant for Kestrel Logistics.\nWhen given alert data and logs, summarise the incident\nfor the on-call channel. Be concise but complete."
+  },
+  "options": [
+   {
+    "t": "Add 'Never exceed 50 words' so that every summary is short enough to scan quickly on a phone screen.",
+    "why": "A hard cap clips incidents that span several services, so it trades inconsistency for lost detail."
+   },
+   {
+    "t": "Lower max_tokens to 300 so that no summary can grow beyond a screen.",
+    "why": "Truncates mid-sentence and cuts the cause or next step instead of shaping the summary."
+   },
+   {
+    "t": "Pass every draft summary through a second Claude call that rewrites it to a standard length.",
+    "why": "Would give consistent output, but doubles calls and latency to fix a gap one prompt edit closes."
+   },
+   {
+    "t": "Replace 'concise but complete' with a template: impact line, then Cause, Status, Next step.",
+    "why": "Defines the output form and per-field length, so the shape is fixed while content stays free."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "When length or shape varies, specify the output form (fields, order, per-field size) rather than a vague adjective or a blunt cap.",
+  "decider": "Missing format spec, one prompt edit. A second rewrite call would also standardise length, but it doubles calls and latency, and a word cap would clip multi-service incidents.",
+  "verify": false,
+  "source": "P guide P2.2"
+ },
+ {
+  "id": "P2.2-82",
+  "track": "P",
+  "task": "P2.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "An internal IT helpdesk assistant answers staff questions. Staff report it refuses to explain routine things such as how to request VPN access or reset a password, replying 'I can't discuss internal systems'. Security still needs it to withhold credentials and production hostnames. What is the best revision?",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.txt",
+   "code": "You are the IT helpdesk assistant for Brightwater Ltd.\nNever share anything about internal systems.\nIf a question touches internal systems, decline politely.\nBe friendly and brief."
+  },
+  "options": [
+   {
+    "t": "Delete the internal-systems rule, since staff are authenticated employees and the platform logs already cover any misuse of it.",
+    "why": "Removes the protection security still requires, so credentials and hostnames could be exposed."
+   },
+   {
+    "t": "Replace it with a narrow list of what to withhold, and state that how-to guidance is in scope.",
+    "why": "Keeps the real restriction but states the allowed scope, so legitimate questions stop being refused."
+   },
+   {
+    "t": "Add 'use your judgement on what counts as sensitive' so that the model decides case by case.",
+    "why": "Leaves the boundary undefined, so refusals and leaks both stay unpredictable."
+   },
+   {
+    "t": "Add a response filter that scans every reply for sensitive terms and blocks matches before they reach staff.",
+    "why": "Guards the leak path, but does nothing for the over-refusals and adds a component to own."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "A blanket prohibition over-blocks. Name precisely what to withhold and state what is explicitly allowed.",
+  "decider": "Narrow the ban, state the scope. A response filter would also protect credentials, but it adds a component and leaves the refusals of routine how-to questions untouched.",
+  "verify": false,
+  "source": "P guide P2.2"
+ },
+ {
+  "id": "P2.2-83",
+  "track": "P",
+  "task": "P2.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A support assistant's answers flip between a single sentence and a long walkthrough for near-identical questions. Review the prompt. Customers asking for status want a quick reply, and customers asking how to do something need the steps. Which revision resolves the inconsistency?",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.txt",
+   "code": "You are the support assistant for Tidewater Telecom.\nAlways answer in exactly one sentence.\n...\nProvide step-by-step instructions with all the detail the\ncustomer needs to complete the task."
+  },
+  "options": [
+   {
+    "t": "Capitalise the single-sentence rule and mark it IMPORTANT so that it wins when the two rules collide.",
+    "why": "Emphasis is a probabilistic nudge, and it would starve how-to questions of the steps they need."
+   },
+   {
+    "t": "Move the walkthrough rule to the end of the prompt, since later instructions tend to carry more weight.",
+    "why": "Ordering tricks are unreliable and still leave two rules that contradict each other."
+   },
+   {
+    "t": "Remove the single-sentence rule so that every answer becomes a full walkthrough with all of the details included.",
+    "why": "Gives consistency but buries simple status answers in paragraphs, which customers also complained about."
+   },
+   {
+    "t": "Replace both with one rule: one sentence for status questions, numbered steps for how-to requests.",
+    "why": "Removes the contradiction by assigning each rule a condition, so both needs are met predictably."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Conflicting instructions are fixed by resolving the conflict in the prompt, with explicit conditions, not by emphasis or position.",
+  "decider": "Resolve the conflict with conditions. Dropping one rule would also make output consistent, but it breaks the need that rule served, and emphasis only makes the clash less predictable.",
+  "verify": false,
+  "source": "P guide P2.2"
+ },
+ {
+  "id": "P2.2-84",
+  "track": "P",
+  "task": "P2.2",
+  "scenario": null,
+  "type": "multi",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A travel assistant answers booking questions from a retrieval tool. When customers ask about visa rules, which the knowledge base does not cover, it gives confident but invented answers. Review the prompt. Select TWO revisions that together fix the gap.",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.txt",
+   "code": "You are the booking assistant for Altitude Travel.\nHelp customers with their trips. Use the search_kb tool\nto find information. Be helpful and confident."
+  },
+  "options": [
+   {
+    "t": "Set temperature to 0 so that the model stops producing varied or invented answers.",
+    "why": "Reduces sampling variance but does not stop a confident wrong answer, and gives no scope or fallback."
+   },
+   {
+    "t": "List what is in scope: flights, hotels, baggage and changes, and state that visa and entry rules are out of scope.",
+    "why": "Defines the boundary, so the model knows visa questions are not something it should answer."
+   },
+   {
+    "t": "Define the fallback: say it is not covered, link the official page, offer a human agent.",
+    "why": "Gives the model a concrete action for out-of-scope or empty-retrieval cases instead of improvising."
+   },
+   {
+    "t": "Add 'Do not make things up' to the end of the prompt in capitals to discourage guessing.",
+    "why": "A generic warning names no scope and no alternative behaviour, so the model still has to improvise."
+   },
+   {
+    "t": "Expand the knowledge base with visa rules for the 30 most common destinations to reduce the misses.",
+    "why": "Helps those destinations only, and changes scope without defining what happens for the rest."
+   }
+  ],
+  "answer": [
+   1,
+   2
+  ],
+  "explain": "Scope says what the assistant handles, fallback says what to do outside it. Both are needed, and neither is a generic warning.",
+  "decider": "Scope plus fallback together. Expanding the knowledge base would also help for covered destinations, but it widens scope without defining behaviour for the rest, so invention continues.",
+  "verify": false,
+  "source": "P guide P2.2"
+ },
+ {
+  "id": "P2.3-81",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A support team classifies tickets into 9 categories at about 300,000 calls a day. The current zero-shot prompt (clear category definitions, no examples) scores as shown on the held-out eval. The target is 95% accuracy. A colleague proposes adding eight worked examples 'to be safe'. What is the best decision?",
+  "artifact": {
+   "lang": "text",
+   "title": "eval-results.txt",
+   "code": "prompt: zero-shot, 9 category definitions\nheld-out set: 1,200 tickets\naccuracy:     96.1%   (target 95.0%)\nweakest cat:  billing-dispute 92%\ninput tokens per call: ~450"
+  },
+  "options": [
+   {
+    "t": "Add the eight examples, since a larger margin above 95% protects against drift in future ticket wording or mix.",
+    "why": "Spends extra input tokens on every one of 300,000 daily calls when the target is already met."
+   },
+   {
+    "t": "Switch on extended thinking so that the model reasons through each ticket before choosing a category.",
+    "why": "Reasoning adds output tokens and latency to a task that is already above target."
+   },
+   {
+    "t": "Keep the zero-shot prompt, ship it, and re-run the eval when categories or ticket wording change.",
+    "why": "The target is met, so extra technique only adds cost. The eval is the trigger for revisiting it."
+   },
+   {
+    "t": "Move to a larger model tier so that borderline tickets are classified more reliably than today.",
+    "why": "Raises per-call cost on 300,000 calls for a gap that the eval does not show."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Choose the cheapest technique that meets the target. Add examples or reasoning only when an eval shows a failure they would fix.",
+  "decider": "Target already met, so no added cost. Few-shot examples would also widen the margin, but at 300,000 calls a day the token cost buys nothing the eval shows is needed.",
+  "verify": false,
+  "source": "P guide P2.3"
+ },
+ {
+  "id": "P2.3-82",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A scheduling tool extracts event times from emails into a house format. The prompt already describes the format in words, yet outputs drift on edge cases, as the sample shows. Accuracy of the underlying times is fine. Which technique best fixes the inconsistency?",
+  "artifact": {
+   "lang": "text",
+   "title": "sample-outputs.txt",
+   "code": "1  03-Mar-2026 | 14:00 NZDT\n2  3 March 2026, 2pm\n3  2026-03-03T14:00\n4  03-Mar-2026 | TBC\n5  03-Mar-2026 to 05-Mar-2026"
+  },
+  "options": [
+   {
+    "t": "Add three input and exact-output examples covering a missing time, a range and a missing timezone.",
+    "why": "Examples show the exact form for the cases that drift, which a written description failed to pin down."
+   },
+   {
+    "t": "Expand the written format description with extra rules for each edge case that has drifted so far in testing.",
+    "why": "The description is already there and not holding. More prose repeats an approach that is not working."
+   },
+   {
+    "t": "Enable extended thinking so that the model reasons about the right format before it answers.",
+    "why": "The failure is format, not reasoning, so thinking adds tokens and latency without fixing the shape."
+   },
+   {
+    "t": "Add a regex post-processor that rewrites any output that does not match the house format.",
+    "why": "Would catch known shapes, but it cannot recover a missing field and adds code to maintain per edge case."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Few-shot examples fix format inconsistency when instructions alone have not held, especially for edge cases.",
+  "decider": "Show, do not describe. More prose rules would also try to cover the edge cases, but a description was already tried and drifts, while examples show the exact output form.",
+  "verify": false,
+  "source": "P guide P2.3"
+ },
+ {
+  "id": "P2.3-83",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A CRM feature rewrites one sentence into a friendlier tone. Extended thinking was left on from an earlier prototype. p95 latency is 4.2s against a 1.5s target. Usage shows about 2,000 thinking tokens for outputs of about 40 tokens, and blind ratings of rewrites are the same with thinking on or off. What is the best fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "usage-sample.json",
+   "code": "{\n  \"input_tokens\": 180,\n  \"output_tokens\": 2040,\n  \"thinking_tokens\": 2000,\n  \"visible_output_tokens\": 40,\n  \"latency_p95_ms\": 4200\n}"
+  },
+  "options": [
+   {
+    "t": "Stream the response so that users see the first words sooner while the rest is generated.",
+    "why": "Perceived latency improves, but thinking still runs before output starts and its tokens are still billed."
+   },
+   {
+    "t": "Add 'think step by step' to the prompt so that the model plans the rewrite more efficiently.",
+    "why": "Prompted reasoning adds even more tokens to a task that needs no reasoning."
+   },
+   {
+    "t": "Turn extended thinking off for this call path, since quality is unchanged without it in the ratings.",
+    "why": "Shallow task, no quality gain. Removing thinking cuts the latency and the 2,000 billed tokens per call."
+   },
+   {
+    "t": "Cache the system prompt so that repeated calls skip most of the input processing time.",
+    "why": "Input caching does not touch the thinking tokens that make up most of the delay."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Reasoning is for hard tasks. For shallow tasks where evals show no gain, turn thinking off.",
+  "decider": "Shallow task, evals show no gain. Streaming would also help perceived latency, but the thinking still runs first and is still billed, so the real cost and delay remain.",
+  "verify": false,
+  "source": "P guide P2.3"
+ },
+ {
+  "id": "P2.4-81",
+  "track": "P",
+  "task": "P2.4",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A RAG assistant passes the top 20 retrieved chunks (about 700 tokens each) to Claude and misses its 3-second latency target. The eval shown must stay at or above 97% answer recall. Which change relieves latency at least cost to accuracy?",
+  "artifact": {
+   "lang": "text",
+   "title": "retrieval-eval.txt",
+   "code": "answer-bearing chunk present in:\n  vector top-3    70%\n  vector top-8    85%\n  vector top-20   99%\n  reranked top-5  97%\nmedian latency now: 5.1s   target: 3.0s"
+  },
+  "options": [
+   {
+    "t": "Cut top-k to 8 so that only the eight highest-scoring chunks are sent with each question.",
+    "why": "Cuts tokens, but the eval shows recall of 85% at k=8, below the 97% floor."
+   },
+   {
+    "t": "Keep top-20 retrieval, add a reranker, and pass only the top 5 reranked chunks to Claude as context.",
+    "why": "Keeps the wide candidate set that preserves recall and sends only the chunks that matter, cutting tokens."
+   },
+   {
+    "t": "Cache the 20 retrieved chunks so that repeat questions reuse them at the lower cached rate.",
+    "why": "Chunks differ per query, so there is no stable prefix to cache and the latency stays."
+   },
+   {
+    "t": "Send the whole corpus to a long-context model and drop retrieval, to avoid ranking errors altogether.",
+    "why": "Would avoid retrieval misses, but multiplies input tokens and latency, the opposite of the goal."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Right-size retrieved context by retrieving wide, reranking, and passing only the best chunks, not by lowering top-k blindly.",
+  "decider": "Recall floor and latency both bind. Cutting top-k would also reduce tokens, but the eval shows it breaks the 97% recall floor, while reranking keeps recall and trims what is sent.",
+  "verify": false,
+  "source": "P guide P2.4"
+ },
+ {
+  "id": "P2.4-82",
+  "track": "P",
+  "task": "P2.4",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A contract product has two flows. Flow A takes an uploaded invoice and makes one extraction call. Flow B opens a contract of about 25,000 tokens and the user asks around 15 follow-up questions within a few minutes. Cache writes cost more than ordinary input. Where should a breakpoint go after the document?",
+  "artifact": {
+   "lang": "text",
+   "title": "flows.txt",
+   "code": "Flow A  invoice extraction   ~3,000 tokens  1 call per doc\nFlow B  contract Q&A         ~25,000 tokens ~15 calls per doc,\n                                            minutes apart"
+  },
+  "options": [
+   {
+    "t": "In both flows, so that every document is cached in case it is needed again later.",
+    "why": "Flow A's invoice is read once, so it pays the write premium and never gets a read back."
+   },
+   {
+    "t": "In Flow A only, with the one-hour lifetime, so that the invoices stay cached for the longer period.",
+    "why": "A longer lifetime does not help content that is never read again, and the premium is higher."
+   },
+   {
+    "t": "In neither flow, because the document changes per user and cannot be reused across different users.",
+    "why": "Flow B reuses the same document across 15 turns for one user, which is exactly what caching serves."
+   },
+   {
+    "t": "In Flow B only, since its contract is re-read on every follow-up and Flow A's invoice is not.",
+    "why": "Repeat reads in Flow B recover the write cost many times over, while one-off content only costs more."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Cache content that will be read again within the cache lifetime. Content read once only pays the write premium.",
+  "decider": "Reuse decides. Caching in both flows would also work technically, but the invoices are read once, so they pay the write premium for no read.",
+  "verify": false,
+  "source": "P guide P2.4"
+ },
+ {
+  "id": "P2.5-81",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A team removes the cache breakpoint from its system prompt because the prompt is 700 tokens and the model's minimum cacheable prefix is 1,024 tokens. The request also carries a 500-token tool block placed before the system prompt. 8,000 identical-prefix calls run daily. Should they remove it?",
+  "options": [
+   {
+    "t": "Keep it, since the minimum counts the whole prefix to the breakpoint, tools included (about 1,200).",
+    "why": "The minimum is counted over everything up to the breakpoint, so this prefix qualifies and is cached."
+   },
+   {
+    "t": "Remove it, since the system prompt alone is 700 tokens, below the minimum, so it would be skipped anyway.",
+    "why": "Ignores the tool block, which comes before the breakpoint and counts toward the prefix length."
+   },
+   {
+    "t": "Keep it but pad the system prompt to 1,100 tokens so that the block itself clears the minimum.",
+    "why": "Padding adds billed tokens to every call, and the prefix already clears the minimum without it."
+   },
+   {
+    "t": "Remove it and add a second breakpoint after the tools, so that two shorter blocks are cached separately.",
+    "why": "Each breakpoint is still measured over the whole prefix up to it, so the 500-token tools alone would fail."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "The minimum cacheable length applies to the full prefix up to the breakpoint, including tools and earlier blocks.",
+  "decider": "Prefix length is cumulative. Padding would also reach the threshold, but it adds billed tokens to every call, and the prefix already qualifies when tools are counted.",
+  "verify": true,
+  "source": "P guide P2.5"
+ },
+ {
+  "id": "P2.5-82",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "type": "bucket",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "An operations agent has a cached system prompt that is slow and diluted because it carries every procedure. Assign each content block to where it belongs, assuming Skills load their full text only when a task needs them.",
+  "explain": "Keep what every call needs in the stable prefix, and package rarely used, self-contained procedures as Skills so that their full text loads on demand.",
+  "decider": "Frequency of use decides. Every procedure could stay in the prefix, but unused text still costs attention and tokens on each call.",
+  "verify": false,
+  "source": "P guide P2.5",
+  "buckets": [
+   "Always-loaded stable prefix",
+   "Skill loaded on demand"
+  ],
+  "items": [
+   {
+    "t": "Company tone, safety and escalation rules needed on every call",
+    "b": 0,
+    "why": "Every call needs it, so it belongs in the cached stable prefix."
+   },
+   {
+    "t": "Required JSON output schema used for every response",
+    "b": 0,
+    "why": "Used on each call, so loading it on demand would only add a step."
+   },
+   {
+    "t": "Nine-step month-end close checklist used on about 5% of tasks",
+    "b": 1,
+    "why": "Rare, self-contained and must be followed whole, which suits on-demand loading."
+   },
+   {
+    "t": "Regulatory filing template with worked examples, used only for filings",
+    "b": 1,
+    "why": "Large and needed only for one task type, so keep it out of the default context."
+   },
+   {
+    "t": "Refund-exception procedure owned by one team, used a few times a day",
+    "b": 1,
+    "why": "Narrow audience and infrequent use, so load the full text only when invoked."
+   },
+   {
+    "t": "One-line name and description of each available Skill",
+    "b": 0,
+    "why": "The model needs these on every call to know which Skill to load."
+   }
+  ]
+ },
+ {
+  "id": "P2.6-81",
+  "track": "P",
+  "task": "P2.6",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "An agent has the memory tool in its tool list. The log below shows the model calling it, then the agent loop ending the turn with no memory ever saved. The team assumed the platform handles memory storage as it does for server-run tools. What is the fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "agent-log.json",
+   "code": "{\n  \"stop_reason\": \"tool_use\",\n  \"content\": [{\n    \"type\": \"tool_use\",\n    \"name\": \"memory\",\n    \"input\": {\"command\": \"view\", \"path\": \"/memories\"}\n  }]\n}\n// loop: treats unknown tool_use as end of turn"
+  },
+  "options": [
+   {
+    "t": "Add the memory beta header, so that Anthropic's servers execute the call and store the files.",
+    "why": "The memory tool is not server-executed, so a header cannot make Anthropic run the file operations."
+   },
+   {
+    "t": "Implement a handler in the application that runs each memory command and returns a tool_result.",
+    "why": "The memory tool is client-side. The app must execute commands against its own storage and reply."
+   },
+   {
+    "t": "Move to a model tier with built-in memory, so that the notes persist without any handler code.",
+    "why": "Memory behaviour comes from the tool contract, not the model tier, and still needs a handler."
+   },
+   {
+    "t": "Connect an MCP server for the memory tool, so that the server receives and stores the commands.",
+    "why": "MCP is a different mechanism, and the memory tool does not require or default to an MCP server."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "The memory tool is client-side: Claude emits commands, and your code executes them against storage you choose, then returns the result.",
+  "decider": "Who executes decides. A server-run tool setup would also look plausible, but the memory tool is client-side, so without your handler the call just ends the turn.",
+  "verify": true,
+  "source": "P guide P2.6"
+ }
+]

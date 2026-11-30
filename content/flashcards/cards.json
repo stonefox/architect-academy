@@ -710,7 +710,7 @@
   "id": "C-P1.6-01",
   "task": "P1.6",
   "front": "Residency attestation sits with the firm's cloud. Which surface and what trade-off?",
-  "back": "Deploy via that cloud's marketplace surface (Bedrock, Vertex or Foundry). Accept feature lag versus the first-party API and ownership of the agent runtime and session state.",
+  "back": "Deploy via that cloud's surface: Bedrock or Vertex run inside AWS or Google Cloud. Foundry gives Azure procurement, billing and governance, but verify its data-processing location per region. Accept feature lag and ownership of the agent runtime and session state.",
   "verify": false
  },
  {

@@ -1,0 +1,812 @@
+[
+ {
+  "id": "P1.2-81",
+  "track": "P",
+  "task": "P1.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A HR-software vendor runs one Claude assistant for 40 customer companies. The tool trace below comes from a staging test in which a user from Company 17 asked about pay bands. The security review must confirm that no tenant can read another tenant's records. Which change addresses the component that fails first under this trust condition?",
+  "artifact": {
+   "lang": "json",
+   "title": "staging-trace.json",
+   "code": "{\n  \"session\": {\"user\": \"u-4410\", \"company\": \"co-17\"},\n  \"tool_call\": {\n    \"name\": \"get_pay_bands\",\n    \"input\": {\"tenant_id\": \"co-22\", \"role\": \"Analyst\"}\n  },\n  \"backend\": \"svc-hr-reader (read access: all tenants)\",\n  \"result_rows\": 14\n}"
+  },
+  "options": [
+   {
+    "t": "Add a system-prompt rule that the assistant must pass only the tenant ID of the signed-in user in every call and refuse any other.",
+    "why": "Probabilistic control. A prompt rule can be bypassed by injected text or a model slip, and the stem requires confirmation of isolation."
+   },
+   {
+    "t": "Resolve the tenant from the authenticated session in the tool backend, ignoring any tenant the model supplies.",
+    "why": "The model's arguments are untrusted input. Binding the tenant server-side makes isolation hold even if the model is manipulated or simply wrong."
+   },
+   {
+    "t": "Scan each response for other companies' names and block any reply that contains one before it is sent.",
+    "why": "Output filtering is a downstream symptom check. Records can leak without containing a company name, and the tool has already read the data."
+   },
+   {
+    "t": "Deploy a separate assistant, vector index and service account for each tenant, 40 stacks in total.",
+    "why": "Would isolate strongly, but multiplies the build and maintenance load far beyond what a one-line trust fix in the tool layer needs."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Enforce tenant isolation where data is read, using identity the model cannot alter. Never accept the tenant from model-generated arguments.",
+  "decider": "Isolation must be guaranteed, not likely. Per-tenant stacks would also work, but they trade away maintainability for a fix the tool layer provides directly.",
+  "verify": false,
+  "source": "P guide P1.2 End-to-End Architecture Evaluation"
+ },
+ {
+  "id": "P1.2-82",
+  "track": "P",
+  "task": "P1.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A grocery chain's assistant answers questions about 9,000 products. Prices and stock change several times a day. Today the catalogue is written into the system prompt, and each refresh needs a rebuild and a two-day release approval. Which architecture change best keeps the assistant correct as the catalogue changes?",
+  "options": [
+   {
+    "t": "Enable prompt caching on the catalogue block so that each catalogue refresh is cheaper to process.",
+    "why": "Caching reduces cost per call. It does not shorten the release cycle, and a changed prefix invalidates the cache anyway."
+   },
+   {
+    "t": "Put catalogue data behind a lookup tool or index queried at answer time, so a data update needs no release.",
+    "why": "Separates fast-changing data from the stable prompt. A data update becomes a data operation with no prompt release."
+   },
+   {
+    "t": "Automate the prompt rebuild so it runs every hour and skips the two-day approval step entirely with no extra checks.",
+    "why": "Speeds up the pipeline but keeps stale windows and removes a control. Data still lives inside a deployable artifact."
+   },
+   {
+    "t": "Fine-tune a model on the catalogue each week so the product knowledge sits inside the model.",
+    "why": "Fine-tuned knowledge would be stale within days, and every refresh would need a new training run and release."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Match the architecture to the change rate: stable instructions in the prompt, fast-changing facts behind a query at runtime.",
+  "decider": "Maintainability under frequent change. Hourly rebuilds would also shrink staleness, but they keep data inside a release and remove the approval control.",
+  "verify": false,
+  "source": "P guide P1.2 End-to-End Architecture Evaluation"
+ },
+ {
+  "id": "P1.2-83",
+  "track": "P",
+  "task": "P1.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A bank deploys a Claude assistant that drafts replies for 200 service agents. The table lists the current end-to-end design. Leadership requires that any drop in draft quality after a prompt or model change is detected within one week, at the volume of about 6,000 drafts a day. Which stage is missing or inadequate for that requirement?",
+  "artifact": {
+   "lang": "text",
+   "title": "current-design.txt",
+   "code": "INPUT       Agent pastes customer message into the console\nPROCESSING  Claude + retrieval over policy library (prompt v7)\nOUTPUT      Draft shown to agent; agent copies into CRM\nFEEDBACK    Daily cost and latency dashboard (no quality data)"
+  },
+  "options": [
+   {
+    "t": "Input: add intent classification ahead of the model so each request is routed to a specialised prompt for its type.",
+    "why": "Changes how requests are routed, but gives no measurement of whether drafts are getting better or worse."
+   },
+   {
+    "t": "Output: add a validator that checks every draft for banned phrases and missing disclaimers before the agent sees it in the console.",
+    "why": "Useful guardrail, but it checks form per draft. It cannot show whether drafts got worse after a change."
+   },
+   {
+    "t": "Feedback: record whether agents accept, edit or discard each draft, tied to prompt version, and feed it to evaluation.",
+    "why": "Quality drift can only be seen from outcome signals joined to the version that produced each draft."
+   },
+   {
+    "t": "Processing: move to the largest model tier so that draft quality is high enough that drift becomes unlikely.",
+    "why": "Raises the quality baseline, but still leaves no way to observe drift when it happens."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Feedback is the stage that closes the loop: outcome signals linked to the version that produced them are what make drift visible.",
+  "decider": "Detect drift weekly at scale. A larger model would raise quality, but without feedback signals nobody would see a regression.",
+  "verify": false,
+  "source": "P guide P1.2 End-to-End Architecture Evaluation"
+ },
+ {
+  "id": "P1.2-84",
+  "track": "P",
+  "task": "P1.2",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A retailer's assistant logs only a daily count of thumbs-up and thumbs-down clicks. The team wants the feedback stage to improve quality and catch regressions after each prompt change. Select TWO changes that make the feedback loop usable.",
+  "options": [
+   {
+    "t": "Sample thumbs-down cases into a review queue and promote confirmed failures into the regression eval set for later runs.",
+    "why": "Turns raw signals into test cases so the next change is checked against known failures."
+   },
+   {
+    "t": "Log each rating with the request ID, prompt and model version, and the documents the retrieval step returned.",
+    "why": "Joins the signal to the exact configuration, so a regression can be traced to a change."
+   },
+   {
+    "t": "Keep full transcripts for 30 days so that analysts can search them whenever a complaint arrives from a customer.",
+    "why": "Retention without linkage or triage. It adds privacy exposure and offers no systematic improvement path."
+   },
+   {
+    "t": "Show the thumbs-down rate on a weekly executive dashboard with a trend line for the leadership team to review.",
+    "why": "Visibility of a rate alone gives no cases to diagnose, and the trend cannot be tied to a version."
+   },
+   {
+    "t": "Rewrite the system prompt automatically whenever the thumbs-down rate passes a set threshold, with no human review.",
+    "why": "Unreviewed self-modification. It changes behaviour with no evaluation and can compound errors."
+   }
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explain": "A usable feedback stage links signals to the version that produced them, then converts failures into evaluation cases.",
+  "decider": "Close the loop with traceable signals and test cases. A dashboard would show a trend, but it would not give cases to diagnose or a baseline to test against.",
+  "verify": false,
+  "source": "P guide P1.2 End-to-End Architecture Evaluation"
+ },
+ {
+  "id": "P1.3-81",
+  "track": "P",
+  "task": "P1.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A lender must refresh KYC for 5,000 customers a day. A regulator requires the same seven checks in the same order for every case, with step-level evidence retained for audit. Occasional ambiguous documents go to a human. Which pattern fits best?",
+  "options": [
+   {
+    "t": "An agentic loop with all seven checks exposed as tools, so Claude chooses the order of checks for each case.",
+    "why": "Flexible, but the order is chosen at runtime. The regulator requires the same order and audit evidence for each case."
+   },
+   {
+    "t": "A fixed-path workflow: code runs the seven steps in order, calls Claude where judgement is needed, logs each step.",
+    "why": "Fixed order and step-level evidence are guaranteed by code, and Claude is used inside steps where reading documents needs judgement."
+   },
+   {
+    "t": "An augmented-LLM single call that retrieves the policy text and returns the full KYC decision in one response.",
+    "why": "One pass has no step-level evidence, and the checks involve calls to external systems that retrieval does not cover."
+   },
+   {
+    "t": "A Skill that describes the seven checks, loaded by Claude whenever it recognises a KYC case in the queue in the queue.",
+    "why": "Skills package reusable guidance. They do not enforce order or produce step logs, so the audit requirement is unmet."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "When order and evidence must be identical on every run, put the sequence in code and use Claude inside the steps.",
+  "decider": "Regulator requires a fixed, auditable path. An agentic loop could reach the same checks, but its order is chosen at runtime, which an audit cannot rely on.",
+  "verify": false,
+  "source": "P guide P1.3 Architectural Pattern Selection"
+ },
+ {
+  "id": "P1.3-82",
+  "track": "P",
+  "task": "P1.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A retail bank's fraud team gets case files where the investigation path differs every time: sometimes card data, sometimes device history, sometimes a linked merchant. The system must never change an account; analysts take every action themselves. The goal is a recommendation with cited evidence. Which design fits?",
+  "options": [
+   {
+    "t": "An agent with write tools, so that it can freeze accounts when its own evidence looks strong enough to act.",
+    "why": "Breaks the stated rule that the system never changes an account, and raises the risk profile for little gain."
+   },
+   {
+    "t": "An agent with read-only query tools and a step limit that chooses each lookup and returns a cited recommendation.",
+    "why": "Open-ended path suits an agentic loop. Read-only tools keep risk low, and the analyst keeps all actions."
+   },
+   {
+    "t": "A fixed workflow that always runs the card, device and merchant lookups in sequence and then summarises the case for every case file.",
+    "why": "Predictable, but it wastes calls on irrelevant sources and misses the case-specific paths the investigators need."
+   },
+   {
+    "t": "A single augmented-LLM call over a retrieved snapshot of the case file, with no further lookups after that.",
+    "why": "A one-shot answer cannot follow the next lead when evidence points somewhere the first retrieval did not cover."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Open-ended investigations suit an agentic loop. Constrain its risk by giving it read-only tools and leaving actions with a human.",
+  "decider": "Path is unknown up front, actions are barred. A fixed workflow would be safe, but it cannot follow case-specific leads, so it misses evidence.",
+  "verify": false,
+  "source": "P guide P1.3 Architectural Pattern Selection"
+ },
+ {
+  "id": "P1.3-83",
+  "track": "P",
+  "task": "P1.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A manufacturer's sales engineers ask product-specification questions during live customer calls. Answers come from an 800-page document set, need to be back in under 3 seconds, and involve no actions in other systems. Which pattern fits best?",
+  "options": [
+   {
+    "t": "Put all 800 pages into the prompt on every request and skip retrieval, so that no relevant page is missed.",
+    "why": "Large input per call raises cost and latency, and pages unrelated to the question dilute attention."
+   },
+   {
+    "t": "An agentic loop with search and read tools so that Claude can explore the document set across several rounds.",
+    "why": "Several model rounds consume the 3-second budget, and each question needs one lookup, not exploration."
+   },
+   {
+    "t": "An augmented-LLM call: retrieve the most relevant passages, then make one Claude call that answers from them.",
+    "why": "One retrieval plus one call meets the latency limit, and there is nothing to act on beyond reading the documents."
+   },
+   {
+    "t": "A five-stage workflow that classifies the question, routes it, drafts, reviews and then formats the final answer.",
+    "why": "Each stage adds a model call and latency. Nothing in the stem calls for stages or an audit trail."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "For question answering over a document set with no actions and a tight latency limit, retrieve then make one call.",
+  "decider": "Latency limit and no actions. An agentic loop could also answer, but its extra model rounds would break the 3-second limit.",
+  "verify": false,
+  "source": "P guide P1.3 Architectural Pattern Selection"
+ },
+ {
+  "id": "P1.4-81",
+  "track": "P",
+  "task": "P1.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "An orchestrator delegates lease review to a subagent. Reviews come back generic and miss the state-specific tenant-protection rules the team cares about. The subagent has no access to the orchestrator's conversation. Which change most directly fixes the task boundary?",
+  "artifact": {
+   "lang": "text",
+   "title": "delegation-brief.txt",
+   "code": "TASK: Review the attached lease for risks.\nATTACHMENT: lease_4471.pdf\n\n# Not included: state, tenant type, what counts as a risk,\n# which clauses are in scope, expected output format"
+  },
+  "options": [
+   {
+    "t": "Pass the entire orchestrator conversation history to the subagent so that it sees everything the user has said.",
+    "why": "Would supply the missing facts, but adds large irrelevant context and still leaves scope and output undefined."
+   },
+   {
+    "t": "Add a second subagent that reviews the first one's output and flags any missing jurisdiction-specific issues.",
+    "why": "Adds a hand-off and cost to catch a gap that originates in the brief, so the cause remains."
+   },
+   {
+    "t": "Switch the subagent to a larger model so that it infers which rules matter for the lease in question in the lease file.",
+    "why": "Capability does not supply facts the subagent was never given, so reviews stay generic."
+   },
+   {
+    "t": "Rewrite the brief to be self-contained: objective, jurisdiction, risk definitions, in-scope clauses, and output format.",
+    "why": "The subagent only knows what the brief says. Supplying what it lacks fixes the cause."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "A subagent starts with only its brief, so the brief must carry objective, scope, criteria and output format.",
+  "decider": "Cause sits in the brief. Sharing the full conversation would also fill the gap, but it adds noise and leaves scope and output format undefined.",
+  "verify": false,
+  "source": "P guide P1.4 Orchestrator and Subagent Decomposition"
+ },
+ {
+  "id": "P1.4-82",
+  "track": "P",
+  "task": "P1.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A contract-analysis orchestrator has five tasks. A new requirement says the summary must be ready as fast as possible, but no task may start before its inputs exist. The table shows each task's inputs. Which schedule satisfies both?",
+  "artifact": {
+   "lang": "text",
+   "title": "task-dependencies.txt",
+   "code": "T1 fetch contract metadata        inputs: contract ID\nT2 extract clauses                inputs: contract text\nT3 look up counterparty rating    inputs: counterparty (from T1)\nT4 score risk                     inputs: clauses (T2), rating (T3)\nT5 draft summary                  inputs: risk score (T4)"
+  },
+  "options": [
+   {
+    "t": "Run T1, T2 and T3 in parallel at the start, and then run T4 and afterwards run T5 when it is ready.",
+    "why": "T3 needs the counterparty from T1, so starting it at the same time as T1 means it has no input."
+   },
+   {
+    "t": "Run T1 and T2 together; start T3 when T1 ends; start T4 after T2 and T3 end; then run T5.",
+    "why": "Maximises parallelism within the dependencies: T3 needs only T1, T4 needs both T2 and T3, T5 needs T4."
+   },
+   {
+    "t": "Run all five in parallel and have the orchestrator reconcile the results once every task has returned.",
+    "why": "T4 and T5 would run on inputs that do not yet exist, producing guesses that reconciliation cannot repair."
+   },
+   {
+    "t": "Run T1 to T5 strictly one after another, so that each task has everything it needs before it starts.",
+    "why": "Safe, but it adds the delay of T2 running alone when it could overlap with T1 and T3."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Run independent tasks in parallel, and start dependent tasks only after the tasks they consume have returned.",
+  "decider": "Fast but dependency-correct. Fully sequential would also be correct, but it forfeits the overlap of T2 with T1 and T3 and so is slower.",
+  "verify": false,
+  "source": "P guide P1.4 Orchestrator and Subagent Decomposition"
+ },
+ {
+  "id": "P1.4-83",
+  "track": "P",
+  "task": "P1.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A market-sizing orchestrator merges three research subagents' answers. Client policy says every figure in the final report must be traceable to a source, and conflicts must not be hidden. The artifact shows what the subagents returned. Which synthesis design meets the policy?",
+  "artifact": {
+   "lang": "json",
+   "title": "subagent-results.json",
+   "code": "[\n  {\"agent\": \"A\", \"market_size_usd_bn\": 4.2},\n  {\"agent\": \"B\", \"market_size_usd_bn\": 6.8},\n  {\"agent\": \"C\", \"market_size_usd_bn\": 5.1}\n]\n// No sources, dates or definitions returned"
+  },
+  "options": [
+   {
+    "t": "Use the figure with the most recent source date and discard the other two as outdated in the final report.",
+    "why": "Silently drops conflicting evidence, and recency alone does not show which method or definition is right."
+   },
+   {
+    "t": "Subagents return each figure with source and date; the orchestrator reports conflicts and which figure it used.",
+    "why": "Keeps provenance through the merge, so every figure traces back and the conflict is visible."
+   },
+   {
+    "t": "Average the three figures and cite all three sources next to the single averaged value in the report.",
+    "why": "Hides the conflict behind a number no source reports, so the figure is not traceable to any one source."
+   },
+   {
+    "t": "Have the orchestrator re-run all three subagents with a stricter prompt until their figures agree with each other.",
+    "why": "Forces agreement without resolving why they differ, and may converge on a wrong number while hiding the conflict."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Synthesis should preserve claim, source and conflict instead of collapsing them into one unattributed number.",
+  "decider": "Traceability plus visible conflicts. Choosing the latest source is simple, but it silently discards evidence and cannot be defended in the report.",
+  "verify": false,
+  "source": "P guide P1.4 Orchestrator and Subagent Decomposition"
+ },
+ {
+  "id": "P1.4-84",
+  "track": "P",
+  "task": "P1.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A support orchestrator spawns one subagent per inbound email (about 500 a day). Each subagent does two simple steps: tag the topic and draft a reply. Telemetry is below. A side-by-side test showed one direct call per email gives the same accuracy. What should the architect do?",
+  "artifact": {
+   "lang": "text",
+   "title": "telemetry-7d.txt",
+   "code": "Per email (median):\n  orchestrator tokens (brief + hand-off + merge): 3,900\n  subagent working tokens (tag + draft):            1,100\n  end-to-end latency: 14.2 s  (direct single call in test: 4.1 s)\nAccuracy vs gold set: 94% (direct single call: 94%)"
+  },
+  "options": [
+   {
+    "t": "Add a second layer of subagents so that tagging and drafting are done by separate specialists for each email.",
+    "why": "Adds more hand-offs to a task that already pays more in hand-off than in work."
+   },
+   {
+    "t": "Keep the design and enable prompt caching on the shared brief to reduce the cost of the repeated brief text.",
+    "why": "Trims cost only. The hand-off latency and orchestrator complexity remain for no accuracy gain."
+   },
+   {
+    "t": "Replace the per-email subagents with one direct Claude call per email, run from code, with no hand-off.",
+    "why": "Isolation and parallel specialism are not needed for a two-step task, so the hand-off overhead is the dominant cost."
+   },
+   {
+    "t": "Move every subagent to a smaller model tier to cut spend while keeping the same orchestrated structure in place.",
+    "why": "Lowers unit price, but it keeps the overhead, and a smaller tier may hurt the drafts."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Decompose only when it buys isolation, parallelism or specialisation worth more than the hand-off cost.",
+  "decider": "Cost is dominated by hand-off. Prompt caching would also lower spend, but it leaves latency and orchestration overhead with no accuracy benefit.",
+  "verify": false,
+  "source": "P guide P1.4 Orchestrator and Subagent Decomposition"
+ },
+ {
+  "id": "P1.4-85",
+  "track": "P",
+  "task": "P1.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "An orchestrator fans out six regional subagents for a risk report. The log shows one timed out, yet the final report says 'all regions assessed'. The requirement is that partial results stay usable and no failure is hidden. What should the decomposition add?",
+  "artifact": {
+   "lang": "text",
+   "title": "orchestrator.log",
+   "code": "12:01:03 spawn region=APAC\n12:01:03 spawn region=EMEA\n12:01:03 spawn region=LATAM\n12:03:03 LATAM  no response (120s)\n12:03:10 6 of 6 tasks closed\n12:03:11 report: 'all regions assessed'"
+  },
+  "options": [
+   {
+    "t": "Abort the whole run on any subagent failure and ask the user to resubmit the request when it happens if any one fails.",
+    "why": "Discards five good results and gives the user nothing. The requirement is that partial results stay usable."
+   },
+   {
+    "t": "Increase the timeout for every subagent to 10 minutes so that failures become less frequent in practice.",
+    "why": "Might reduce timeouts, but no recovery path or gap reporting exists for the failures that still occur."
+   },
+   {
+    "t": "Have the synthesis step estimate the missing region from the five that did complete, and mark it as covered.",
+    "why": "Fabricates evidence for a region nobody assessed, which is the hidden failure the requirement forbids."
+   },
+   {
+    "t": "Return structured status with failure type; retry a transient timeout once, then report any gap in the synthesis.",
+    "why": "Gives the orchestrator what it needs to recover or to be honest about gaps, so partial output remains usable."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Error recovery needs structured failure reporting from subagents and an orchestrator that retries what is retryable and surfaces what is missing.",
+  "decider": "Partial results usable, nothing hidden. Longer timeouts would reduce failures, but they leave the orchestrator unable to recover from or report the ones that remain.",
+  "verify": false,
+  "source": "P guide P1.4 Orchestrator and Subagent Decomposition"
+ },
+ {
+  "id": "P1.4-86",
+  "track": "P",
+  "task": "P1.4",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A payments orchestrator runs three subagents in sequence: validate, post to the ledger, notify the customer. The ledger step sometimes times out after posting. A retry has produced duplicate postings. Required recovery: resume without duplicating side effects. Select TWO changes.",
+  "options": [
+   {
+    "t": "Add a prompt rule telling the ledger subagent never to retry a post once it has started, even after a timeout.",
+    "why": "Probabilistic. A timeout means the outcome is unknown, so refusing to retry leaves some posts unresolved."
+   },
+   {
+    "t": "Make the ledger write idempotent with a stable operation key that the ledger uses to ignore repeats.",
+    "why": "A retry of the same operation then has no extra effect, so the timeout cannot cause duplicates."
+   },
+   {
+    "t": "Let each subagent decide its own retry count, up to a maximum of ten attempts for any single step it runs.",
+    "why": "Without idempotency, more retries mean more possible duplicates, and no shared state records what finished."
+   },
+   {
+    "t": "Restart the whole workflow from validation whenever any step fails, so that the state is always clean on restart.",
+    "why": "Replays the ledger posting too, so it makes the duplication problem worse."
+   },
+   {
+    "t": "Persist each step's status as a checkpoint so that a failed run resumes at the first incomplete step.",
+    "why": "Resume logic needs recorded completion state, so finished steps are not repeated."
+   }
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explain": "Recovery in a multi-step decomposition needs idempotent side effects and recorded step state, so a retry or resume cannot repeat completed work.",
+  "decider": "Resume without duplicates. A full restart would be simplest, but it replays the ledger post and recreates exactly the duplicate problem.",
+  "verify": false,
+  "source": "P guide P1.4 Orchestrator and Subagent Decomposition"
+ },
+ {
+  "id": "P1.5-81",
+  "track": "P",
+  "task": "P1.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A lender handles 4,000 cases a month. Manual handling costs $12 a case. Each wrong automated case costs $60 to fix. Finance evaluates over 12 months and counts build cost, run cost and error cost. Which option has the best net value?",
+  "artifact": {
+   "lang": "text",
+   "title": "options.txt",
+   "code": "Baseline manual: $12/case -> $48,000/month\n\n          Build     Run/month   Accuracy\nA auto    $80,000    $2,000      92%\nB review  $120,000   $9,000      99%\nC assist  $200,000   $30,000     99.5%\n\nError cost: $60 per wrong case (4,000 cases/month)"
+  },
+  "options": [
+   {
+    "t": "Option C: the highest accuracy, 99.5 percent, with Claude assisting on every single case.",
+    "why": "Only about $1,600 net. Run cost of $30,000 a month and the $200,000 build consume the saving."
+   },
+   {
+    "t": "Option B: Claude drafts and a human reviews every output, at $9,000 a month run cost.",
+    "why": "Savings of $36,600 a month at $9,000 run and $2,400 errors leave about $319,000 net after the $120,000 build."
+   },
+   {
+    "t": "Option A: full automation, which has the lowest build cost of the three Claude options.",
+    "why": "Net is about $241,600 over 12 months. The 8 percent error rate costs $19,200 a month and erodes the saving."
+   },
+   {
+    "t": "No build: keep manual handling because the error cost of automation is considered too high.",
+    "why": "Ignores that Option B cuts errors to $2,400 a month, and so forgoes about $319,000 of net value."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Rank options by net value over the horizon: monthly saving minus run and error cost, times months, minus build cost.",
+  "decider": "Net value over 12 months. Full automation has the lowest build cost, but its error cost reduces the monthly saving enough that it nets about $77,000 less.",
+  "verify": false,
+  "source": "P guide P1.5 Value-Based Architectural Decisions"
+ },
+ {
+  "id": "P1.5-82",
+  "track": "P",
+  "task": "P1.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A service team has 100 engineering days for the next quarter. Leadership weights the pillars: efficiency 50 percent, transformation 30 percent, productivity 20 percent. Value is the weighted sum of the scores below. Which funding choice maximises value within the budget?",
+  "artifact": {
+   "lang": "text",
+   "title": "feature-scores.txt",
+   "code": "Pillar weights: efficiency 0.5, transformation 0.3, productivity 0.2\n\n      Days  Eff  Trans  Prod\nF1     50    8     2     6    Auto-triage\nF2     70    3     9     4    Proactive insights\nF3     40    5     2     9    Draft assist\nF4     60    4     7     2    Voice channel"
+  },
+  "options": [
+   {
+    "t": "Fund F2 alone, because transformation is the biggest strategic shift for the service.",
+    "why": "Costs 70 days for 5.0, and transformation carries only 30 percent of the weighting."
+   },
+   {
+    "t": "Fund F1 and F2, which have the two highest weighted scores of the four features.",
+    "why": "Totals 10.8 but costs 120 days, which is 20 over the budget."
+   },
+   {
+    "t": "Fund F1 and F3, which together use 90 days of the 100 available.",
+    "why": "Weighted scores 5.8 and 4.9 total 10.7, the highest of any combination that fits in 100 days."
+   },
+   {
+    "t": "Fund F3 and F4, which together use exactly the 100 days of the budget available.",
+    "why": "Fits the budget, but the total is 9.4, below the 10.7 of F1 plus F3."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Within a fixed budget, compare combinations by weighted value that fit the budget, not by individual scores alone.",
+  "decider": "Budget ceiling and pillar weights. F1 plus F2 would score highest, but it needs 120 days, which exceeds the 100 available.",
+  "verify": false,
+  "source": "P guide P1.5 Value-Based Architectural Decisions"
+ },
+ {
+  "id": "P1.5-83",
+  "track": "P",
+  "task": "P1.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A bank's voice-banking contract requires p95 time to first token under 1.2 seconds, with a service credit for each breach. The product owner's quality floor is 90 percent on the evaluation set. The benchmark below was run with the production prompt and caching enabled. Which choice maximises value?",
+  "artifact": {
+   "lang": "text",
+   "title": "benchmark.txt",
+   "code": "Tier   p95 first token   Quality (eval set)\nL      1.9 s             94%\nM      0.8 s             92%\nS      0.4 s             83%\n\nSLA: p95 first token < 1.2 s     Quality floor: 90%"
+  },
+  "options": [
+   {
+    "t": "Select Tier L with streaming, because it has the best quality score of the three.",
+    "why": "Its p95 of 1.9 s breaches the 1.2 s SLA, so credits would apply on a large share of calls."
+   },
+   {
+    "t": "Select Tier L and ask the client to relax the SLA to 2 seconds in return for higher quality.",
+    "why": "Changes a contractual constraint to suit a choice, when a tier that meets it already exists."
+   },
+   {
+    "t": "Select Tier S for the fastest response, using the margin to add a verification step.",
+    "why": "Its quality of 83 percent is below the 90 percent floor, and verification adds latency and cost."
+   },
+   {
+    "t": "Select Tier M and stream the response, accepting the 2-point quality gap to Tier L.",
+    "why": "Meets the SLA at 0.8 s and clears the 90 percent floor, so it earns the contract revenue without credits."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "A performance SLA is a binding constraint: pick the option that meets it and the quality floor, then compare value among those.",
+  "decider": "Binding SLA and quality floor. Tier L has the best quality, but its first-token time breaches the SLA and would trigger credits.",
+  "verify": false,
+  "source": "P guide P1.5 Value-Based Architectural Decisions"
+ },
+ {
+  "id": "P1.6-81",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A bank's Java payments service must run a policy check and write an audit record before every tool call an assistant makes. Policy forbids new sidecar runtimes in that service, and the team accepts owning the loop code. Which runtime fits?",
+  "options": [
+   {
+    "t": "A self-hosted Agent SDK process deployed alongside the service and called over a local port by the service.",
+    "why": "Brings a loop and tooling, but it is a new sidecar runtime, which policy forbids."
+   },
+   {
+    "t": "A Messages API loop inside the service, with the check and audit record in the code that runs each tool request.",
+    "why": "The team owns the loop, so the check sits in the path of every tool execution. No extra runtime is needed."
+   },
+   {
+    "t": "A hosted managed-agent runtime that executes the tools in a provider-managed sandbox away from the service.",
+    "why": "Moves tool execution to a hosted environment, which does not fit with per-call checks inside the service's own boundary."
+   },
+   {
+    "t": "Headless Claude Code invoked from the service, with permission rules limiting which tools the run may use.",
+    "why": "Permission rules restrict which tools run but do not call custom policy code or write audit records per call."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Choose the Messages API loop when you need custom code on every tool call inside your own service and accept owning the loop and state.",
+  "decider": "No sidecar, custom per-call control. A self-hosted Agent SDK would offer a ready loop, but running it as a sidecar breaks the stated policy.",
+  "verify": true,
+  "source": "P guide P1.6 Deployment Surface and Agent Runtime Selection"
+ },
+ {
+  "id": "P1.6-82",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "An insurer's in-app assistant answers one question using a single lookup. The budget is 3 seconds at p95 from request to the complete answer, so time to first token does not count. The trace below comes from the current hosted-runtime design. The team wants to keep the lookup and the same model. Which change best meets the budget?",
+  "artifact": {
+   "lang": "text",
+   "title": "trace.txt",
+   "code": "session + sandbox start   2.1 s\nmodel call                1.2 s\nlookup tool               0.1 s\n---------------------------------\ntotal                     3.4 s   (budget 3.0 s)"
+  },
+  "options": [
+   {
+    "t": "Stream the answer tokens to the app as the model generates them, so users see the reply start sooner.",
+    "why": "Improves perceived speed but not the budget, which is measured end to end and is dominated by startup."
+   },
+   {
+    "t": "Run a Messages API loop in the existing app service so no per-request session or sandbox is provisioned.",
+    "why": "Removes the 2.1 s startup that dominates the trace, which brings the total near 1.3 s."
+   },
+   {
+    "t": "Switch to a smaller model tier to reduce the time taken by the model step in each request.",
+    "why": "Model time is only 1.2 s of the 3.4 s total. It treats a minor part, and the stem keeps the same model."
+   },
+   {
+    "t": "Cache the lookup result for repeated questions to shorten the time taken by the tool call in the trace.",
+    "why": "The tool step takes 0.1 s, so caching it saves almost nothing against the startup cost."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Find the dominant latency component in the trace and change the design that causes it. Per-request runtime startup can outweigh model time.",
+  "decider": "Dominant cost is startup. A smaller model would also help, but model time is only 1.2 s of 3.4 s and the stem fixes the model.",
+  "verify": true,
+  "source": "P guide P1.6 Deployment Surface and Agent Runtime Selection"
+ },
+ {
+  "id": "P1.6-83",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A Sydney retailer must keep inference in an EU region by contract. Its application servers are in Sydney. An agent loop makes six sequential model calls per request and each call adds about 300 ms of network round trip. Users report slow answers. Which change addresses this while keeping the contract?",
+  "artifact": {
+   "lang": "text",
+   "title": "latency-breakdown.txt",
+   "code": "Per request (Sydney app -> EU endpoint)\n  6 sequential calls x 300 ms network  = 1.8 s\n  6 calls x 0.9 s model time           = 5.4 s\n  total                                = 7.2 s"
+  },
+  "options": [
+   {
+    "t": "Switch to a larger model, so that it needs fewer tool calls per request and fewer trips across the distance.",
+    "why": "Might reduce rounds, but it is an uncertain gain, and each remaining call still pays the long distance."
+   },
+   {
+    "t": "Send the calls to a closer Asia-Pacific endpoint to cut the round-trip time for each of the six model calls from the Sydney app.",
+    "why": "Breaks the contract, since inference must stay in the EU region."
+   },
+   {
+    "t": "Run the agent loop in the EU region next to the model endpoint; return only the final answer to the Sydney app.",
+    "why": "Calls between the loop and the model become local, so six round trips of long distance shrink to one."
+   },
+   {
+    "t": "Enable prompt caching on the system prompt so that each model call has to process fewer input tokens.",
+    "why": "Reduces processing time per call but leaves the six long-distance round trips untouched."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Residency can be met and latency recovered by placing the sequential chain next to the model and crossing the distance once.",
+  "decider": "Residency is fixed, round trips dominate. Prompt caching would cut per-call time, but it leaves the 1.8 s of network overhead in place.",
+  "verify": false,
+  "source": "P guide P1.6 Deployment Surface and Agent Runtime Selection"
+ },
+ {
+  "id": "P1.6-84",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A Microsoft-centric manufacturer plans to run Claude through Microsoft Foundry so it can use Azure identity, billing and governance tooling. Its policy also requires a documented data-processing location. The roadmap depends on a feature that the first-party Anthropic API announced last month. What should the architect do before committing the roadmap?",
+  "options": [
+   {
+    "t": "Assume Foundry gets the same features at the same time as the first-party API, and commit the roadmap now, since the models are identical.",
+    "why": "Assumes parity that the surface does not guarantee, and the roadmap could depend on an unavailable feature."
+   },
+   {
+    "t": "Defer the surface decision until the feature is available on every surface, then commit to the roadmap.",
+    "why": "Waiting for parity on every surface delays the roadmap with no date, when the residency need is immediate and checking availability is cheap."
+   },
+   {
+    "t": "Call the first-party API for that feature and Foundry for the rest, sending the same documents to both.",
+    "why": "Sends the same documents down a second processing path, which the policy has not approved and which has a different documented location."
+   },
+   {
+    "t": "Confirm the feature is offered on Foundry for the target models, and check the processing location for the region.",
+    "why": "Feature availability can trail the first-party API, and residency must be checked for this surface and region, not assumed."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Surface choice carries costs: verify each needed feature and the data-processing location on the chosen surface and region before building a roadmap on it.",
+  "decider": "Verify before committing. The first-party API would have the feature, but sending data there adds a processing path the policy has not approved.",
+  "verify": true,
+  "source": "P guide P1.6 Deployment Surface and Agent Runtime Selection"
+ },
+ {
+  "id": "P1.6-85",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A manufacturer's architects are documenting what follows from choosing Microsoft Foundry as the deployment surface for Claude. Select TWO statements that are valid considerations.",
+  "options": [
+   {
+    "t": "Where data is processed must be checked in the provider's documentation per surface and region, not assumed equal to Bedrock or Vertex.",
+    "why": "Foundry lets Azure customers procure and govern Claude, but where data is processed must be verified per surface and region."
+   },
+   {
+    "t": "Access uses the customer's Azure identity, and usage is billed through the customer's own Azure account.",
+    "why": "Foundry uses the customer's Azure identity and billing, which helps procurement and access governance."
+   },
+   {
+    "t": "Anthropic API keys from the Anthropic Console are the way to authenticate to the Foundry deployment in Azure, with no Azure identity involved.",
+    "why": "Authentication uses Azure identity, not Console API keys."
+   },
+   {
+    "t": "Every model feature released on the first-party API is available on Foundry on the same day it is released.",
+    "why": "Parity is not guaranteed. Feature availability can lag the first-party API."
+   },
+   {
+    "t": "Choosing Foundry also selects the agent runtime, so no decision on loop, sandbox or session-state ownership is then needed.",
+    "why": "The deployment surface and the agent runtime are separate choices, and the loop and session state still need an owner."
+   }
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explain": "Foundry brings Azure identity, billing and governance. The trade-offs are that features can lag, residency must be verified rather than assumed, and runtime ownership remains a separate decision.",
+  "decider": "Verified surface-level consequences. Release-day parity would be attractive, but it is not guaranteed and must be checked per feature.",
+  "verify": true,
+  "source": "P guide P1.6 Deployment Surface and Agent Runtime Selection"
+ }
+]

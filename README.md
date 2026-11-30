@@ -45,8 +45,8 @@ Nothing is tied to a particular Claude account or API key. The "Ask Claude" butt
 
 | Item | Count |
 |---|---|
-| Foundations questions (6 scenarios, 30 task statements): 153 product-fact, 134 judgement | 287 |
-| Professional questions (7 domains, 39 skills): 68 product-fact, 175 judgement | 243 |
+| Foundations questions (6 scenarios, 30 task statements, every guide bullet tested 2+ times) | 339 |
+| Professional questions (7 domains, 39 skills, every named sub-element tested) | 348 |
 | Flashcards | 175 |
 | Cheat sheets (one per domain) | 12 |
 | Python labs | 8 |

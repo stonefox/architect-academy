@@ -1,0 +1,433 @@
+[
+ {
+  "id": "F3.1-81",
+  "task": "F3.1",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "verify": true,
+  "stem": "Your team keeps its API error-handling rules in `.claude/rules/api-errors.md`, which is committed and has no path restrictions. One developer says Claude ignores those rules in her sessions, while teammates see them applied. She ran `/memory` in a failing session and sent the output below. What is the MOST effective next step?",
+  "artifact": {
+   "lang": "text",
+   "title": "/memory output (failing session)",
+   "code": "Memory files loaded:\n  User     ~/.claude/CLAUDE.md                 (12 lines)\n  Project  ./CLAUDE.md                         (58 lines)\n\nAuto-memory: on"
+  },
+  "options": [
+   {
+    "t": "Check that `.claude/rules/api-errors.md` exists in her checkout, as the listing does not show it loaded.",
+    "why": "Right. The listing shows what actually loaded. A rules file that should be present but is absent points to her working tree (stale branch, untracked or missing file), so verify the file there first."
+   },
+   {
+    "t": "Add \"always follow the API error rules\" to her `~/.claude/CLAUDE.md` so the instruction carries more weight in her sessions.",
+    "why": "Wrong: emphasis cannot apply a rule Claude never loaded. It would also leave her setup different from the team's."
+   },
+   {
+    "t": "Copy the full rules text into the root `CLAUDE.md` for the whole team so it always loads.",
+    "why": "Defensible as a fallback, but it changes shared config for the whole team before the cause is known, and it only works if the file is the problem, which the listing already suggests checking directly."
+   },
+   {
+    "t": "Ask Claude in her session to recite the API error rules, and treat a wrong answer as proof the model is faulty.",
+    "why": "Wrong: recitation tests the model's behaviour, not which files were loaded. `/memory` already answers the loading question."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "When behaviour differs between sessions, use `/memory` to see which memory files loaded, then find out why a missing one is absent.",
+  "source": "F guide 3.1",
+  "decider": "Diagnose loading first. Copying the rules into the shared root file might make it load, but it edits team config before the cause is confirmed.",
+  "pro": "At Professional level the same check applies across layered enterprise, user and project memory sources.",
+  "track": "F"
+ },
+ {
+  "id": "F3.4-81",
+  "task": "F3.4",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "You used plan mode to plan replacing a payments library across a service, approved the plan, and switched to direct execution. At step 4 of 9, Claude finds two modules relying on a hook the new library does not offer, and there are three different ways to replace it. Steps 5 to 9 are mechanical renames. What is the BEST way to proceed?",
+  "options": [
+   {
+    "t": "Let Claude pick one replacement for the hook and carry on, since the overall plan was already approved earlier.",
+    "why": "Defensible for speed, but approval covered a plan that did not foresee this choice, so an unreviewed pick risks rework across both modules."
+   },
+   {
+    "t": "Return to plan mode for the two hook modules only, settle the approach, then resume direct execution.",
+    "why": "Right. The unsettled part has several viable approaches and benefits from planning. The mechanical steps do not."
+   },
+   {
+    "t": "Discard the approved plan and restart the whole migration in plan mode with the new finding included in it.",
+    "why": "Right idea, wrong scope. Re-planning the mechanical steps repeats work that is already settled and approved."
+   },
+   {
+    "t": "Finish steps 5 to 9 first, then plan the hook modules at the end when everything else is done.",
+    "why": "Reasonable ordering, but it hides the open decision until last. If its answer changes shared code, the finished steps may need to be redone."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Use plan mode where the approach is open and direct execution where it is settled. Move between them as the work reveals new decisions.",
+  "source": "F guide 3.4",
+  "decider": "Plan only the undecided part. Restarting the whole plan would also be safe, but it re-plans mechanical steps that are already settled.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F3.5-81",
+  "task": "F3.5",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A data migration script builds `full_name` from three columns. Rows where `middle_name` is null produce \"Ana None Lee\". You have asked Claude to fix this twice, and each fix changes the output slightly differently. You want the fix to match your exact expectations on the next attempt. Which prompt is MOST effective?",
+  "artifact": {
+   "lang": "python",
+   "title": "migrate.py",
+   "code": "def full_name(row):\n    return f\"{row['first']} {row['middle']} {row['last']}\""
+  },
+  "options": [
+   {
+    "t": "Describe the rule carefully in prose: skip any null part and never leave a double space between the name parts.",
+    "why": "Partly useful, but prose still leaves room for interpretation across edge cases such as an empty string or all-null parts, which is why the fixes keep varying."
+   },
+   {
+    "t": "Give input and expected output pairs, such as `{first: Ana, middle: null, last: Lee}` giving \"Ana Lee\".",
+    "why": "Right. Concrete pairs remove the ambiguity and give a pass or fail check, so each attempt can be tested against your actual expectation."
+   },
+   {
+    "t": "Ask Claude to wrap the function in a try/except so that null values can never crash the migration run.",
+    "why": "Wrong: this hides the problem rather than defining the correct output, and \"Ana None Lee\" is not a crash anyway."
+   },
+   {
+    "t": "Start a plan-mode session to design a general null-handling strategy for the whole migration before editing.",
+    "why": "Real feature, wrong place. A planning pass is heavier than needed when you already know the exact input and output you expect."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "For edge cases, give specific input and expected output examples so the target is exact and testable.",
+  "source": "F guide 3.5",
+  "decider": "Exact expected output. Careful prose would also help, but it can still be read two ways, which is what caused the drifting fixes.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F3.6-81",
+  "task": "F3.6",
+  "scenario": "S5",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Your CI job generates tests for the functions changed in a pull request. The repo has 400 test files, and reviewers say many generated tests repeat scenarios that the module's existing tests already cover. Token cost per run is a concern. Which change is MOST effective?",
+  "artifact": {
+   "lang": "bash",
+   "title": "ci-gen-tests.sh",
+   "code": "claude -p \"Write unit tests for the functions changed in this PR.\" \\\n  --output-format json"
+  },
+  "options": [
+   {
+    "t": "Add a line saying \"do not duplicate existing tests\" and leave the command otherwise unchanged in the job.",
+    "why": "Without the tests in context Claude cannot know what exists, so the instruction has nothing to compare against."
+   },
+   {
+    "t": "Load all 400 test files into every run so Claude has the full picture of the existing coverage.",
+    "why": "Defensible for coverage, but it multiplies token cost and buries the relevant file. The module's own tests are what the decision needs."
+   },
+   {
+    "t": "Put the changed module's existing test file in the prompt and ask only for scenarios it lacks.",
+    "why": "Right. With the current tests in context Claude can see what is covered. Limiting it to the relevant file keeps cost low."
+   },
+   {
+    "t": "Run the generation twice and drop any generated test whose name matches in both of the outputs.",
+    "why": "Wrong: two runs of the same prompt compare with each other, not with the suite, so existing scenarios still slip through."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Provide the existing test files so generation avoids duplicates. Keep to the relevant ones to control context size.",
+  "source": "F guide 3.6",
+  "decider": "Give it what exists, within budget. Loading every test file would also work, but it breaks the stated cost concern.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.1-81",
+  "task": "F4.1",
+  "scenario": "S5",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "To cut false positives, the team added \"be conservative and only flag issues when you are sure\" to the review prompt. The table shows results over two weeks of PRs. What is the MOST effective next change?",
+  "artifact": {
+   "lang": "text",
+   "title": "review-bot-metrics",
+   "code": "                         before   after\nfindings dismissed        41%      38%\nsecurity bugs caught       19       12\ncomment/naming nitpicks    31%      29% of findings"
+  },
+  "options": [
+   {
+    "t": "Strengthen the line to \"be extremely conservative\" so that the model filters much harder than before.",
+    "why": "Wrong: stronger wording is still undefined. It would cut more true findings, as the drop from 19 to 12 security catches already shows."
+   },
+   {
+    "t": "Replace the line with categories: report bugs and security issues, skip naming and formatting comments.",
+    "why": "Right. Naming the categories to report and skip addresses the noise directly. The general line barely moved dismissals and cost real security catches."
+   },
+   {
+    "t": "Ask the model to attach a confidence score to each finding and drop any that fall below 0.9.",
+    "why": "Plausible filter, but self-reported confidence is poorly calibrated, and it still leaves nitpicks undefined while dropping real security bugs."
+   },
+   {
+    "t": "Lower the sampling temperature so that review results are steadier from one run to the next run.",
+    "why": "Real setting, wrong problem. Steadier wording does not change which kinds of findings the model considers worth reporting."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "General cautions do not improve precision. Specific categorical criteria for what to report and skip do.",
+  "source": "F guide 4.1",
+  "decider": "Define what counts. A confidence cutoff would also reduce volume, but it relies on unreliable self-assessment and leaves the nitpick category undefined.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.1-82",
+  "task": "F4.1",
+  "scenario": "S5",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "The same missing authorisation check is rated 'high' on one PR and 'medium' on another. The current rubric is below. You want ratings that match across PRs without changing the model or adding a second pass. Which revision is MOST effective?",
+  "artifact": {
+   "lang": "text",
+   "title": "severity rubric (current)",
+   "code": "critical: extremely serious problems\nhigh: serious problems\nmedium: moderate problems\nlow: minor problems"
+  },
+  "options": [
+   {
+    "t": "Define each level by observable criteria with a short code example, such as an unauthenticated public route.",
+    "why": "Right. Concrete criteria with a representative snippet per level give the model something to match against, which gives consistent classification."
+   },
+   {
+    "t": "Switch to a 1 to 10 numeric score so that differences between findings can be expressed more finely.",
+    "why": "Wrong: a finer scale adds more room for disagreement while the criteria stay vague."
+   },
+   {
+    "t": "Add \"when unsure, pick the lower severity\" so the model rates cautiously in every borderline case.",
+    "why": "A rule of thumb for ties only. It would make the missing auth check lower on both PRs rather than defining what each level means."
+   },
+   {
+    "t": "Add two more levels, 'severe' and 'minor', so that borderline cases have somewhere to go in the scale.",
+    "why": "More labels without definitions give the same drift across more buckets, and make the ambiguity worse."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Explicit severity criteria with concrete code examples for each level give consistent classification.",
+  "source": "F guide 4.1",
+  "decider": "Definitions with examples. A numeric scale would give finer ratings, but with no criteria behind each number the ratings still drift.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.2-81",
+  "task": "F4.2",
+  "scenario": "S5",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "Your review bot must output each finding as location, issue, severity and suggested fix. The prompt describes the format in prose, and results still vary: some findings omit the fix, others merge two issues into one. You will add few-shot examples. Which set gives the MOST consistent output?",
+  "options": [
+   {
+    "t": "Three examples showing only empty placeholders such as `<location>` and `<fix>` for the model to fill in.",
+    "why": "A template resembles the prose description already in use. Real worked findings show what a good fix looks like."
+   },
+   {
+    "t": "One example of the most common bug, written in the exact target format, placed at the end of the prompt.",
+    "why": "A single example is better than none, but it makes it easy for the model to copy that bug type and severity rather than the format."
+   },
+   {
+    "t": "Six examples that are all high-severity SQL injection findings, each formatted exactly as required.",
+    "why": "Matches the format but over-fits the content, so the model may report everything as high-severity injection."
+   },
+   {
+    "t": "Three examples in the exact target format covering different issue types and severities, each with a fix.",
+    "why": "Right. Examples demonstrate the exact structure, and varying the content shows the model that only the format is fixed."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Few-shot examples that show the exact output format, across varied cases, produce consistent structure.",
+  "source": "F guide 4.2",
+  "decider": "Exact format, varied content. A single example would also show the structure, but it risks the model copying that one bug type.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.3-81",
+  "task": "F4.3",
+  "scenario": "S6",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "Extraction uses a tool with a strict schema (`price` is a number, `currency` is an ISO code enum), so every response is valid JSON. Yet supplier files give prices as \"$1,299.00\", \"1.299,00 EUR\" and \"NZD 45\", and `price` comes back as 1.299 for the European format. What is the MOST effective change?",
+  "artifact": {
+   "lang": "json",
+   "title": "sample output",
+   "code": "{\"source\": \"1.299,00 EUR\", \"price\": 1.299, \"currency\": \"EUR\"}"
+  },
+  "options": [
+   {
+    "t": "Add normalisation rules to the prompt: strip symbols and separators, read a decimal comma as a point.",
+    "why": "Right. The schema guarantees structure but not that the values are read the same way. Rules for handling inconsistent source formats are needed alongside it."
+   },
+   {
+    "t": "Change `price` to a string and let the downstream code parse it with whatever locale it assumes.",
+    "why": "Defensible, but it moves the ambiguity downstream, where code has the same problem deciding whether \"1.299\" means one thousand two hundred ninety-nine."
+   },
+   {
+    "t": "Add a regex `pattern` to the `price` field so that only correctly formatted numbers are ever accepted.",
+    "why": "The value 1.299 is already a valid number, so no pattern can tell that it was misread. The schema checks shape, not meaning."
+   },
+   {
+    "t": "Retry every extraction where `price` is under 10 and ask Claude to look at the source again.",
+    "why": "Treats a symptom with a brittle threshold and spends extra calls, while valid small prices would be retried needlessly."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Pair a strict schema with prompt-level format normalisation rules so differently formatted sources map to one convention.",
+  "source": "F guide 4.3",
+  "decider": "Normalise at the source. Parsing as a string would also give control, but it leaves the locale ambiguity unresolved for downstream code.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.4-81",
+  "task": "F4.4",
+  "scenario": "S6",
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "Select TWO. Contract extraction pulls an end date. Some contracts state \"Expires 31 Dec 2026\" in the header but also say \"term of 24 months from 1 Jan 2025\" in clause 2. Reviewers want these disagreements flagged and never silently resolved. Which schema designs achieve this?",
+  "artifact": {
+   "lang": "json",
+   "title": "current schema (excerpt)",
+   "code": "{\"end_date\": {\"type\": \"string\", \"format\": \"date\"}}"
+  },
+  "options": [
+   {
+    "t": "Extract `end_date_stated` and `end_date_calculated` (start plus term) as two separate fields.",
+    "why": "Right. With both values side by side, the pipeline can compare them directly rather than relying on the model to notice."
+   },
+   {
+    "t": "Add a `conflict_detected` boolean, true when the values disagree, and route true cases to review.",
+    "why": "Right. An explicit flag turns a disagreement into something the pipeline can route on."
+   },
+   {
+    "t": "Instruct the model to choose whichever date it judges more reliable and return only that single one.",
+    "why": "Silently resolves the conflict, which is exactly what reviewers asked to avoid."
+   },
+   {
+    "t": "Add a `confidence` number to `end_date` and send anything below 0.8 to a human reviewer.",
+    "why": "Self-reported confidence is a poor stand-in. A model can be confidently wrong about which of two dates is right."
+   },
+   {
+    "t": "Run the extraction twice and use whichever date appears in both of the two runs' outputs.",
+    "why": "Both runs read the same contract, so they will usually agree and the real conflict stays hidden."
+   }
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explain": "Extract both the stated and the calculated value, and add a conflict_detected boolean so inconsistent source data is flagged rather than silently resolved.",
+  "source": "F guide 4.4",
+  "decider": "Surface, do not resolve. A confidence score would also add a signal, but it cannot show that two parts of the document disagree.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.5-81",
+  "task": "F4.5",
+  "scenario": "S6",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "You must extract fields from 20,000 scanned forms using the Message Batches API. A trial on 200 forms passed validation on 71%, and failures are mostly the same two layouts. There is no deadline pressure, but each batch can take up to 24 hours and resubmitted requests are billed again. Which approach is MOST cost-efficient?",
+  "options": [
+   {
+    "t": "Submit the batch in 2,000-form chunks so each failed chunk is cheaper to repeat if it should fail.",
+    "why": "Smaller chunks cap each loss, but the same prompt defect still repeats in every chunk and adds extra 24-hour waits."
+   },
+   {
+    "t": "Submit all 20,000 now and resubmit the 29% that fail, since batch pricing already makes each call cheaper.",
+    "why": "The discount does not cancel paying for several complete resubmission cycles that a quick prompt fix would have avoided."
+   },
+   {
+    "t": "Group sample failures by cause, fix the prompt, re-test on the sample, then submit the full batch.",
+    "why": "Right. Fixing the known causes on a small sample before scaling means the large submission is likely to pass first time."
+   },
+   {
+    "t": "Switch to a larger model for all of the forms so that layout problems are less likely to occur.",
+    "why": "A costlier model on every form. The failures come from two specific layouts that prompt refinement can address directly."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Refine the prompt on a sample set before batch-processing large volumes to raise first-pass success and avoid paying for resubmission.",
+  "source": "F guide 4.5",
+  "decider": "Fix before scaling. Smaller chunks would also limit each loss, but the prompt defect repeats in every chunk and adds extra waits.",
+  "track": "F",
+  "verify": false
+ },
+ {
+  "id": "F4.6-81",
+  "task": "F4.6",
+  "scenario": "S5",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A verification pass has the model report a confidence value next to each review finding. Past findings labelled by humans give the table below. Reviewers can read at most 200 of the 500 findings, and no finding may be dropped silently. Which routing is MOST appropriate?",
+  "artifact": {
+   "lang": "text",
+   "title": "confidence vs human verdict (500 findings)",
+   "code": "band        findings   valid\n0.9 - 1.0      180      96%\n0.6 - 0.9      200      58%\n below 0.6     120      19%"
+  },
+  "options": [
+   {
+    "t": "Post the top band directly, review the middle band, and keep the lowest band in a lower-priority queue.",
+    "why": "Right. The labelled data shows the bands differ in validity, so reviewer time goes where it matters most and nothing is discarded."
+   },
+   {
+    "t": "Post only findings at 0.9 or above and discard the rest, to keep the review comments clean for authors.",
+    "why": "Drops many real findings, since 58% of the middle band was valid. That breaks the rule that nothing is dropped."
+   },
+   {
+    "t": "Send every finding to human review and use confidence only as a sort order for the reviewers.",
+    "why": "Ranks them well but ignores the capacity limit, since all 500 findings would still need reading."
+   },
+   {
+    "t": "Treat the scores as probabilities and post anything above 0.5, as the model rates those likely valid.",
+    "why": "The labelled data shows scores are not true probabilities, and posting the 0.6 to 0.9 band would put unreviewed false findings on PRs."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Self-reported confidence is only useful for routing when its bands are checked against labelled outcomes. Use it to prioritise review, not to delete findings.",
+  "source": "F guide 4.6",
+  "decider": "Calibrated routing within capacity. Reviewing everything in score order would also be safe, but it exceeds the 200-finding reviewer capacity.",
+  "track": "F",
+  "verify": false
+ }
+]

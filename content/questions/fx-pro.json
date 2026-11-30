@@ -23,13 +23,13 @@
    },
    {
     "t": "Check the feature is offered on Bedrock in the chosen region, and expect it may arrive later",
-    "why": "Correct. Cloud surfaces run inside the provider's boundary and feature availability can lag the first-party API."
+    "why": "Correct. Feature availability can lag the first-party API, so check it for the chosen surface and region."
    }
   ],
   "answer": [
    3
   ],
-  "explain": "Bedrock, Vertex AI and Foundry run Claude inside that cloud's boundary and tooling, and new or beta features can arrive there later than on the Anthropic API.",
+  "explain": "Bedrock, Vertex AI and Foundry are separate surfaces, and new or beta features can arrive there later than on the Anthropic API. Check availability per surface and region.",
   "verify": true,
   "source": "P guide P1.6 + general knowledge",
   "decider": "Constraint: stay inside AWS. Moving to the Anthropic API would also get the beta, but it breaks the stated rule against a second vendor path and AWS-held IAM and billing."

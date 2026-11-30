@@ -1,0 +1,482 @@
+[
+ {
+  "id": "F5.1-81",
+  "track": "F",
+  "task": "F5.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A support agent handles a session covering three orders. The application already keeps a facts block that is sent with every prompt, outside the summarised history. After the customer returns to the first order, the agent quotes the second order's refund amount for it. The block currently looks like this.\n\nWhat is the MOST effective change?",
+  "artifact": {
+   "lang": "text",
+   "title": "case-facts-block.txt",
+   "code": "[CASE FACTS]\nrefund_amount: 42.10\nrefund_amount: 118.00\nstatus: refund approved\nstatus: awaiting return\nstatus: address change pending\ndeadline: 14 Mar\ndeadline: 20 Mar\norders mentioned: A-1042, B-2231, C-3310"
+  },
+  "options": [
+   {
+    "t": "Append the last tool result for each order to the end of the block, so the raw record sits next to the figures",
+    "why": "Brings back the 40-field records the block was meant to avoid, and the flat list of figures is still not tied to an issue."
+   },
+   {
+    "t": "Add a line to the system prompt telling the agent to double-check which order a figure belongs to before it quotes any amount to the customer",
+    "why": "Probabilistic. The block itself has no order labels on the figures, so the agent has nothing reliable to check against."
+   },
+   {
+    "t": "After each tool result, update a separate record per issue keyed by order ID, with amount, status and deadline",
+    "why": "Each figure stays attached to its own order and issue, so returning to an earlier issue cannot pick up another issue's numbers."
+   },
+   {
+    "t": "Move the facts block into the summarised history so the summariser links each figure to its order in prose",
+    "why": "Puts exact figures back through lossy summarisation, which is the failure the separate block exists to prevent."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "For multi-issue sessions, keep structured issue data in its own context layer, one record per issue, so amounts, statuses and deadlines stay exact and correctly attributed.",
+  "verify": false,
+  "source": "F guide 5.1",
+  "decider": "Figures must stay attached to the right issue. A prompt reminder would also nudge the agent, but the flat block gives it no order labels to check against."
+ },
+ {
+  "id": "F5.1-82",
+  "track": "F",
+  "task": "F5.1",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "In a research system, each of six search subagents returns a 3,000-word narrative of what it did and found, including its reasoning. The synthesis subagent has a fixed 20,000-token budget and its report omits sources and dates for many claims. The synthesis prompt itself must stay unchanged this sprint. Sample outputs are below.\n\nWhat is the MOST effective fix?",
+  "artifact": {
+   "lang": "text",
+   "title": "subagent-outputs.txt",
+   "code": "search-1: 3,140 words  (reasoning 1,900 / findings 1,240)\nsearch-2: 2,870 words  (reasoning 1,700 / findings 1,170)\nsearch-3: 3,310 words  (reasoning 2,100 / findings 1,210)\nsearch-4: 2,990 words  (reasoning 1,800 / findings 1,190)\nsearch-5: 3,050 words  (reasoning 1,950 / findings 1,100)\nsearch-6: 3,200 words  (reasoning 2,000 / findings 1,200)\n\nfindings sections cite sources inconsistently; dates mostly absent"
+  },
+  "options": [
+   {
+    "t": "Return records of claim, excerpt, source, date and relevance score, and leave out the reasoning chain",
+    "why": "Cuts tokens sharply and keeps citations and dates as fields the synthesiser can carry straight into the report."
+   },
+   {
+    "t": "Truncate each narrative to its first 500 words before it is passed on to the synthesis subagent for the final report",
+    "why": "Cheap, but the cut falls wherever the text happens to be, so later findings and their citations are dropped at random."
+   },
+   {
+    "t": "Add a summarisation step that condenses each narrative to about 300 words before it reaches the synthesis subagent",
+    "why": "Fits the budget, but prose compression is where claim-to-source links and dates get lost, so the symptom remains."
+   },
+   {
+    "t": "Move the synthesis subagent to a model with a much larger context window so that all six narratives fit comfortably",
+    "why": "Removes the budget pressure, but the budget is fixed in this scenario and the narratives still bury the facts under reasoning."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "When downstream agents have limited context budgets, have upstream agents return structured data (key facts, citations, relevance scores) instead of verbose content and reasoning chains.",
+  "verify": false,
+  "source": "F guide 5.1",
+  "decider": "Fixed downstream budget. Summarising the narratives would also shrink them, but prose compression drops the source and date links that structured fields keep."
+ },
+ {
+  "id": "F5.1-83",
+  "track": "F",
+  "task": "F5.1",
+  "scenario": "S1",
+  "type": "multi",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A resolution agent receives output from a policy-lookup subagent: whole policy documents plus a long account of how the subagent searched. The resolution agent has a tight context budget and must show which policy clause supports each decision. Select TWO changes to the subagent's output specification.",
+  "options": [
+   {
+    "t": "Limit the return to 200 words of prose that covers the overall policy position clearly",
+    "why": "Meets the budget, but prose drops the clause references and dates the resolution agent must cite."
+   },
+   {
+    "t": "Return relevant clauses as entries with reference, effective date and relevance score",
+    "why": "Gives the resolution agent exactly what it must cite, in a compact form it can rank."
+   },
+   {
+    "t": "Raise the subagent's output token limit so the full documents are never cut off mid-text",
+    "why": "Makes the budget problem worse and fixes nothing about what the resolution agent needs."
+   },
+   {
+    "t": "Return each policy document in full but add a one-line summary at the top of each one",
+    "why": "Adds a summary but still sends the whole documents, so the budget problem remains."
+   },
+   {
+    "t": "Drop the search narrative from the return value and keep it in the subagent's own log",
+    "why": "The resolution agent does not need the reasoning chain, so removing it saves budget without losing evidence."
+   }
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explain": "Upstream agents should hand over structured key facts and citations rather than whole documents and reasoning, so a budget-limited downstream agent gets only what it needs.",
+  "verify": false,
+  "source": "F guide 5.1",
+  "decider": "Limited budget plus citation need. A 200-word prose cap would also shrink the return, but it drops the clause references the decision must cite."
+ },
+ {
+  "id": "F5.2-81",
+  "track": "F",
+  "task": "F5.2",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "The support agent escalates when sentiment is below -0.5 or its self-reported confidence is below 0.7. A weekly review found the cases below. The team wants the next change to address why these misses happen.\n\nWhat is the best diagnosis?",
+  "artifact": {
+   "lang": "text",
+   "title": "weekly-escalation-review.txt",
+   "code": "case 1: sentiment -0.8, confidence 0.95, replacement within policy -> escalated, human sent it unchanged\ncase 2: sentiment  0.2, confidence 0.92, asked for competitor price match (policy silent) -> agent refused, customer complained\ncase 3: sentiment -0.7, confidence 0.90, damaged item, tool available -> escalated, human resolved in one step\ncase 4: sentiment  0.1, confidence 0.60, simple address change -> escalated, human resolved in one step"
+  },
+  "options": [
+   {
+    "t": "The agent should be asked to explain its confidence in a sentence before each decision, so low-confidence cases are visible",
+    "why": "Self-explanation is still self-report, so a confidently wrong policy-gap case would still pass."
+   },
+   {
+    "t": "The thresholds are mistuned, so lowering the sentiment cut-off to -0.8 and raising the confidence cut-off to 0.85 will fix the misses",
+    "why": "Treats the proxies as sound. A calm policy-gap case can still report high confidence, so a stricter cut-off only shifts which cases are missed."
+   },
+   {
+    "t": "Sentiment is scored by the same model that answers, so a separate sentiment classifier would make the trigger accurate",
+    "why": "A better score is still a measure of mood. The angry customer with a simple replacement would still be escalated."
+   },
+   {
+    "t": "Neither signal tracks complexity: anger can accompany a simple fix, and confidence can accompany an uncovered request too",
+    "why": "Matches the log. The angry simple case escalated needlessly and the calm policy-gap case was handled with high confidence."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Sentiment and self-reported confidence are unreliable proxies for complexity. Escalate on explicit criteria such as policy gaps, requests for a human, or no progress.",
+  "verify": false,
+  "source": "F guide 5.2",
+  "decider": "Proxies decouple from complexity. Retuning the thresholds would also change the numbers, but the calm policy-gap case would still report high confidence and slip through."
+ },
+ {
+  "id": "F5.2-82",
+  "track": "F",
+  "task": "F5.2",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A support agent's system prompt contains a single escalation line. The agent hands off simple damaged-item cases it could finish, yet resolves requests the policy does not cover. The team wants the lowest-effort change that targets both behaviours and does not add components.\n\nWhat should they do?",
+  "artifact": {
+   "lang": "text",
+   "title": "system-prompt.md (excerpt)",
+   "code": "## Escalation\nEscalate to a human if the case is complex."
+  },
+  "options": [
+   {
+    "t": "Add a pre-processing classifier that routes each message to the agent or to a human queue before the agent sees it",
+    "why": "Could work, but it adds a component and training effort when prompt criteria have not been tried."
+   },
+   {
+    "t": "Add explicit criteria with worked examples of cases to escalate and cases to resolve, each with its reason",
+    "why": "Shows the boundary in both directions, which fixes over-escalation and under-escalation together without new components."
+   },
+   {
+    "t": "Strengthen the line to say that the agent must escalate whenever it is at all unsure about the right action",
+    "why": "Cuts under-escalation but worsens the over-escalation of simple cases, because uncertainty is not defined."
+   },
+   {
+    "t": "Add a rule to escalate when the customer's message sounds frustrated, since angry cases are the harder ones",
+    "why": "Uses mood as a proxy for complexity, which misses calm policy-gap cases and escalates simple angry ones."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Adding explicit escalation criteria with few-shot examples to the system prompt is the proportionate first step to teach when to escalate versus resolve autonomously.",
+  "verify": false,
+  "source": "F guide 5.2",
+  "decider": "Lowest-effort fix for both errors. A routing classifier would also separate cases, but it is a new component built before the prompt has been given proper criteria."
+ },
+ {
+  "id": "F5.4-81",
+  "track": "F",
+  "task": "F5.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A coordinator runs four subagents, each mapping a different part of a large repository over several hours. The host crashed at hour three, after two subagents had finished and the other two were part way through. Conversation context was lost with the process. The team must not repeat finished work and wants a design that works for the next run.\n\nWhich design best meets this?",
+  "options": [
+   {
+    "t": "Each subagent writes one state file when it finishes, and any unfinished subagent restarts from the beginning",
+    "why": "Protects the two finished subagents, but the two part-way subagents lose their hours of progress."
+   },
+   {
+    "t": "The coordinator keeps all subagent results in its own context and saves its transcript at the end of the run",
+    "why": "Nothing is saved until the end, so a mid-run crash loses exactly the work this design has to protect."
+   },
+   {
+    "t": "Each subagent exports its progress to a known location as it works, and the coordinator keeps a manifest to load on resume",
+    "why": "State lives outside any process, so a restart reads the manifest, skips finished work and continues the rest."
+   },
+   {
+    "t": "Rerun all four subagents behind a cached tool layer so that repeated searches return results quickly",
+    "why": "Saves tool time but still repeats all the reasoning and gives no record of which work was complete."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "For crash recovery, each agent exports structured state to a known location and the coordinator loads a manifest on resume.",
+  "verify": false,
+  "source": "F guide 5.4",
+  "decider": "Survive a mid-run crash. Saving a transcript at the end would also record the work, but a crash means the end is never reached."
+ },
+ {
+  "id": "F5.4-82",
+  "track": "F",
+  "task": "F5.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "A coordinator is resuming a crashed exploration run. It loads the manifest below and must restart the work. Subagents do not remember earlier runs, and the team wants no completed work repeated.\n\nWhat should the coordinator do?",
+  "artifact": {
+   "lang": "json",
+   "title": "manifest.json",
+   "code": "{\n  \"run_id\": \"explore-0417\",\n  \"agents\": [\n    {\"id\": \"auth\", \"status\": \"complete\", \"state\": \"state/auth.json\"},\n    {\"id\": \"billing\", \"status\": \"complete\", \"state\": \"state/billing.json\"},\n    {\"id\": \"orders\", \"status\": \"complete\", \"state\": \"state/orders.json\"},\n    {\"id\": \"refunds\", \"status\": \"in_progress\", \"state\": \"state/refunds.json\",\n     \"done\": [\"RefundController\", \"RefundValidator\"],\n     \"remaining\": [\"RefundLedger\", \"payout adapters\"]}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Load all four earlier transcripts into the coordinator's context and let it decide where each should continue",
+    "why": "Floods the coordinator with verbose discovery output when the manifest already says what is done."
+   },
+   {
+    "t": "Rerun all four subagents from scratch so that every result comes from one single consistent run",
+    "why": "Safe but throws away three finished results, which the stated requirement forbids."
+   },
+   {
+    "t": "Respawn the interrupted subagent with its assignment only, trusting it to find its own state file on disk",
+    "why": "A fresh subagent has no memory and will not look for earlier state unless the prompt tells it what exists."
+   },
+   {
+    "t": "Keep the three finished results and respawn the interrupted subagent with its exported state in its prompt",
+    "why": "Skips finished work and gives the restarted agent explicit context, since it carries no memory of the earlier run."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "On resume the coordinator loads the manifest, skips completed agents, and injects each restarted agent's exported state into its prompt.",
+  "verify": false,
+  "source": "F guide 5.4",
+  "decider": "No repeated work. Rerunning all four would also give a consistent result, but it discards finished results the requirement says to keep."
+ },
+ {
+  "id": "F5.4-83",
+  "track": "F",
+  "task": "F5.4",
+  "scenario": "S4",
+  "type": "bucket",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A main agent is planning a refactor of a large codebase. Sort each task into where it should be handled.",
+  "buckets": [
+   "Spawn a subagent",
+   "Keep in the main agent"
+  ],
+  "items": [
+   {
+    "t": "Find every test file that exercises the payments module",
+    "b": 0,
+    "why": "A wide search with long result lists. A subagent can return just the file list."
+   },
+   {
+    "t": "Trace the refund flow dependencies across dozens of files",
+    "b": 0,
+    "why": "Many file reads for one answer, so a subagent keeps that output out of the main context."
+   },
+   {
+    "t": "Choose which module to refactor first, using both reports",
+    "b": 1,
+    "why": "A judgement across findings, which is the coordination work the main agent preserves."
+   },
+   {
+    "t": "Resolve a conflict between two subagents' reports",
+    "b": 1,
+    "why": "Needs the high-level view of both reports, which only the coordinator holds."
+   },
+   {
+    "t": "Agree the scope of the refactor with the user",
+    "b": 1,
+    "why": "Conversation with the user and the plan stay with the main agent."
+   },
+   {
+    "t": "List the public callers of one deprecated function",
+    "b": 0,
+    "why": "A bounded lookup question with noisy search output and a short answer."
+   }
+  ],
+  "explain": "Delegate verbose, self-contained investigations to subagents and return only their findings. The main agent keeps the overall picture and the judgement calls.",
+  "verify": false,
+  "source": "F guide 5.4",
+  "decider": "Does the task produce bulky intermediate output? Bulky investigation goes to a subagent, while synthesis and decisions stay with the main agent."
+ },
+ {
+  "id": "F5.4-84",
+  "track": "F",
+  "task": "F5.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "fact",
+  "stem": "After phase 1, the main agent gives each phase 2 subagent a summary of its findings in the initial prompt. The subagents still spend their first twenty tool calls rediscovering entry points and class names. The summary they received is shown below.\n\nWhat is the best change to the summary?",
+  "artifact": {
+   "lang": "text",
+   "title": "phase1-summary.txt",
+   "code": "Module: payments\nThe payments module handles payment processing and is generally well structured.\nIt follows typical service-layer patterns and has reasonable test coverage.\nSome areas may need further investigation."
+  },
+  "options": [
+   {
+    "t": "Replace the summary with the full phase 1 transcript so every detail is available",
+    "why": "Contains the names, but also floods each subagent's limited budget with discovery noise."
+   },
+   {
+    "t": "List the classes, file paths, entry points and open questions found for that module",
+    "why": "Concrete names and locations give each subagent a starting point, so it begins at the open questions rather than rediscovering the map."
+   },
+   {
+    "t": "Keep the summary short and tell each subagent to ask the main agent whenever it needs more detail on anything",
+    "why": "Subagents do not run an open dialogue with the parent, and every question adds a round trip."
+   },
+   {
+    "t": "Add a line telling each subagent to avoid repeating any work that the main agent has already done",
+    "why": "Instruction without the findings. The subagent still does not know what was found."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Summarise key findings from one phase with specifics (names, paths, open questions) and inject them into the next phase's initial context.",
+  "verify": false,
+  "source": "F guide 5.4",
+  "decider": "Specifics in the summary. The full transcript would also contain every detail, but it spends the subagent's limited budget on discovery output."
+ },
+ {
+  "id": "F5.6-81",
+  "track": "F",
+  "task": "F5.6",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 3,
+  "kind": "judgement",
+  "stem": "A research pipeline has a search stage, a summariser stage that compresses findings to 400 words, and a synthesis stage. Search output carries a source URL and date for every claim. The final report shows the statistics without sources, as in the comparison below.\n\nWhat is the MOST effective fix?",
+  "artifact": {
+   "lang": "text",
+   "title": "stage-outputs.txt",
+   "code": "SEARCH: 'EV share of new sales 31%' | source: iea.org/ev-outlook | date: 2024-04\n         'Charger count up 40% in two years' | source: transport.govt.nz/report | date: 2024-02\n\nSUMMARISER: EV adoption is rising quickly, with about a third of new sales and a\n            sharp increase in chargers.\n\nSYNTHESIS: About 31% of new sales are electric and chargers are up 40%."
+  },
+  "options": [
+   {
+    "t": "Have the summariser output claim-source mappings that synthesis preserves and merges",
+    "why": "Each claim stays tied to its source and date through compression, so the report can cite them."
+   },
+   {
+    "t": "Ask the synthesis stage to search again to find a source for each statistic in the draft report",
+    "why": "Costly, and it may attach sources that differ from the ones that actually supported each figure."
+   },
+   {
+    "t": "Append a combined list of every source URL to the end of the final report as a bibliography for readers",
+    "why": "Lists sources but loses which source backs which claim, so readers cannot check a statistic."
+   },
+   {
+    "t": "Tell the summariser in its prompt to keep citations in the prose wherever it can",
+    "why": "Prose instructions are probabilistic and the 400-word limit still pushes citations out under compression."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Source attribution is lost when findings are compressed without claim-source mappings. Carry structured mappings through every stage and have synthesis merge them.",
+  "verify": false,
+  "source": "F guide 5.6",
+  "decider": "Claim-level traceability. A bibliography would also list sources, but without the mapping a reader cannot tell which source supports which figure."
+ },
+ {
+  "id": "F5.6-82",
+  "track": "F",
+  "task": "F5.6",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A policy team will act on a research report. Four sources agree that a regulation took effect in 2023. Two credible sources disagree on its cost impact: one uses a survey of 300 firms and the other a modelled estimate. The synthesis agent currently blends everything into one narrative. How should the report be structured?",
+  "options": [
+   {
+    "t": "A report that states the cost figure from the survey of 300 firms, since it rests on observed data",
+    "why": "Picks one value and hides the dispute, although both sources are credible and the readers will act on this."
+   },
+   {
+    "t": "A single narrative using hedged wording such as \"may\" and \"reportedly\" for every finding in the report",
+    "why": "Hedges everything equally, so the settled regulation date reads as doubtful as the disputed cost impact."
+   },
+   {
+    "t": "A settled section, plus a contested section giving each position with its source and method",
+    "why": "Readers see what is settled and what is disputed, and can weigh each contested figure by how it was produced."
+   },
+   {
+    "t": "A report limited to findings on which all sources agree, with disputed items left out",
+    "why": "Removes the information the policy team most needs to see, namely that the cost impact is disputed and why."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Structure reports to separate well-established from contested findings, keeping each source's own characterisation and method so readers can judge them.",
+  "verify": false,
+  "source": "F guide 5.6",
+  "decider": "Readers will act on it. Hedged wording would also signal uncertainty, but it applies the doubt to every finding and does not say which are disputed or why."
+ },
+ {
+  "id": "F5.6-83",
+  "track": "F",
+  "task": "F5.6",
+  "scenario": "S3",
+  "type": "multi",
+  "difficulty": 2,
+  "kind": "judgement",
+  "stem": "A synthesis agent produces one report for executives. Its inputs are quarterly metrics for five competitors, news coverage of one acquisition, and a set of API incompatibilities with affected versions and workarounds. It currently converts everything to the same format. Select TWO instructions to add to its prompt.",
+  "options": [
+   {
+    "t": "Present the API incompatibilities as paragraphs, one per competitor",
+    "why": "Hides version and workaround details that a structured list would make scannable."
+   },
+   {
+    "t": "Render every section as a table with a Notes column for context",
+    "why": "A table suits the metrics but not narrative news, and the Notes column becomes a paragraph in a cell."
+   },
+   {
+    "t": "Present the quarterly metrics for the five competitors as a table",
+    "why": "Numbers across entities and periods are easiest to compare in rows and columns."
+   },
+   {
+    "t": "Use one numbered-list layout throughout so the report scans consistently",
+    "why": "Consistent but fits neither the metrics nor the narrative, which is the problem described."
+   },
+   {
+    "t": "Write the acquisition news as short narrative prose with context",
+    "why": "Events with context and cause read best as prose."
+   }
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explain": "Render each content type appropriately: financial data as tables, news as prose and technical findings as structured lists, not one uniform format.",
+  "verify": false,
+  "source": "F guide 5.6",
+  "decider": "Content type decides format. A uniform layout would also look consistent, but it forces metrics, narrative and technical detail into a shape that fits none of them well."
+ }
+]
