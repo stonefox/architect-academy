@@ -6,7 +6,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "Your CI pipeline runs Claude Code on every pull request. Developers say the bot leaves many comments about naming and formatting that they ignore, and some real bugs are buried among them. The review prompt is shown. What is the MOST effective change?",
+  "stem": "Your CI pipeline runs Claude Code on every pull request. Developers say the bot leaves many comments about naming and formatting that they ignore, and some real bugs are buried among them. The review prompt is shown. What is the MOST effective first change?",
   "artifact": {
    "lang": "text",
    "title": "review-prompt.txt",
@@ -14,28 +14,29 @@
   },
   "options": [
    {
-    "t": "Add a post-processing step that drops every finding the model rates below 90% confidence.",
-    "why": "Confidence-based filtering relies on self-reported scores that are poorly calibrated, so it removes some real findings and keeps some noise. Categorical criteria are more dependable."
+    "t": "Add a second model call that scores every comment for usefulness and drops the low scorers before posting.",
+    "why": "Would filter some noise, but it adds a call per comment and the scorer has no better definition of 'useful' than the original prompt, so the root cause stays."
    },
    {
-    "t": "Change \"be conservative\" to \"be very conservative\" and add \"only comment when you are absolutely certain the issue is real\".",
-    "why": "Stronger wording of the same vague instruction still gives the model no definition of what counts. General caution language does not reliably improve precision."
+    "t": "Change \"be conservative\" to \"be very conservative\" and add \"only comment when you are absolutely certain it is real\".",
+    "why": "Self-reported confidence is poorly calibrated, so this removes some real bugs and keeps some noise. It is a filter on the symptom, not a definition of what counts."
    },
    {
     "t": "Replace the vague lines with categories: report bugs and security issues, skip minor style and local patterns.",
-    "why": "Explicit categories tell the model exactly what qualifies as a finding, which is what actually moves precision. This is the guide's recommended fix."
+    "why": "Explicit report and skip categories tell the model exactly what qualifies as a finding. This fixes the undefined criteria behind the noise at no extra cost."
    },
    {
-    "t": "Switch to a larger model for the review step so it can judge relevance more accurately.",
-    "why": "A bigger model does not know your team's definition of a reportable issue. The gap is missing criteria, not model capability."
+    "t": "Change \"be conservative\" to \"be very conservative\" and add \"only comment when you are absolutely certain\".",
+    "why": "Stronger wording of the same vague instruction still gives no definition of a reportable issue, so precision barely moves."
    }
   ],
   "answer": [
    2
   ],
-  "explain": "Explicit categorical criteria (what to report, what to skip) beat vague instructions like \"be conservative\" and beat confidence-based filtering.",
+  "explain": "Explicit categorical criteria (what to report, what to skip) beat vague instructions like 'be conservative' and beat confidence-based filtering.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Root cause is undefined criteria. A second scoring call would also filter noise, but it adds cost per comment and still has no definition of what counts."
  },
  {
   "id": "F4.1-02",
@@ -44,7 +45,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "The weekly CI review report below shows how developers responded to findings by category. Developers have started dismissing almost every bot comment without reading it, including security ones. Which action BEST restores trust while you improve the prompt?",
+  "stem": "The weekly CI review report below shows how developers responded to findings by category. Developers have started dismissing almost every bot comment without reading it, including security ones. Leadership wants the review bot to stay live while the prompts are fixed. Which action BEST restores trust?",
   "artifact": {
    "lang": "text",
    "title": "pr-review-weekly.txt",
@@ -52,28 +53,29 @@
   },
   "options": [
    {
+    "t": "Cap each pull request at five comments, keeping the highest-confidence findings from any category.",
+    "why": "Reduces volume, but confidence is self-reported, style comments can still fill the five slots, and real findings beyond five are dropped."
+   },
+   {
     "t": "Keep all categories on and add a footer to each comment asking developers to read every finding carefully.",
-    "why": "Asking developers to change behaviour does not fix the cause. Persistent false positives teach them to dismiss the whole bot."
+    "why": "Asks developers to absorb the noise rather than removing it, so dismissal habits stay and accurate findings keep getting ignored."
    },
    {
-    "t": "Temporarily disable the noisy style and naming categories, keep security and bugs on, and refine the prompts offline.",
-    "why": "Removing the noisy categories protects trust in the accurate ones right away. You can then improve the weak categories without developers learning to ignore everything."
+    "t": "Disable the whole review bot until every category reaches 95% precision on a set of past pull requests.",
+    "why": "Removes the accurate security and bug findings (about 90% and 80% accepted) and breaks the requirement that the bot stays live."
    },
    {
-    "t": "Lower the number of comments per PR to five by dropping the lowest-severity findings from every category.",
-    "why": "A volume cap cuts accurate findings and noise alike. Security findings could be dropped while 78%-dismissed style comments survive."
-   },
-   {
-    "t": "Disable the whole review bot until all categories reach 95% precision.",
-    "why": "This throws away the categories that are already accurate (security at 92% accepted). Selective disablement keeps their value."
+    "t": "Temporarily disable the noisy style, formatting and wording categories, keep security and bugs on, and refine offline.",
+    "why": "Removes the categories with 78% to 80% dismissal while keeping the high-precision ones live. Trust recovers and the fixed categories return once precision improves."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "High false-positive categories undermine confidence in accurate ones. Switch them off temporarily, fix the prompts, then re-enable.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Targets the noisy categories, keeps the bot live. A comment cap would also cut volume, but it does not separate accurate categories from noisy ones and can drop real findings."
  },
  {
   "id": "F4.1-03",
@@ -82,7 +84,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "Reviews from your CI bot label severity inconsistently: the same unparameterised SQL pattern is \"critical\" on one PR and \"low\" on another. The prompt currently says \"rate severity as critical, high, medium or low based on impact\". What change MOST directly produces consistent classification?",
+  "stem": "Reviews from your CI bot label severity inconsistently: the same unparameterised SQL pattern is 'critical' on one PR and 'low' on another. The prompt currently says 'rate severity as critical, high, medium or low based on impact'. Review cost is already a concern. What change MOST directly produces consistent classification?",
   "artifact": {
    "lang": "text",
    "title": "severity-prompt-excerpt.txt",
@@ -90,20 +92,20 @@
   },
   "options": [
    {
-    "t": "Add \"be consistent with previous reviews\" to the prompt.",
-    "why": "Each CI run starts without memory of earlier reviews, so the model has nothing to be consistent with."
-   },
-   {
     "t": "Ask the model to output a numeric severity from 1 to 100 so small differences in judgement are captured.",
-    "why": "A finer scale adds more room for inconsistency. The problem is the missing definition of each level."
+    "why": "A finer scale gives more room to disagree with itself. Without criteria for each level the inconsistency just moves to the numbers."
    },
    {
     "t": "Run each review three times and take the median severity for every finding.",
-    "why": "Averaging hides the inconsistency at triple the cost. It does not teach the model what critical means."
+    "why": "Smooths some variation, but it triples cost, and a median of inconsistent judgements is still an undefined standard."
    },
    {
-    "t": "Define each severity level with explicit criteria and a concrete code example, such as string-built SQL under critical.",
-    "why": "Concrete examples anchor each level, so the model matches new code to a defined standard instead of guessing from the word \"impact\"."
+    "t": "Add \"be consistent with the severity ratings given in previous reviews\" to the prompt.",
+    "why": "The model has no memory of previous reviews, and the instruction defines nothing it can apply."
+   },
+   {
+    "t": "Define each severity level with explicit criteria and a code example, such as string-built SQL under critical.",
+    "why": "Level definitions with example code give the model a fixed standard to match each finding against, at no extra call cost."
    }
   ],
   "answer": [
@@ -111,7 +113,8 @@
   ],
   "explain": "Severity levels need explicit criteria plus concrete code examples for each level to be applied consistently.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Consistency needs a definition, within current cost. Median-of-three would also reduce variance, but it triples spend and leaves the standard undefined."
  },
  {
   "id": "F4.1-04",
@@ -123,28 +126,29 @@
   "stem": "A colleague proposes adding \"only report findings you are highly confident about\" to the review prompt to cut false positives. Why is this usually a weak fix?",
   "options": [
    {
+    "t": "Confidence cutoffs only apply when set as an API parameter, so a prompt line has no effect.",
+    "why": "Invented mechanism. The line is read like any other instruction, it just does not define anything useful."
+   },
+   {
+    "t": "It is too strict: it suppresses true findings the model is less sure about, so a medium threshold would be better.",
+    "why": "Tuning strictness misses the cause. Any threshold still relies on self-reported confidence and names no issue types."
+   },
+   {
     "t": "It defines no issue types that matter, and the model's own confidence is not a reliable measure.",
-    "why": "General confidence language fails to improve precision. Specific categorical criteria about what to report and skip do."
+    "why": "Precision improves when you say which categories to report and skip. Self-reported confidence is poorly calibrated, so the line changes little."
    },
    {
-    "t": "Claude cannot read instructions that mention confidence, so the line is silently ignored and the output stays the same.",
-    "why": "The model reads and follows the line. It simply has no concrete standard to apply, so results barely change."
-   },
-   {
-    "t": "It works, but only if the threshold is stated as a precise percentage such as 95% so the model can apply a cutoff.",
-    "why": "Adding a number does not make the self-reported score calibrated. The model still has no categorical definition to anchor on."
-   },
-   {
-    "t": "It works for security findings but never for style findings.",
-    "why": "There is no such split. Confidence wording is weak across categories, and criteria per category are the dependable lever."
+    "t": "It works if the threshold is stated as a precise percentage such as 95%, so the model can apply a cutoff.",
+    "why": "A precise number looks rigorous, but the model cannot measure its own accuracy to that resolution, so the cutoff is applied inconsistently."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "\"Be conservative\" and \"only report high-confidence findings\" fail to improve precision. Specify which categories to report and skip.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Root cause: undefined criteria. A precise percentage looks more rigorous, but self-reported confidence stays poorly calibrated, so it cuts real findings and keeps noise."
  },
  {
   "id": "F4.1-05",
@@ -153,36 +157,37 @@
   "scenario": "S5",
   "type": "multi",
   "difficulty": 2,
-  "stem": "Your review prompt has the line \"check that code comments are accurate\", and the bot now flags many harmless comments (typos, missing docs). Select TWO rewrites that follow the principle of explicit criteria.",
+  "stem": "Your review prompt has the line \"check that code comments are accurate\", and the bot now flags many harmless comments (typos, missing docs). Select TWO rewrites that give the bot a concrete condition it can check against the code.",
   "options": [
    {
-    "t": "\"Flag a comment only when its claim contradicts what the code does. Skip typos, missing comments and wording preferences.\"",
-    "why": "States the exact condition for a finding and names what to skip, so the model can decide each case."
+    "t": "Flag a comment only when its claim contradicts the code. Skip typos, missing comments and wording preferences.",
+    "why": "States the qualifying condition (claim contradicts code) and names what to skip, so the bot can test each comment against it."
    },
    {
-    "t": "\"Comment on inaccurate comments, but use good judgement, avoid nitpicking and only raise points a senior reviewer would care about.\"",
-    "why": "\"Good judgement\" and \"avoid nitpicking\" are the same vague guidance that produced the problem."
+    "t": "Flag only comment issues a senior reviewer would consider worth raising, and avoid nitpicking on anything minor or stylistic.",
+    "why": "Relies on a subjective standard. 'Worth raising' and 'nitpicking' are undefined, so the bot guesses differently each run."
    },
    {
-    "t": "\"Report comment issues you are confident about, stay conservative, and prefer to say nothing when the evidence is thin.\"",
-    "why": "This relies on confidence and conservatism, neither of which defines a reportable issue."
+    "t": "Report comment issues in three tiers (critical, major, minor) and post only the critical and major ones.",
+    "why": "Tiers filter by severity but never define what makes a comment issue critical or major, so the labels are as inconsistent as before."
    },
    {
-    "t": "\"Report a comment issue only when the documented return type or units differ from the code, or a documented side effect no longer happens.\"",
-    "why": "A closed list of qualifying cases is a categorical criterion that the model can apply directly."
+    "t": "Report a comment issue only when the documented return type or units differ from the code, or a documented side effect is gone.",
+    "why": "Lists specific, checkable conditions. Each can be verified against the code without judgement."
    },
    {
-    "t": "\"Check comments thoroughly against the code and report whatever seems off, including anything that reads as unclear or dated.\"",
-    "why": "\"Seems off\" widens the scope and invites more false positives."
+    "t": "Report comment issues you are confident about, stay conservative, and prefer to say nothing when the evidence is thin or unclear.",
+    "why": "This is the vague caution language that fails to improve precision. It sets no criteria and leans on self-assessed confidence."
    }
   ],
   "answer": [
    0,
    3
   ],
-  "explain": "Good criteria name the specific conditions that qualify as a finding and what to skip, rather than asking for judgement or caution.",
+  "explain": "Good criteria name the specific conditions that qualify as a finding and what to skip, rather than asking for judgement, tiers or caution.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Concrete, checkable conditions. Severity tiers would also trim output, but they never define what makes a comment issue critical, so the criteria stay vague."
  },
  {
   "id": "F4.1-06",
@@ -191,31 +196,32 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "You disabled the \"comment-wording\" category after 78% of its findings were dismissed. Two weeks later the team lead asks how to bring it back safely. What is the BEST plan?",
+  "stem": "You disabled the 'comment-wording' category after 78% of its findings were dismissed. Two weeks later the team lead asks to bring it back, and the dismissal data from those weeks is available. What is the BEST plan?",
   "options": [
    {
-    "t": "Rewrite it with explicit criteria and examples, test on past PRs, then re-enable once precision is acceptable.",
-    "why": "Iterating offline on known cases lets you measure improvement before developers see any new noise, and it keeps trust intact."
-   },
-   {
-    "t": "Re-enable it immediately with a lower confidence threshold so fewer comments appear, and watch the dismissal rate.",
-    "why": "This brings back unvalidated behaviour in front of developers and relies on confidence filtering, which does not fix precision."
-   },
-   {
-    "t": "Leave it disabled permanently, because style and wording comments have no value for a review bot.",
-    "why": "The guide treats disablement as temporary while the prompt improves. Some of these findings, such as comments that contradict code, are genuinely useful."
+    "t": "Re-enable it unchanged for one week as a trial and decide from the fresh dismissal data.",
+    "why": "You already have the dismissal data showing it fails. A trial re-exposes developers to the noise and spends trust you just recovered."
    },
    {
     "t": "Re-enable it for the senior developers only and ask them to report any bad comments to the team.",
-    "why": "This spends reviewer goodwill testing in production. Offline validation on past PRs is cheaper and safer."
+    "why": "Limits exposure but leaves the prompt unchanged, so the same false positives return and the feedback is manual."
+   },
+   {
+    "t": "Re-enable it immediately with a lower confidence threshold so fewer comments appear, and watch the dismissal rate.",
+    "why": "Fewer comments from the same undefined criteria is still the same noise, and self-reported confidence is not a reliable cut."
+   },
+   {
+    "t": "Rewrite it with explicit criteria and examples, test on past PRs, then re-enable once precision is acceptable.",
+    "why": "Fixing the criteria and checking precision offline against real data means the category returns only when it is trustworthy."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Disable high false-positive categories temporarily, improve their criteria offline against real dismissal data, then re-enable once precision recovers.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Safest return path. A one-week unchanged trial would also produce data, but the existing 78% dismissal rate already shows the failure and the trial would spend trust again."
  },
  {
   "id": "F4.2-01",
@@ -224,7 +230,7 @@
   "scenario": "S1",
   "type": "single",
   "difficulty": 2,
-  "stem": "The support agent has get_customer and lookup_order. For requests such as \"where is my stuff?\" with no order number, it often calls lookup_order with an invented ID instead of identifying the customer first. Descriptions are already clear. What is the MOST proportionate fix?",
+  "stem": "The support agent has get_customer and lookup_order. For requests such as 'where is my stuff?' with no order number, it often calls lookup_order with an invented ID instead of identifying the customer first. Descriptions are already clear. What is the MOST proportionate first fix?",
   "artifact": {
    "lang": "text",
    "title": "system-prompt-excerpt.txt",
@@ -232,28 +238,29 @@
   },
   "options": [
    {
-    "t": "Add 2 to 4 few-shot examples of ambiguous requests, each showing the tool chosen and the reasoning behind it.",
-    "why": "Examples with reasoning teach the model how to resolve ambiguity and generalise to similar requests. This is a low-effort, high-leverage fix."
-   },
-   {
-    "t": "Build a classifier that routes each incoming message to the correct tool before Claude sees it.",
-    "why": "This adds infrastructure for a problem a few examples can fix. It is over-engineering as a first step."
-   },
-   {
-    "t": "Merge the two tools into one lookup tool that accepts either a customer or an order.",
-    "why": "Merging hides the distinction and complicates the tool schema. The problem is judgement on ambiguous input, not the tool split."
+    "t": "Merge the two tools into one lookup tool that accepts either a customer identifier or an order number.",
+    "why": "A valid redesign, but it is a bigger change than the first step needs and the agent still has to decide what to look up from ambiguous input."
    },
    {
     "t": "Add \"never call lookup_order without an order number\" in capital letters at the top of the prompt.",
-    "why": "Emphasis is probabilistic and does not show the model what to do instead. Examples demonstrate the correct alternative path."
+    "why": "Another prompt instruction with no demonstration of what to do instead. It is probabilistic and does not show the ambiguous case being resolved."
+   },
+   {
+    "t": "Add 2 to 4 few-shot examples of ambiguous requests, each with the tool chosen and the reasoning.",
+    "why": "Targeted examples with reasoning teach the judgement for ambiguous cases, and it is the cheapest change to try first."
+   },
+   {
+    "t": "Build a classifier that routes each incoming message to the correct tool before Claude sees it.",
+    "why": "Over-engineered for a first step. It adds infrastructure and bypasses the model's own language understanding."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "A few targeted few-shot examples with reasoning for ambiguous cases are the first, proportionate fix for inconsistent tool selection.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Proportionate first step. A routing classifier would also separate the cases, but it adds infrastructure before a prompt-level fix has been tried."
  },
  {
   "id": "F4.2-02",
@@ -262,23 +269,23 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "The CI review bot keeps flagging your team's deliberate pattern of catching an exception and returning a typed Result object, calling it a swallowed error. Rules in the prompt have not stopped it. Which change BEST reduces these false positives while still letting the bot catch genuine swallowed exceptions?",
+  "stem": "The CI review bot keeps flagging your team's deliberate pattern of catching an exception and returning a typed Result object, calling it a swallowed error. A one-line note in the prompt saying the pattern is intentional has not stopped it. Which change BEST reduces these false positives while still letting the bot catch genuine swallowed exceptions?",
   "options": [
    {
-    "t": "Tell the bot to skip all findings about exception handling.",
-    "why": "This removes the genuine swallowed-exception findings along with the false positives."
+    "t": "Expand the note into a paragraph describing the Result pattern and why the team uses it.",
+    "why": "More description of the same kind that already failed. Without a contrasting example the bot still cannot tell the pattern from a real swallowed error."
    },
    {
     "t": "Add a rule listing the file paths where the pattern appears and instruct the bot to skip those files.",
-    "why": "A path list only covers known cases and hides real problems in those files. Examples teach the distinction itself."
+    "why": "Brittle: new files with the pattern are missed, and genuine swallowed exceptions in the listed files are never reported."
    },
    {
-    "t": "Add few-shot examples showing the Result-returning pattern as acceptable and a bare `except: pass` as a genuine issue.",
-    "why": "Contrasting acceptable and genuine cases lets the model learn the boundary and generalise to similar code it has not seen."
+    "t": "Add few-shot examples showing the Result pattern as acceptable and a bare `except: pass` as a genuine issue.",
+    "why": "Paired examples show the boundary between acceptable and genuine, and the distinction generalises to code the examples do not cover."
    },
    {
     "t": "Ask the bot to include a confidence score and filter out anything below 0.8.",
-    "why": "Self-reported confidence is not a dependable filter and does not teach the team's convention."
+    "why": "Self-reported confidence does not track whether the team's pattern is intentional, so it removes real findings and keeps the false ones."
    }
   ],
   "answer": [
@@ -286,7 +293,8 @@
   ],
   "explain": "Few-shot examples that separate acceptable patterns from genuine issues reduce false positives and still generalise to new code.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Needs a contrast, not more description. A longer written explanation would also help a little, but it already failed once and shows no genuine counter-example."
  },
  {
   "id": "F4.2-03",
@@ -295,7 +303,7 @@
   "scenario": "S6",
   "type": "single",
   "difficulty": 2,
-  "stem": "Your extraction tool returns `null` for `author` on about 30% of articles, but the author is present: sometimes in a byline, sometimes only as an inline citation such as \"(Okafor, 2023)\", sometimes in a bibliography at the end. Instructions to \"look carefully\" did not help. What is the MOST effective fix?",
+  "stem": "Your extraction tool returns `null` for `author` on about 30% of articles, but the author is present: sometimes in a byline, sometimes only as an inline citation such as \"(Okafor, 2023)\", sometimes in a bibliography at the end. Prompt instructions already list those places and have not helped. What is the MOST effective fix?",
   "artifact": {
    "lang": "json",
    "title": "extract_article.input_schema",
@@ -303,28 +311,29 @@
   },
   "options": [
    {
-    "t": "Add few-shot examples of correct extraction from each layout, including inline-only and bibliography-only articles.",
-    "why": "Examples of varied formats show the model where the value can hide, which addresses empty or null extraction on required fields."
-   },
-   {
-    "t": "Make `author` a required non-nullable field so the model must always return a value, even when the article names none.",
-    "why": "Forcing a value on documents that truly lack an author invites fabrication. It also does not teach the model where to find it in these documents."
-   },
-   {
-    "t": "Retry every null result up to five times with the same prompt.",
-    "why": "The same prompt on the same document tends to produce the same miss. Retries help with format errors, not with a model that does not know where to look."
+    "t": "Add a second pass that asks only for the author whenever the first pass returns null, with a dedicated prompt.",
+    "why": "Reasonable, but it doubles calls on 30% of articles and still relies on instructions the model has not been shown how to apply."
    },
    {
     "t": "Pre-process every article into plain text and strip all formatting so the model sees one uniform layout.",
-    "why": "Stripping formatting removes the structural cues, such as the bibliography header, that the model needs."
+    "why": "Layout is not the cause. Inline citations and bibliography entries remain in plain text, and stripping structure can remove the byline cues."
+   },
+   {
+    "t": "Make `author` a required non-nullable field so the model must always return a value, even when the article names none.",
+    "why": "Forces fabrication on articles with no author while doing nothing to help find authors that are present."
+   },
+   {
+    "t": "Add few-shot examples of correct extraction from each layout, including inline-only and bibliography-only articles.",
+    "why": "Examples across varied document structures show where the information can be and how to extract it, which fixes null on present-but-misplaced data."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Few-shot examples spanning varied document structures fix empty or null extraction when the information is present but placed differently.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Information present, in varied places. A second dedicated pass would also recover some authors, but it adds calls and relies on instructions that already failed."
  },
  {
   "id": "F4.2-04",
@@ -336,28 +345,29 @@
   "stem": "A recipe extraction system asks for `quantity_grams`. Source text contains \"a handful of walnuts\", \"about 2 cups flour\" and \"a knob of butter\". The model currently converts each into a precise gram figure, and QA finds several are invented. Which prompt change BEST reduces this hallucination?",
   "options": [
    {
-    "t": "Add \"do not hallucinate\" in bold to the system prompt.",
-    "why": "A generic warning gives no concrete behaviour to copy. The model still has to decide what to do with \"a knob of butter\"."
+    "t": "Lower the temperature to 0 so the model stops improvising amounts for vague quantities.",
+    "why": "Cuts variation, not invention. The model would give the same confident gram figure every time."
    },
    {
-    "t": "Add few-shot examples keeping informal measures as stated, with `quantity_grams` null when no weight is given.",
-    "why": "Examples demonstrating the handling of informal measurements show the model that preserving the source wording is correct and that guessing a precise value is not."
+    "t": "Add a `quantity_original` string field next to `quantity_grams` and keep the grams field required.",
+    "why": "Preserves the original wording, but the required grams field still forces an invented number for every ingredient."
    },
    {
-    "t": "Raise the temperature setting so the model explores more varied interpretations of vague amounts such as \"a knob of butter\".",
-    "why": "Randomness does not teach the correct rule and can make precision worse."
+    "t": "Add few-shot examples keeping informal amounts as stated, with `quantity_grams` null when no weight is given.",
+    "why": "Examples show that informal or missing weights are valid and should stay null, which removes the pressure to invent."
    },
    {
-    "t": "Make `quantity_grams` required so every ingredient has a number.",
-    "why": "Requiring a number is the cause of the invented values. Absent data needs a nullable field and examples of when to use null."
+    "t": "Add \"do not invent quantities or hallucinate any values\" in bold at the top of the system prompt.",
+    "why": "A generic warning gives no example of the correct handling, so the model keeps converting informal amounts."
    }
   ],
   "answer": [
-   1
+   2
   ],
   "explain": "Few-shot examples reduce hallucination in extraction by demonstrating how to handle informal or missing values.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Forced precision causes the invention. Lowering temperature would reduce variation, but the model would still give confident grams with no example showing null is acceptable."
  },
  {
   "id": "F4.2-05",
@@ -366,32 +376,33 @@
   "scenario": "S1",
   "type": "single",
   "difficulty": 3,
-  "stem": "Your support agent escalates too often on routine refund requests and too rarely on policy gaps. You add few-shot examples. Which set is MOST likely to improve the agent's judgement on cases it has not seen?",
+  "stem": "Your support agent escalates too often on routine refund requests and too rarely on policy gaps. You will add few-shot examples to the prompt. Which set is MOST likely to improve judgement on cases it has not seen?",
   "options": [
    {
-    "t": "Three boundary examples with reasons: policy-silent escalates, human requested escalates, simple refund resolves.",
-    "why": "Targeted examples on ambiguous cases, with the reasoning shown, let the model generalise the underlying principle rather than match patterns."
+    "t": "Twenty examples covering every refund reason code, each with only the final decision.",
+    "why": "Volume without reasoning teaches the labels, not the boundary, so cases outside the codes are still guesses."
    },
    {
-    "t": "Twenty examples covering every refund reason code, each with only the final decision.",
-    "why": "Without reasoning, the model learns the specific cases, not the principle. A large exhaustive list also costs tokens and still misses new patterns."
+    "t": "Eight examples sampled at random from past tickets, each with the decision and a one-line reason.",
+    "why": "Reasons help, but random tickets are mostly easy cases and rarely show the boundary where mistakes occur."
    },
    {
     "t": "Two examples, both obvious cases such as a customer demanding a human and a standard in-policy refund with a receipt.",
-    "why": "Obvious cases are already handled correctly. The value is in the ambiguous boundary cases."
+    "why": "Obvious cases are already handled. They do not teach the ambiguous middle."
    },
    {
-    "t": "Five examples that all end in escalation to demonstrate when to escalate.",
-    "why": "One-sided examples bias the model toward escalating. The set needs contrast between resolve and escalate."
+    "t": "Three boundary examples with reasons: policy-silent escalates, human requested escalates, simple refund resolves.",
+    "why": "Targeted examples on ambiguous scenarios, with the reasoning for choosing one action over plausible alternatives, generalise best."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Use 2 to 4 targeted few-shot examples on ambiguous scenarios and show the reasoning for choosing one action over plausible alternatives.",
   "pro": "At Professional level the same examples would be selected and tested using an eval set so improvement is measured rather than assumed.",
   "verify": false,
-  "source": "F guide 4.2 + sample Q3"
+  "source": "F guide 4.2 + sample Q3",
+  "decider": "Targeted and reasoned. Randomly sampled examples with reasons would also help, but most would be easy cases that do not show where the escalation boundary lies."
  },
  {
   "id": "F4.2-06",
@@ -403,28 +414,29 @@
   "stem": "Reviews from the CI bot come back with inconsistent structure: sometimes a paragraph, sometimes a list, and severity is often missing. Detailed written instructions have not fixed it. Which technique is MOST effective?",
   "options": [
    {
+    "t": "Rewrite the instructions as a numbered template with placeholders for location, issue, severity and fix.",
+    "why": "A clearer description, but written instructions have already failed and a template is still an instruction rather than a demonstration."
+   },
+   {
+    "t": "Add a post-processing check that rejects comments missing a severity and asks the model to regenerate them.",
+    "why": "Catches gaps after the fact at the cost of extra calls, and does not show the model the target format."
+   },
+   {
     "t": "Add few-shot examples that each show the exact format: location, issue, severity and fix.",
-    "why": "Concrete examples of the target format are the most effective way to get consistent, actionable output when instructions alone do not."
+    "why": "Demonstrating the exact output format is the most effective way to get consistently structured, actionable comments."
    },
    {
     "t": "Repeat the format instructions three times at the end of the prompt and add a short checklist of required fields.",
-    "why": "Repetition of the same prose does not change how the model interprets it."
-   },
-   {
-    "t": "Lower the max_tokens value so outputs are shorter and more uniform across every review comment.",
-    "why": "This truncates outputs and does not enforce structure."
-   },
-   {
-    "t": "Ask developers to reformat the comments by hand before posting.",
-    "why": "This shifts the burden to humans and defeats the automation."
+    "why": "More of the instruction type that already failed. Repetition adds tokens without demonstrating the format."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "Few-shot examples demonstrating the desired format are the most effective technique for consistently formatted, actionable output.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Format by demonstration. A regenerate-on-missing check would catch gaps, but it spends extra calls on symptoms instead of showing the model the target format."
  },
  {
   "id": "F4.3-01",
@@ -436,20 +448,20 @@
   "stem": "Your extraction service asks Claude to \"respond with JSON only\" and parses the text reply. About 2% of replies fail to parse (trailing commentary, unclosed braces). You switch to defining an extraction tool with a JSON schema and reading the `tool_use` block. What does this change MOST reliably eliminate?",
   "options": [
    {
-    "t": "Fabricated values for fields the source document never mentions.",
-    "why": "If a field is required, the model may still invent a value. Fabrication depends on schema design, not on using tool use."
+    "t": "Values placed in the wrong field, such as a ship-to date landing in the invoice-date field of a valid object.",
+    "why": "A schema checks shape, not meaning, so a correctly typed value in the wrong field still passes."
    },
    {
-    "t": "Values placed in the wrong field, such as a ship-to date landing in the invoice-date field of a valid object.",
-    "why": "Schema validity says nothing about whether the value is semantically right. Misplaced values still occur."
+    "t": "Invented values for fields the source document never mentions.",
+    "why": "Required fields can even encourage this. Schema conformance says nothing about whether a value is in the source."
    },
    {
     "t": "Line items that do not add up to the stated total.",
-    "why": "Arithmetic consistency is a semantic property that a schema cannot check."
+    "why": "Arithmetic consistency is a semantic check a schema cannot express."
    },
    {
     "t": "JSON syntax errors, since the output arrives as schema-conforming tool input.",
-    "why": "Tool use with a JSON schema is the most reliable route to schema-compliant structured output and removes parse failures."
+    "why": "Tool use with a schema returns structured input, so malformed or unclosed JSON largely disappears. Meaning is still unchecked."
    }
   ],
   "answer": [
@@ -457,7 +469,8 @@
   ],
   "explain": "Tool use with JSON schemas eliminates syntax errors. It does not eliminate semantic errors.",
   "verify": false,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Syntax versus semantics. Wrong-field placement is a real extraction failure, but schema conformance checks structure, not meaning."
  },
  {
   "id": "F4.3-02",
@@ -518,20 +531,20 @@
   },
   "options": [
    {
+    "t": "Add a JSON schema constraint requiring the line item amounts to sum to `total`.",
+    "why": "JSON Schema validates each field's type and range, not cross-field arithmetic, so it cannot express this check."
+   },
+   {
     "t": "The model cannot add numbers reliably, so move extraction to a regular expression pipeline that parses totals directly.",
-    "why": "Regex cannot handle varied documents. The fix is to validate the model's output, not to abandon it."
+    "why": "Rebuilds the pipeline for one check. Regex cannot read varied invoice layouts and the totals problem can be solved with a simple validation."
    },
    {
-    "t": "It is a syntax error, so switching to forced tool_choice will fix it.",
-    "why": "The output was well-formed JSON that matched the schema. Forcing a tool does nothing for arithmetic."
-   },
-   {
-    "t": "The schema is too loose, so make every field required to force correct values.",
-    "why": "Required fields do not constrain values to be consistent. They can make fabrication more likely when data is missing."
+    "t": "Retry the extraction with a prompt asking the model to double-check that the line items sum to the total.",
+    "why": "Relies on self-checking, which gives no guarantee and no record of which documents were wrong."
    },
    {
     "t": "A semantic error a schema cannot detect. Add validation that checks the arithmetic and routes mismatches to review.",
-    "why": "A schema checks structure and types only. Consistency between values needs explicit validation logic."
+    "why": "Schema validation passes structure only. A code-level arithmetic check catches the mismatch and routes it deterministically."
    }
   ],
   "answer": [
@@ -539,7 +552,8 @@
   ],
   "explain": "Strict schemas remove syntax errors but not semantic errors such as line items that do not sum to the total.",
   "verify": false,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Semantic error needs a code check. A double-check instruction would also be tried, but it relies on the model self-verifying and gives no guarantee or routing."
  },
  {
   "id": "F4.3-04",
@@ -556,28 +570,29 @@
   },
   "options": [
    {
-    "t": "Make `po_number` nullable and optional, and have the model return null when the document has none.",
-    "why": "When a field may be absent, allowing null removes the pressure to invent a value."
+    "t": "Keep it required and add a post-processing step that blanks values equal to \"N/A\" or the invoice number.",
+    "why": "Catches the two known bad strings, but the model must still invent something to satisfy a required field, so new fabrications appear."
    },
    {
     "t": "Keep it required and add a regex pattern so only valid PO formats are accepted and malformed values are rejected.",
-    "why": "A pattern rejects bad formats but still forces the model to produce something for documents with no PO, so fabrication continues in valid-looking form."
+    "why": "Rejects malformed strings, but the model can invent a well-formed PO, and invoices without one can never validate."
+   },
+   {
+    "t": "Make `po_number` nullable and optional, and have the model return null when the document has none.",
+    "why": "Lets the model say 'not present' honestly, which removes the pressure to fabricate a value."
    },
    {
     "t": "Keep it required and add a description saying \"never guess\".",
-    "why": "A prose reminder competes with the schema's requirement to supply a value. The structure should allow absence."
-   },
-   {
-    "t": "Remove the field entirely and read PO numbers from a separate OCR pipeline.",
-    "why": "This drops a field you still need and adds a system. The nullable pattern solves the issue directly."
+    "why": "A prompt-level plea against a schema that demands a value. The required constraint wins."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "Design fields as optional or nullable when the source may not contain the information, so the model does not fabricate values to satisfy required fields.",
   "verify": false,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Required forces a value. A regex or blanking step would catch known bad strings, but the model must still invent something plausible to satisfy the field."
  },
  {
   "id": "F4.3-05",
@@ -594,28 +609,29 @@
   },
   "options": [
    {
-    "t": "Convert `document_type` to a free-text string and normalise it later.",
-    "why": "Free text loses the constraint that downstream routing relies on and creates many spellings of the same type."
+    "t": "Add \"credit_note\" to the enum now and redeploy the schema each time a new type appears.",
+    "why": "Fixes today's case, but each new supplier type is mislabelled until someone changes and redeploys the schema."
    },
    {
-    "t": "Add \"other\" and \"unclear\" to the enum plus a `document_type_detail` string filled when the value is \"other\".",
-    "why": "The \"other\" plus detail pattern makes categories extensible without forcing a wrong label, and \"unclear\" covers genuinely ambiguous documents."
+    "t": "Add a `confidence` field and route documents below a set confidence level to human review.",
+    "why": "Self-reported confidence is poorly calibrated, and a confidently wrong 'invoice' label would still reach the wrong queue."
    },
    {
-    "t": "Add \"credit_note\" to the enum and redeploy each time a new type appears.",
-    "why": "This is a fine one-off fix but it leaves the same failure mode for the next new type. The \"other\" pattern prevents silent mislabelling."
+    "t": "Add \"other\" and \"unclear\" to the enum, plus a `document_type_detail` string used for \"other\".",
+    "why": "Gives unknown and ambiguous documents a place to land with a description, so new types do not get forced into a wrong label."
    },
    {
-    "t": "Raise the model's temperature so unusual documents are classified more flexibly than before.",
-    "why": "Randomness does not add a correct category and can worsen consistency."
+    "t": "Convert `document_type` to a free-text string and normalise the values later in code.",
+    "why": "Loses the controlled categories, so downstream routing needs fragile string matching."
    }
   ],
   "answer": [
-   1
+   2
   ],
   "explain": "Use enum values such as \"other\" with a detail string, and \"unclear\" for ambiguous cases, so categories can extend without forcing wrong labels.",
   "verify": false,
-  "source": "F guide 4.3 + 4.4"
+  "source": "F guide 4.3 + 4.4",
+  "decider": "Handles future types too. Adding credit_note would fix today's case, but every later new type would be mislabelled until the schema is changed again."
  },
  {
   "id": "F4.3-06",
@@ -627,28 +643,29 @@
   "stem": "A pipeline ingests documents of unknown type (invoice, contract or receipt), each with its own extraction tool. With `tool_choice: auto`, some responses come back as a text sentence such as \"This looks like an invoice from Acme\" with no tool call, and the parser crashes. What is the BEST fix?",
   "options": [
    {
-    "t": "Set `tool_choice` to \"any\" so the model must call one extraction tool and picks the one that fits.",
-    "why": "With any, a tool call is guaranteed and the model still selects the right schema for the unknown document type."
+    "t": "Tell the system prompt to always respond with a tool call and never plain text, keeping `auto`.",
+    "why": "Probabilistic instruction. `auto` still allows text, so the parser can still crash."
    },
    {
-    "t": "Force the `extract_invoice` tool with a named tool_choice.",
-    "why": "Forcing one tool would push contracts and receipts through the invoice schema, producing wrong output."
+    "t": "Force the `extract_invoice` tool with a named tool_choice for every incoming document.",
+    "why": "Guarantees a call, but always the invoice tool, so contracts and receipts get the wrong schema."
    },
    {
     "t": "Keep auto and retry any response that has no tool call, up to three times.",
-    "why": "Retries add cost and latency for a problem a setting removes. Auto can still return text on every attempt."
+    "why": "Usually recovers, but only after a crash-prone response and with extra calls. It offers no guarantee."
    },
    {
-    "t": "Add a fourth tool called `respond_in_text` for non-extractable documents and keep auto selection on.",
-    "why": "This keeps the text-reply failure mode and adds an unnecessary tool. Any guarantees a structured call."
+    "t": "Set `tool_choice` to \"any\" so the model must call one of the extraction tools, whichever fits.",
+    "why": "`any` guarantees a tool call while still letting the model choose among the schemas, which suits unknown document types."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Use tool_choice \"any\" to guarantee a structured tool call when multiple schemas exist and the document type is unknown.",
   "verify": false,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Guaranteed call across several schemas. Retrying would often work, but it recovers only after a parser-breaking reply and offers no guarantee."
  },
  {
   "id": "F4.3-07",
@@ -708,20 +725,20 @@
   "stem": "In the research system, a subagent must always run `extract_metadata` (title, author, date, source type) on a document before any enrichment tools such as `find_related_papers` run. The model sometimes jumps straight to enrichment. Which approach guarantees the order?",
   "options": [
    {
-    "t": "Remove enrichment tools from the agent so it cannot use them.",
-    "why": "This removes needed capability. The goal is ordering, not removal."
+    "t": "Merge `extract_metadata` and the enrichment into one combined tool so the order is internal.",
+    "why": "Would fix the order, but it is a larger redesign than a single request setting and loses the separate tools."
    },
    {
     "t": "Use `tool_choice: \"any\"` and tell the model in the prompt to start with extract_metadata.",
-    "why": "With any, the model chooses which tool to call, so the order is still only a prompt suggestion."
+    "why": "`any` forces a tool call but not which one, so the order still depends on the model following the prompt."
    },
    {
-    "t": "Keep `auto` and put \"ALWAYS call extract_metadata FIRST\" in the system prompt.",
-    "why": "Prompt instructions are probabilistic and can be skipped. A forced tool is deterministic."
+    "t": "Keep `auto` and put \"ALWAYS call extract_metadata FIRST\" in the system prompt of the subagent.",
+    "why": "A probabilistic instruction. The model sometimes skips it, which is the stated problem."
    },
    {
-    "t": "Force the named tool on the first request, then run enrichment in follow-up turns with normal tool choice.",
-    "why": "Forcing a named tool makes the first call certain. Later steps run in the next turn where the model can choose among the remaining tools."
+    "t": "Force the named tool on the first request, then run enrichment in later turns with normal tool choice.",
+    "why": "A forced tool_choice guarantees the specific tool runs first. Later turns return to normal selection."
    }
   ],
   "answer": [
@@ -729,7 +746,8 @@
   ],
   "explain": "A forced tool_choice guarantees a specific tool runs first. Subsequent steps are handled in follow-up turns.",
   "verify": false,
-  "source": "F guide 4.3 + 2.3"
+  "source": "F guide 4.3 + 2.3",
+  "decider": "Guaranteed first call. Merging into one tool would also fix the order, but it is a bigger redesign than one tool_choice setting."
  },
  {
   "id": "F4.4-01",
@@ -746,28 +764,29 @@
   },
   "options": [
    {
+    "t": "The original document and an instruction to be careful with totals, with no mention of the failed output.",
+    "why": "Without the specific error the model does not know what was wrong or where to look."
+   },
+   {
+    "t": "The failed extraction and the specific validation error, without the original document to keep the retry cheap.",
+    "why": "The model cannot find the missing amount without the source, so it can only adjust numbers blindly."
+   },
+   {
     "t": "The original document, the failed extraction and the specific validation error describing the mismatch.",
-    "why": "The model needs the source to re-check against, its previous attempt, and exactly what was wrong so it can correct the specific problem."
+    "why": "With all three the model can compare its output with the source and correct the specific discrepancy."
    },
    {
-    "t": "Only the failed extraction plus the message \"try again\", with no document and no error detail.",
-    "why": "Without the document and the specific error, the model cannot tell what to fix and often repeats the output."
-   },
-   {
-    "t": "Only the original document and the same prompt, sent again exactly as before the failure.",
-    "why": "This ignores what the validator learned. Identical input usually gives an identical result."
-   },
-   {
-    "t": "The validation error and a larger max_tokens value, without the document or the failed output.",
-    "why": "Output length was not the problem, and without the document the model cannot verify any correction."
+    "t": "The original document, the failed extraction and a generic note that validation failed, please try again.",
+    "why": "Missing the specific mismatch, so the model cannot tell which field or amount to fix."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "Retry-with-error-feedback sends the document, the failed extraction and the specific validation error so the model can self-correct.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "All three inputs needed. Dropping the document would also save tokens, but then the model cannot locate the missing amount in the source."
  },
  {
   "id": "F4.4-02",
@@ -846,28 +865,29 @@
   },
   "options": [
    {
-    "t": "Add `calculated_total` beside `stated_total`, plus a `conflict_detected` boolean.",
-    "why": "Extracting both values lets code compare them, and the boolean marks sources that are internally inconsistent so they can be routed."
+    "t": "Add a free-text `notes` field and ask the model to list any concerns it notices.",
+    "why": "Can surface issues, but free text cannot be routed or counted automatically."
+   },
+   {
+    "t": "Replace `stated_total` with `calculated_total` so the output is always arithmetically consistent.",
+    "why": "Overwrites the stated total, so a discrepancy between the document and its parts is hidden instead of flagged."
    },
    {
     "t": "Add a `confidence` number from 0 to 1 and accept anything above 0.9.",
-    "why": "A self-reported confidence number does not show which value conflicts or why."
+    "why": "Self-reported confidence does not detect an arithmetic mismatch and is poorly calibrated."
    },
    {
-    "t": "Add a single `total` field and require it to be the arithmetic sum.",
-    "why": "This hides disagreements in the source. If the document prints a different total, the model silently picks one."
-   },
-   {
-    "t": "Add a free-text `notes` field and ask for any concerns.",
-    "why": "Free text is hard to validate automatically and downstream code cannot branch on it reliably."
+    "t": "Add `calculated_total` beside `stated_total` and a `conflict_detected` boolean.",
+    "why": "Both values stay visible and a boolean makes the discrepancy a structured signal that can be routed."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Extract calculated_total alongside stated_total and add conflict_detected so discrepancies are visible and routable.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Structured and routable. A free-text notes field would also surface concerns, but it cannot trigger automated routing."
  },
  {
   "id": "F4.4-05",
@@ -885,27 +905,28 @@
   "options": [
    {
     "t": "Add a free-text `reasoning` field to each finding and have a reviewer read a sample by hand every week.",
-    "why": "Reading free text by hand does not scale and cannot be grouped or counted."
+    "why": "Manual reading does not scale and cannot be aggregated across hundreds of findings."
+   },
+   {
+    "t": "Ask developers to write a free-text reason each time they dismiss a finding.",
+    "why": "Would reveal causes, but it adds friction on every dismissal and free text still needs manual grouping."
+   },
+   {
+    "t": "Record only the number of dismissed findings per pull request, per week, across the team.",
+    "why": "Counts show volume but not which construct caused the dismissal."
    },
    {
     "t": "Add a `detected_pattern` field for the construct behind each finding and group dismissals by it.",
-    "why": "Tagging each finding with the pattern that triggered it lets you see which patterns produce frequent dismissals and fix them."
-   },
-   {
-    "t": "Record only the dismissal count per pull request.",
-    "why": "Counts per PR do not reveal which constructs are responsible."
-   },
-   {
-    "t": "Ask developers to write a reason each time they dismiss a finding.",
-    "why": "This adds developer friction and gives unstructured, inconsistent explanations."
+    "why": "A structured field links each finding to its construct, so dismissal rates can be grouped and the worst patterns targeted."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Add detected_pattern to structured findings so dismissal patterns can be analysed and false-positive causes found.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Groupable by construct. Developer-written reasons would also reveal causes, but they are free text, add friction on every dismissal and cannot be grouped automatically."
  },
  {
   "id": "F4.4-06",
@@ -917,28 +938,29 @@
   "stem": "Contracts arrive as a cover page that says \"Governing law: see Schedule 4\", with Schedule 4 delivered separately. Your loop retries `governing_law` three times with feedback and still gets null or a guess. What is the BEST design response?",
   "options": [
    {
-    "t": "Make the field nullable, stop retrying, and route the record for review with the reason flagged.",
-    "why": "The data is not in the supplied source, so retry cannot work. Surface the gap instead of letting the model guess."
-   },
-   {
     "t": "Increase the retry limit to ten and include a stronger instruction never to return null for this field.",
-    "why": "More attempts cannot add information that is absent, and forbidding null pushes the model toward fabrication."
+    "why": "Retries cannot find information that is not in the document, and forbidding null forces guesses."
    },
    {
-    "t": "Fill the field from the most common governing law in previous contracts.",
-    "why": "This invents a value from other documents and can produce confident but wrong records."
+    "t": "Retry once more with an instruction to infer the governing law from the party addresses.",
+    "why": "Might sometimes be right, but it presents a guess as extracted fact, and the real answer sits in Schedule 4."
+   },
+   {
+    "t": "Make the field nullable, stop retrying, and route the record for review with the reason flagged.",
+    "why": "The information is absent from the source. Returning null and flagging it lets a person or a fetch step supply Schedule 4."
    },
    {
     "t": "Switch to a larger model and retry again.",
-    "why": "A larger model cannot read a document it was never given."
+    "why": "A bigger model cannot extract text that was never provided."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "Retries are ineffective when the information is absent from the source. Return null, flag it and route to review or fetch the missing document.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Information absent from the source. Inferring from party addresses may sometimes match, but it is a guess recorded as fact while the real answer sits in Schedule 4."
  },
  {
   "id": "F4.4-07",
@@ -951,27 +973,28 @@
   "options": [
    {
     "t": "Loosen the date field to free text and normalise it afterwards in code, accepting any format.",
-    "why": "This moves the problem and loses the guarantee the schema gave. Prompt rules handle most normalisation directly."
+    "why": "Fixes the dates only. The unreadable payment terms still fail the enum."
    },
    {
-    "t": "Remove the `payment_terms` field whenever the terms are unreadable, so no value is recorded.",
-    "why": "Dropping the field removes the information when some documents are readable, and hides ambiguity from downstream systems."
-   },
-   {
-    "t": "Retry every failed document five times with the same prompt and the same schema, unchanged.",
-    "why": "Without a normalisation rule or an \"unclear\" option, retries tend to fail the same way."
+    "t": "Make `payment_terms` optional so unreadable terms are simply omitted, and retry date failures with the validator error appended.",
+    "why": "Retry feedback can fix date formats, but omission cannot tell 'unreadable' from 'not present', and the terms still fail."
    },
    {
     "t": "Add date normalisation rules to the prompt and an \"unclear\" enum value for terms the model cannot determine.",
-    "why": "Normalisation rules handle inconsistent source formatting alongside the strict schema, and \"unclear\" lets ambiguity be recorded instead of forced."
+    "why": "Prevents date failures up front and gives unreadable terms an explicit, routable value instead of a forced guess."
+   },
+   {
+    "t": "Retry every failed document up to three times with the validator error appended each time.",
+    "why": "Feedback may fix date formats, but it cannot make unreadable terms readable, so those keep failing."
    }
   ],
   "answer": [
-   3
+   2
   ],
   "explain": "Pair strict schemas with prompt-level normalisation rules, and use \"unclear\" for ambiguous cases.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Fixes both failures. Retry with feedback would repair some dates, but it cannot produce terms the source does not make readable, and normalisation rules prevent the date failure up front."
  },
  {
   "id": "F4.4-08",
@@ -980,27 +1003,27 @@
   "scenario": "S6",
   "type": "multi",
   "difficulty": 3,
-  "stem": "You are implementing retry-with-feedback for the extraction service. Select TWO design decisions that are sound.",
+  "stem": "You are implementing retry-with-feedback for the extraction service. Select TWO design decisions that make the loop converge or fail safely.",
   "options": [
    {
     "t": "Include the specific validator message (field, expected vs actual) in the follow-up so the model knows what to fix.",
-    "why": "Specific errors guide self-correction. Generic \"try again\" messages do not."
+    "why": "Specific errors let the model correct the exact discrepancy instead of redoing everything."
    },
    {
-    "t": "Retry indefinitely until validation passes, since each attempt gets the model closer to a valid result.",
-    "why": "Without a limit, absent-data cases loop forever and burn cost. Retries need a cap."
+    "t": "Retry up to ten times with the same error message each time, since later attempts often succeed in practice.",
+    "why": "Without a change in input or a route to a person, extra attempts mostly repeat the failure and burn cost."
    },
    {
-    "t": "Set a retry limit and route documents that still fail to human review with the errors attached.",
-    "why": "Persistent failures usually mean absent or ambiguous data, which humans can resolve. Attaching errors speeds the review."
+    "t": "Set a retry limit and route documents that still fail to human review, with the errors attached.",
+    "why": "A cap bounds cost, and routing persistent failures to people keeps bad data out of production."
    },
    {
-    "t": "Drop the original document from the follow-up to save tokens, since the failed extraction contains the data.",
-    "why": "The failed extraction is the wrong answer. The model needs the source document to correct it."
+    "t": "Send only the failed extraction and the error in the follow-up, to keep token cost down on each retry.",
+    "why": "The model cannot check the source for missing or misread values without the original document."
    },
    {
-    "t": "Silently accept the extraction after the final failed retry so the pipeline keeps flowing.",
-    "why": "This pushes known-bad data downstream. Failures should be flagged, not hidden."
+    "t": "After the final failed retry, accept the latest extraction and log the validation errors for later audit.",
+    "why": "Lets known-bad data into production, and the log is rarely read in time to prevent harm."
    }
   ],
   "answer": [
@@ -1009,7 +1032,8 @@
   ],
   "explain": "Good loops send specific errors with the document, cap retries, and route persistent failures to people.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Specific feedback plus a capped, human-routed fallback. Accepting and logging would also keep the pipeline flowing, but it ships data already known to be invalid."
  },
  {
   "id": "F4.5-01",
@@ -1021,28 +1045,29 @@
   "stem": "A developer says, \"Batch results usually come back in under an hour, so we can use the Message Batches API for our blocking pre-merge review and halve the cost.\" What is the correct assessment?",
   "options": [
    {
-    "t": "Batches can take up to 24 hours with no guaranteed latency, so they are unsuitable for a check developers wait on.",
-    "why": "The Batches API trades latency certainty for 50% cost savings. Blocking workflows need predictable response times."
+    "t": "It is fine if you add a timeout fallback after 5 minutes that sends the same request synchronously.",
+    "why": "Developers stay unblocked, but nearly every request would fall back, so you pay for both and save nothing."
    },
    {
-    "t": "It is fine because batches are always completed within one hour of submission, which is fast enough for a PR gate.",
-    "why": "There is no such guarantee. The documented window is up to 24 hours."
+    "t": "It is fine if the pre-merge check is split into batches of 10 requests, which finish faster.",
+    "why": "Batch size does not create a latency guarantee. Small batches can still take up to 24 hours."
    },
    {
-    "t": "It is fine if you add a timeout fallback after 5 minutes that sends the same request synchronously instead.",
-    "why": "This pays for the batch request and the synchronous call, adds complexity, and the batch is still not designed for blocking use."
+    "t": "Batches can take up to 24 hours with no guaranteed latency, so they suit work no developer is waiting on.",
+    "why": "The 50% saving comes with a processing window of up to 24 hours and no SLA, so it fits non-blocking work only."
    },
    {
-    "t": "It is not possible because batch requests cannot be matched to results.",
-    "why": "Results are correlated using the custom_id field, so matching is possible. Latency is the problem."
+    "t": "It is fine because batches are always completed within one hour of submission, fast enough for a PR gate.",
+    "why": "There is no one-hour guarantee. 'Usually fast' is not a commitment you can build a blocking gate on."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "The Batches API gives 50% savings with a window of up to 24 hours and no latency SLA, so it fits non-blocking work only.",
   "verify": false,
-  "source": "F guide 4.5 + sample Q11"
+  "source": "F guide 4.5 + sample Q11",
+  "decider": "No latency guarantee. A synchronous fallback would keep developers unblocked, but nearly every request would fall back, so you pay twice and save nothing."
  },
  {
   "id": "F4.5-02",
@@ -1108,19 +1133,19 @@
   "options": [
    {
     "t": "The line order of the results file, because results are returned in the order submitted.",
-    "why": "Result order is not guaranteed to match submission order. Relying on position can attach data to the wrong document."
+    "why": "Batch results are not guaranteed to match submission order, so matching by position can attach results to the wrong document."
    },
    {
     "t": "The `custom_id` you set on each request, which is returned with the matching result.",
-    "why": "custom_id is the supported way to correlate each request with its response. Use a stable ID such as the document ID."
+    "why": "custom_id is the supported correlation key, returned with each result, and it is also what you use to resubmit failures."
    },
    {
-    "t": "The model's reply, by asking it to repeat the filename at the top of its output.",
-    "why": "The model may omit or alter it. A request-level identifier does not depend on model output."
+    "t": "A document hash embedded in the text, with the model asked to repeat it at the top of its output.",
+    "why": "Probabilistic. The model can omit or alter the echo, whereas custom_id is returned by the API itself."
    },
    {
     "t": "A separate batch per document so no matching is needed.",
-    "why": "This defeats the purpose of batching and is unnecessary when custom_id exists."
+    "why": "Defeats batching: thousands of one-request batches add overhead and still need tracking."
    }
   ],
   "answer": [
@@ -1128,7 +1153,8 @@
   ],
   "explain": "Set a unique custom_id on every batch request and use it to correlate results and to resubmit failures.",
   "verify": true,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Reliable correlation. Asking the model to echo an identifier would also tag results, but it is probabilistic and custom_id is returned by the API."
  },
  {
   "id": "F4.5-04",
@@ -1145,28 +1171,29 @@
   },
   "options": [
    {
-    "t": "Resubmit only doc-0031 (chunked first, as it exceeded context) and doc-0077 (unchanged), by custom_id.",
-    "why": "Reprocessing only failures saves cost, and each fix matches its error: chunking for the oversized document, plain resubmission for the transient server error."
+    "t": "Resubmit all 100 documents unchanged so that the whole batch is consistent again.",
+    "why": "Pays again for 98 successful results, with no benefit."
    },
    {
-    "t": "Resubmit all 100 documents unchanged so the batch is consistent.",
-    "why": "This pays again for 98 successes and leaves the oversized document failing."
+    "t": "Resubmit only the two failures after chunking both, since both errors point to document problems.",
+    "why": "The service error is transient and needs no change. Chunking it adds work that does not match its failure."
    },
    {
     "t": "Resubmit only the two failures unchanged, since both errors are probably temporary service issues.",
-    "why": "Only the server error is transient. The context-limit error will recur until the document is chunked."
+    "why": "The oversized document would fail again, because the error is a context-length problem, not a transient one."
    },
    {
-    "t": "Discard the two failed documents and report 98% completion.",
-    "why": "Silently dropping failures leaves gaps in downstream data. They should be reprocessed or flagged."
+    "t": "Resubmit only doc-0031 (chunked first, as it exceeded context) and doc-0077 (unchanged), by custom_id.",
+    "why": "Resubmit only the failures, with the fix matching each: chunk the oversized document, retry the service error as is."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Resubmit only failed documents by custom_id, with the fix that matches each failure (such as chunking oversized documents).",
   "verify": true,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Matching fix per failure. Resubmitting both unchanged would also look cheap, but the oversized document would fail again for the same reason."
  },
  {
   "id": "F4.5-05",
@@ -1175,23 +1202,23 @@
   "scenario": "S6",
   "type": "single",
   "difficulty": 2,
-  "stem": "A document-processing contract promises results within 28 hours of a document arriving. Batches can take up to 24 hours to process. You submit all documents received so far in a batch at fixed intervals. What is the LONGEST submission interval that still guarantees the 28-hour SLA?",
+  "stem": "A document-processing contract promises results within 28 hours of a document arriving. Batches can take up to 24 hours to process. Documents arrive continuously, and you submit everything received so far in a batch at fixed intervals. What is the LONGEST submission interval that still guarantees the 28-hour SLA?",
   "options": [
    {
     "t": "6 hours",
-    "why": "The worst case is 6 + 24 = 30 hours, which exceeds the 28-hour SLA."
+    "why": "Worst case is 6 + 24 = 30 hours, which breaks the SLA."
    },
    {
     "t": "4 hours",
-    "why": "A document arriving just after a submission waits up to 4 hours for the next batch, then up to 24 hours to process: 4 + 24 = 28 hours."
+    "why": "Worst case is a 4-hour wait for submission plus 24 hours of processing, exactly 28 hours."
    },
    {
     "t": "12 hours",
-    "why": "The worst case is 12 + 24 = 36 hours, well beyond the SLA."
+    "why": "Worst case is 12 + 24 = 36 hours, well over the SLA."
    },
    {
-    "t": "24 hours",
-    "why": "The worst case is 24 + 24 = 48 hours. A daily batch cannot meet a 28-hour SLA."
+    "t": "2 hours",
+    "why": "Guarantees the SLA (26 hours worst case) but is not the longest interval that does, so it submits more often than needed."
    }
   ],
   "answer": [
@@ -1199,7 +1226,8 @@
   ],
   "explain": "Worst-case turnaround is submission interval plus the 24-hour processing window. Work back from the SLA to get the maximum interval.",
   "verify": false,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Worst-case arithmetic. A 2-hour interval also meets the SLA, but the question asks for the longest interval, which is the one leaving zero slack."
  },
  {
   "id": "F4.5-06",
@@ -1208,23 +1236,23 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "A team wants to move its CI review to the Batches API for the 50% saving. The review works by letting Claude call a `read_file` tool several times mid-review to open files it decides it needs. What is the main problem?",
+  "stem": "A team wants to move its CI review to the Batches API for the 50% saving. Results are posted the next morning, so latency is acceptable. The review works by letting Claude call a `read_file` tool several times mid-review to open files it decides it needs. What is the main problem?",
   "options": [
    {
     "t": "Batch requests cannot include a tools parameter at all, so the tool definitions are rejected on submission.",
-    "why": "The issue is not the presence of tool definitions but the lack of a mid-request execution loop for tool results."
+    "why": "Not the issue. Tool definitions can be included. The limit is running a tool loop within one batch request."
    },
    {
-    "t": "Tool calls inside batches are billed at full price, which removes the 50% saving for this particular job.",
-    "why": "There is no such pricing rule in the guide. The limitation is functional."
+    "t": "Results arrive up to 24 hours later, which is too slow for a code review.",
+    "why": "Stated acceptable: results are posted next morning, so the 24-hour window is not the blocker."
    },
    {
     "t": "Batch requests cannot run tools mid-request and return results, so the multi-turn read_file loop fails.",
-    "why": "The Batches API does not support multi-turn tool calling within a single request, so agentic loops need synchronous calls or pre-supplied file contents."
+    "why": "A batch request is a single call with no tool execution loop inside it, so the review cannot open files on demand."
    },
    {
-    "t": "Batches only support one file per request, so any further file reads would fail outright.",
-    "why": "Number of files is not the constraint. The inability to run tools and return results mid-request is."
+    "t": "Tool calls inside batches are billed at full price, which removes the 50% saving for this particular job.",
+    "why": "Invented billing rule. The discount applies to the batch, and the blocker is the missing tool loop."
    }
   ],
   "answer": [
@@ -1232,7 +1260,8 @@
   ],
   "explain": "The Batches API cannot run multi-turn tool loops within one request. Supply needed content up front or use synchronous calls.",
   "verify": false,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Design incompatibility, not latency. Batch latency would hurt a blocking check, but this review is posted next morning, so the tool-loop limit is the real problem."
  },
  {
   "id": "F4.5-07",
@@ -1241,23 +1270,23 @@
   "scenario": "S6",
   "type": "single",
   "difficulty": 3,
-  "stem": "You must extract fields from 40,000 archived forms with the Batches API. Your first prompt version has not been tested at scale. Which approach is MOST cost-efficient?",
+  "stem": "You must extract fields from 40,000 archived forms with the Batches API. Your first prompt version has not been tested at scale, and every resubmission is paid for again. Which approach is MOST cost-efficient?",
   "options": [
    {
     "t": "Split the 40,000 into 40,000 single-document batches so errors are isolated and any failure is contained.",
-    "why": "This adds overhead without lowering cost. custom_id already isolates results per document."
+    "why": "Adds overhead and tracking without reducing the cost of a bad prompt. Results already carry a custom_id per request."
    },
    {
-    "t": "Submit all 40,000 now and fix whatever fails by resubmitting.",
-    "why": "If the prompt has a systematic flaw, thousands of documents fail or return poor data, and you pay for them twice."
+    "t": "Submit a pilot batch of 5,000 forms first, then submit the rest once the failures are understood.",
+    "why": "Would expose prompt problems, but it spends 12% of the volume on an untested prompt where a small sample would show the same issues."
    },
    {
-    "t": "Submit 40,000 synchronous calls because batch results cannot be inspected or corrected until the whole batch is complete.",
-    "why": "This forfeits the 50% saving. Sample testing already addresses the quality risk."
+    "t": "Submit all 40,000 now and fix whatever fails by resubmitting the failed documents.",
+    "why": "If the prompt has a systematic fault, you pay for 40,000 failed or poor results before finding out."
    },
    {
-    "t": "Test the prompt on a small representative sample, refine until first-pass success is high, then submit the batch.",
-    "why": "Refining on a sample reduces failures and expensive resubmissions across 40,000 documents."
+    "t": "Test the prompt on a small representative sample, refine until first-pass success is high, then submit.",
+    "why": "Refining on a small sample is cheap, and a high first-pass success rate minimises paid resubmissions."
    }
   ],
   "answer": [
@@ -1265,7 +1294,8 @@
   ],
   "explain": "Refine the prompt on a sample set before large batches to maximise first-pass success and cut resubmission cost.",
   "verify": false,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Cost of rework. A 5,000-form pilot would also expose problems, but it spends 12% of the volume where a few dozen forms would show the same issues."
  },
  {
   "id": "F4.5-08",
@@ -1277,28 +1307,29 @@
   "stem": "Each of your 12,000 daily documents has a 36-hour processing SLA. Batches take up to 24 hours. Your engineer proposes one batch per day at 02:00 for everything received since the last run. Does this meet the SLA?",
   "options": [
    {
+    "t": "Yes. Documents arriving before 02:00 finish in 24 hours, and later ones finish by the next run, so 36 hours holds on average.",
+    "why": "Averages do not satisfy an SLA. The document arriving just after 02:00 is the one that matters."
+   },
+   {
+    "t": "Yes, because most batches finish within an hour, so the real turnaround stays under 36 hours.",
+    "why": "Batches have no latency guarantee, and typical speed is not a commitment you can contract on."
+   },
+   {
     "t": "Yes, because batches complete within 24 hours so the total turnaround is always under the 36-hour limit.",
-    "why": "This ignores the wait before the batch is submitted. The clock starts when the document arrives."
+    "why": "Ignores the wait before submission. The 24 hours is processing only."
    },
    {
     "t": "No. A document arriving just after 02:00 waits 24 hours to be submitted, then up to 24 more: 48 hours.",
-    "why": "Worst-case turnaround is submission interval plus the 24-hour batch window, so a 24-hour interval breaks a 36-hour SLA."
-   },
-   {
-    "t": "Yes, because the 50% cost saving offsets the delay.",
-    "why": "Cost savings do not affect a latency commitment."
-   },
-   {
-    "t": "Yes, as long as the batch is submitted before 03:00.",
-    "why": "The submission time of day does not change the worst-case wait for documents that arrive after it."
+    "why": "Worst case is the wait for the next submission plus the 24-hour window. For a 36-hour SLA, submit at least every 12 hours."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Add the wait for the next submission to the 24-hour processing window. For a 36-hour SLA, submit at least every 12 hours.",
   "verify": false,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Worst case, not average. Typical batch speed looks fast, but the SLA is judged on the document that arrives just after the cut-off."
  },
  {
   "id": "F4.6-01",
@@ -1310,28 +1341,29 @@
   "stem": "Your CI job asks Claude Code to generate a feature, then, in the same session, \"review your changes for bugs\". The review rarely finds anything, yet bugs show up in production. What is the BEST improvement?",
   "options": [
    {
-    "t": "Run the review in a separate, independent Claude instance that sees only the diff and the criteria.",
-    "why": "An independent instance has no memory of the generator's reasoning, so it is more likely to question decisions the generator accepted."
+    "t": "Turn on extended thinking for the review step in the same session.",
+    "why": "More reasoning effort, but the same retained context and bias, so the model still defends its own choices."
+   },
+   {
+    "t": "Ask the same instance to review in a fresh turn, giving it a checklist of past production bugs.",
+    "why": "A better prompt, but still the same session holding the generator's reasoning."
    },
    {
     "t": "Keep the same session but add \"be extremely critical of your own work\" to the prompt before reviewing.",
-    "why": "The model still holds its generation reasoning and tends to accept its own choices, so self-review instructions have limited effect."
+    "why": "An instruction cannot remove the bias of the reasoning that produced the code."
    },
    {
-    "t": "Turn on extended thinking for the review step in the same session.",
-    "why": "More reasoning in the same context does not remove the retained generation context that biases the review."
-   },
-   {
-    "t": "Review the code twice in the same session and merge both sets of comments.",
-    "why": "Both passes share the same context and the same blind spots."
+    "t": "Run the review in a separate, independent Claude instance that sees only the diff and the criteria.",
+    "why": "Without the generator's reasoning the reviewer has no stake in the original choices and finds issues more effectively."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "A model that generated code keeps its reasoning and is less likely to question it. An independent instance reviews more effectively.",
   "verify": false,
-  "source": "F guide 4.6 + 3.6"
+  "source": "F guide 4.6 + 3.6",
+  "decider": "Independence over effort. Extended thinking would also deepen the review, but it keeps the generator's reasoning and bias, so the model still defends its own work."
  },
  {
   "id": "F4.6-02",
@@ -1340,23 +1372,23 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "A pull request changes 22 files. A single-pass review gives thorough feedback on the first few files and shallow comments on the rest, misses an obvious null-dereference, and approves in one file a pattern it flags as unsafe in another. What is the root cause and the BEST restructuring?",
+  "stem": "A pull request changes 22 files. A single-pass review gives thorough feedback on the first few files and shallow comments on the rest, misses an obvious null-dereference, and approves in one file a pattern it flags as unsafe in another. Developers regularly open PRs of this size and the team will not change that. What is the root cause and the BEST restructuring?",
   "options": [
    {
+    "t": "The PR is too large. Reject PRs over ten files and ask developers to split them before review.",
+    "why": "Smaller PRs would help, but the team will not change that and it leaves the single-pass flaw in place."
+   },
+   {
     "t": "The bot is too noisy. Require three review runs to agree before reporting any finding.",
-    "why": "Consensus suppresses real bugs that appear in only one run and does not address uneven depth."
+    "why": "Misdiagnoses the cause and would suppress real bugs that are caught only intermittently."
    },
    {
-    "t": "The context window is too small. Move to a model with a much larger window and keep the single pass over the whole PR for simplicity.",
-    "why": "A larger window does not fix uneven attention quality across many files."
+    "t": "Attention dilution across files. Run a per-file pass for local issues, then an integration pass for cross-file flow.",
+    "why": "Focused passes give each file consistent depth, and the integration pass covers cross-file issues."
    },
    {
-    "t": "Attention dilution across many files. Run a per-file pass for local issues, then a separate integration pass for cross-file flow.",
-    "why": "Per-file passes give consistent depth and avoid contradictory judgements, and an integration pass catches issues that span files."
-   },
-   {
-    "t": "The PR is too large. Reject PRs over ten files and ask developers to split them.",
-    "why": "This pushes the burden to developers without improving the review system, and large PRs will still occur."
+    "t": "The context window is too small. Move to a model with a much larger window and keep the single pass over the whole PR.",
+    "why": "A larger window does not fix attention quality across many files, so inconsistency remains."
    }
   ],
   "answer": [
@@ -1365,7 +1397,8 @@
   "explain": "Split large reviews into per-file local passes plus a cross-file integration pass to avoid attention dilution and contradictory findings.",
   "pro": "At Professional level you would measure per-pass accuracy on an eval set to confirm the split improves results and to size the passes.",
   "verify": false,
-  "source": "F guide 4.6 + sample Q12"
+  "source": "F guide 4.6 + sample Q12",
+  "decider": "Attention dilution, fixed in the pipeline. Capping PR size would also help, but the team will not do it and it leaves the single-pass flaw."
  },
  {
   "id": "F4.6-03",
@@ -1377,20 +1410,20 @@
   "stem": "The team debates how to get a more critical review of generated code. Which statement is most accurate?",
   "options": [
    {
-    "t": "Extended thinking in the generating session fully replaces the need for a second reviewer.",
-    "why": "Extra thinking in the same context still carries the generator's assumptions, so it is not equivalent to an independent view."
+    "t": "Extended thinking in the generating session gives a review comparable to a second instance.",
+    "why": "Extended thinking deepens reasoning but keeps the generator's context and its bias toward its own choices."
    },
    {
     "t": "An independent instance without the generator's reasoning catches subtle issues better than self-review.",
-    "why": "Independence removes the retained reasoning that makes the generator reluctant to question its own decisions."
+    "why": "Not having seen the generator's reasoning removes its anchoring and lets the reviewer question the choices."
    },
    {
-    "t": "A reviewer instance works better when it receives the generator's full chain of reasoning first.",
-    "why": "Giving the reviewer the reasoning recreates the same bias the independent instance is meant to avoid."
+    "t": "A reviewer instance works better when it first receives the generator's full chain of reasoning.",
+    "why": "That passes the bias along, so the reviewer tends to accept the same assumptions."
    },
    {
     "t": "Self-review works as well as independent review when the prompt lists the review criteria.",
-    "why": "Criteria help any reviewer but do not remove the bias from retained generation context."
+    "why": "Criteria help, but the model still carries the reasoning that led to the code, so it tends to approve it."
    }
   ],
   "answer": [
@@ -1398,7 +1431,8 @@
   ],
   "explain": "Use independent review instances for generated code. Self-review and extended thinking do not remove the generator's context bias.",
   "verify": false,
-  "source": "F guide 4.6"
+  "source": "F guide 4.6",
+  "decider": "Independence beats effort. Listing criteria would help a self-review, but the generator's retained reasoning still biases it toward approving its own choices."
  },
  {
   "id": "F4.6-04",
@@ -1407,7 +1441,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "In the review pipeline, a verification pass has the model output a `confidence` value next to each finding. You want to use it to decide how much human attention each finding gets. Which use is MOST appropriate?",
+  "stem": "In the review pipeline, a verification pass has the model output a `confidence` value next to each finding. You have 500 past findings labelled valid or invalid by humans. You want to use confidence to decide how much human attention each finding gets, without discarding any finding. Which use is MOST appropriate?",
   "artifact": {
    "lang": "json",
    "title": "findings.json",
@@ -1415,28 +1449,29 @@
   },
   "options": [
    {
-    "t": "Route by band: post high-confidence findings, send low-confidence to a human, thresholds calibrated on labelled data.",
-    "why": "Self-reported confidence is useful for routing review attention when the thresholds are calibrated against labelled data."
+    "t": "Delete every finding under 0.7 confidence as noise, so reviewers only see strong findings.",
+    "why": "Discards findings. Some low-confidence findings are real, and the model's score is not calibrated to know which."
    },
    {
-    "t": "Delete every finding under 0.7 confidence as noise, so reviewers only see strong findings.",
-    "why": "Dropping low-confidence findings loses real issues the model was unsure about. Routing them to review preserves them."
+    "t": "Sort findings by confidence and post them in that order, since developers read the top few.",
+    "why": "Changes the order but not the handling, so low-confidence findings still get posted with no human check."
    },
    {
     "t": "Treat any finding at 0.9 or above as verified and skip human review for those findings, since the model is rarely wrong at that level.",
-    "why": "Without calibration, high confidence is not proof of correctness. Sampling and labelled validation are still needed."
+    "why": "Assumes the score is calibrated. Self-reported confidence can be high on wrong findings, and the labelled data has not been used to check it."
    },
    {
-    "t": "Use confidence to choose between batch and synchronous mode for the next review run.",
-    "why": "Confidence is a property of an output after review and does not inform which API mode to use."
+    "t": "Route by band: post high-confidence findings, send low-confidence to a human, with thresholds calibrated on the labelled data.",
+    "why": "Uses the score only to route attention, and sets thresholds from real outcomes instead of trusting raw values."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Have the model self-report confidence per finding to enable calibrated review routing, with thresholds set using labelled validation data.",
   "verify": false,
-  "source": "F guide 4.6 + 5.5"
+  "source": "F guide 4.6 + 5.5",
+  "decider": "Routing, with calibration. Treating 0.9 as verified would also save effort, but the raw self-reported score is not calibrated and the labelled data is there to check it."
  },
  {
   "id": "F4.6-05",
@@ -1445,27 +1480,27 @@
   "scenario": "S5",
   "type": "multi",
   "difficulty": 3,
-  "stem": "You are designing the two-stage review for a large PR. Select TWO instructions that belong in the design.",
+  "stem": "You are designing the two-stage review for a large PR. Select TWO instructions that keep each pass focused on what it does reliably.",
   "options": [
    {
     "t": "The per-file pass analyses one file at a time for local issues such as logic errors.",
-    "why": "Local analysis in focused passes gives consistent depth on every file."
+    "why": "Single-file focus gives consistent depth on local problems."
    },
    {
-    "t": "The per-file pass also traces data flow across all other files, to save a second pass.",
-    "why": "Cross-file analysis in the per-file pass recreates the attention dilution the split is meant to avoid."
+    "t": "The per-file pass receives the full PR for context and reports any cross-file inconsistencies it notices.",
+    "why": "Brings back the attention dilution that the per-file split exists to avoid."
    },
    {
     "t": "The integration pass examines cross-file concerns such as data flow and interface mismatches.",
-    "why": "Cross-file problems only show when files are considered together, which is the integration pass's job."
+    "why": "The second pass is dedicated to the issues a per-file view cannot see."
    },
    {
-    "t": "The integration pass re-reviews every line of every file from scratch to double-check the per-file results.",
-    "why": "Repeating the full per-file work wastes tokens and brings back the dilution problem."
+    "t": "The integration pass re-reads every file in full again to confirm the per-file findings.",
+    "why": "Duplicates the per-file work and dilutes attention instead of targeting cross-file flow."
    },
    {
     "t": "Skip the integration pass if every per-file pass finds no issues, because that means the PR is clean.",
-    "why": "Cross-file defects, such as a changed function signature, can exist even when each file looks fine alone."
+    "why": "Cross-file problems can exist when each file looks fine, so clean per-file results do not mean a clean PR."
    }
   ],
   "answer": [
@@ -1474,7 +1509,8 @@
   ],
   "explain": "Per-file passes handle local issues and an integration pass handles cross-file data flow and consistency.",
   "verify": false,
-  "source": "F guide 4.6"
+  "source": "F guide 4.6",
+  "decider": "Local first, cross-file second. Re-reading every file in the integration pass would add thoroughness, but it dilutes attention again instead of targeting cross-file flow."
  },
  {
   "id": "F4.6-06",
@@ -1486,27 +1522,28 @@
   "stem": "You set up a second Claude instance to review code produced by a generator agent. What should you give the reviewer?",
   "options": [
    {
-    "t": "The full generator transcript so the reviewer understands why each decision was made and can judge the change in context.",
-    "why": "Seeing the justification invites the reviewer to accept it, which reduces independence."
-   },
-   {
     "t": "The diff, the review criteria and relevant project context from CLAUDE.md, without the generator's reasoning.",
-    "why": "The reviewer has what it needs to judge the change and no inherited reasoning that would bias it toward the generator's choices."
+    "why": "Gives the reviewer what it needs to judge the change while staying independent of the generator's reasoning."
    },
    {
-    "t": "Only the generated code, with no criteria, so its judgement is unbiased.",
-    "why": "Without criteria, the review drifts toward style comments and false positives."
+    "t": "The diff and criteria, plus the generator's list of assumptions and trade-offs so the reviewer can judge against intent.",
+    "why": "Passes the generator's reasoning along, so the reviewer anchors on the same assumptions."
    },
    {
-    "t": "The generator's own self-review notes, to avoid repeating its findings.",
-    "why": "Those notes carry the generator's blind spots. Prior findings can be given as a list of already-reported issues, not as reasoning."
+    "t": "The diff and criteria, plus the generator's own confidence rating for each change to focus the review.",
+    "why": "Self-reported confidence steers attention away from exactly the changes that may be wrong."
+   },
+   {
+    "t": "The full generator transcript so the reviewer understands why each decision was made.",
+    "why": "The transcript carries the generator's reasoning and bias, removing the independence that makes the review useful."
    }
   ],
   "answer": [
-   1
+   0
   ],
   "explain": "An independent reviewer gets the code and the criteria, not the generator's reasoning context.",
   "verify": false,
-  "source": "F guide 4.6 + 3.6"
+  "source": "F guide 4.6 + 3.6",
+  "decider": "Independence with context. Sharing the generator's assumptions would add intent, but it transfers the bias the second instance exists to avoid."
  }
 ]

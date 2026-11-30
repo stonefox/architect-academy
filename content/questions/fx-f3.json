@@ -7,31 +7,32 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "You want brief summaries in all your own Claude Code sessions, in every repo, with no effect on teammates. Where does the instruction go?",
+  "stem": "You want brief summaries in every one of your own Claude Code sessions, across all the repos you work in. Teammates must not receive the instruction, and you do not want to set it up again in each repo. Where does it go?",
   "options": [
    {
-    "t": "`CLAUDE.md` at the root of the shared repository",
-    "why": "Committed to the repo, so every teammate would get it too."
+    "t": "`CLAUDE.local.md` at the root of each repo you work in",
+    "why": "Real and personal (kept out of version control), but it is per repo, so you would repeat it in every project."
    },
    {
-    "t": "`.claude/rules/summaries.md` in the shared repository",
-    "why": "Also committed to the repo, so it is shared with the team."
+    "t": "`.claude/CLAUDE.md` in the shared repository",
+    "why": "Committed with the repo, so every teammate would receive it."
    },
    {
     "t": "`~/.claude/CLAUDE.md` in your home directory",
-    "why": "User-level memory applies to you across all projects and is not shared through version control."
+    "why": "User-level memory applies to you in all projects and is not shared through version control."
    },
    {
-    "t": "`~/.claude/config.json` under a `style` key",
-    "why": "`config.json` is an invented file. Claude Code does not read personal instructions from it."
+    "t": "`.claude/settings.local.json` in each repo",
+    "why": "A real personal file, but it holds settings such as permissions, not memory instructions, and is also per repo."
    }
   ],
   "answer": [
    2
   ],
-  "explain": "User-level `~/.claude/CLAUDE.md` is personal and unshared. Project-level files travel with the repo.",
+  "explain": "User-level `~/.claude/CLAUDE.md` is personal and applies across projects. Project-level files travel with the repo.",
   "verify": false,
-  "source": "F guide 3.1"
+  "source": "F guide 3.1",
+  "decider": "Personal and across all repos. `CLAUDE.local.md` would also stay unshared, but it is per repo, so you would repeat it in every project."
  },
  {
   "id": "F3.1-52",
@@ -41,7 +42,7 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "Your root `CLAUDE.md` should pull in the team's testing standards from `docs/standards/testing.md` without copying the text. Which line does that?",
+  "stem": "Your root `CLAUDE.md` must load the team's testing standards from `docs/standards/testing.md` in every session, without copying the text into it. Which line does that?",
   "artifact": {
    "lang": "markdown",
    "title": "CLAUDE.md",
@@ -49,28 +50,29 @@
   },
   "options": [
    {
-    "t": "`@docs/standards/testing.md`",
-    "why": "The `@path` import syntax includes the referenced file's content, keeping CLAUDE.md modular."
+    "t": "`Follow the testing standards in docs/standards/testing.md.`",
+    "why": "Only a plain reference. Claude may or may not open the file, so loading is not guaranteed."
    },
    {
-    "t": "`import \"docs/standards/testing.md\"`",
-    "why": "Invented syntax. CLAUDE.md is Markdown and has no `import` keyword."
+    "t": "`@docs/standards/testing.md`",
+    "why": "The `@path` import syntax brings the file's content into context each session and keeps CLAUDE.md modular."
    },
    {
     "t": "`[Testing standards](docs/standards/testing.md)`",
     "why": "A Markdown link is only text. It does not load the file's content."
    },
    {
-    "t": "`#include docs/standards/testing.md`",
-    "why": "C-style include is not supported. The import marker is `@`."
+    "t": "Move the text into `.claude/rules/testing.md` and delete the original",
+    "why": "Rules files do load every session, but this relocates the text instead of referencing the existing shared file."
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "Use `@path/to/file` inside CLAUDE.md to import another file and keep the main file modular.",
   "verify": false,
-  "source": "F guide 3.1"
+  "source": "F guide 3.1",
+  "decider": "Guaranteed load without copying. A plain-text reference would also point Claude at the file, but Claude only reads it if it chooses to."
  },
  {
   "id": "F3.1-53",
@@ -129,36 +131,37 @@
   "type": "multi",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "Select TWO. A 900-line `CLAUDE.md` is hard to maintain. Which statements about `.claude/rules/` are correct?",
+  "stem": "Select TWO. A 900-line `CLAUDE.md` is being split into `.claude/rules/` files, and every rule that applies today must keep applying in every session. Which statements are correct?",
   "options": [
    {
-    "t": "Topic files such as `testing.md` and `api-conventions.md` can replace one monolithic CLAUDE.md.",
+    "t": "Topic files such as `testing.md` and `api-conventions.md` can replace the single large file.",
     "why": "Splitting by topic is the stated purpose of the rules directory."
    },
    {
-    "t": "Each rules file must be listed in `.claude/commands.yaml` before Claude loads it.",
-    "why": "`commands.yaml` is invented. Rules files are discovered from the directory."
+    "t": "Each rules file must be imported with `@` from CLAUDE.md before Claude loads it.",
+    "why": "Rules files are discovered from the directory. An `@` import is not required."
    },
    {
-    "t": "A rules file with no `paths:` frontmatter is loaded unconditionally, like CLAUDE.md content.",
-    "why": "Without path scoping there is no condition, so the rule applies every session."
+    "t": "A rules file with no `paths:` frontmatter still loads every session, like CLAUDE.md content.",
+    "why": "With no path scope there is no condition, so splitting loses no always-on rule."
    },
    {
-    "t": "Rules files are personal and never committed, which keeps them out of teammates' sessions.",
-    "why": "Rules in the repo's `.claude/rules/` are committed and shared like any repo file."
+    "t": "Rules files that have `paths:` frontmatter also load at session start, with the globs used only as labels.",
+    "why": "Globs control loading. Those files load when Claude works with matching files."
    },
    {
-    "t": "Rules files only load after the developer runs a `/rules` command in the session.",
-    "why": "There is no such command. Loading is automatic."
+    "t": "Rules in the repo's `.claude/rules/` apply only to you, as `~/.claude/CLAUDE.md` does.",
+    "why": "Repo rules are committed and shared like any repo file. Personal rules live under `~/.claude/`."
    }
   ],
   "answer": [
    0,
    2
   ],
-  "explain": "`.claude/rules/` holds topic-specific files. Unscoped ones always load, and `paths:` makes them conditional.",
+  "explain": "`.claude/rules/` holds topic-specific files. Unscoped ones load every session, and `paths:` makes them conditional.",
   "verify": true,
-  "source": "F guide 3.1"
+  "source": "F guide 3.1",
+  "decider": "Split without losing always-on rules. An `@` import chain would also keep things modular, but rules files are discovered automatically, so imports are not required."
  },
  {
   "id": "F3.1-55",
@@ -168,31 +171,32 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "Your `~/.claude/CLAUDE.md` and the repo's root `CLAUDE.md` both exist and contain different instructions. What does Claude Code do?",
+  "stem": "`~/.claude/CLAUDE.md` says to answer in bullet points. The repo's root `CLAUDE.md` says to answer in short paragraphs. Both files exist. Which describes how Claude Code treats them, and so whether you must resolve the conflict yourself?",
   "options": [
    {
-    "t": "Loads only the user-level file, because personal settings always override the project.",
-    "why": "It does not discard the project file. Both are read."
+    "t": "It loads the project file and uses the user file only as a fallback when the project file is silent.",
+    "why": "There is no fallback logic. Both files are read, so the conflict reaches Claude."
    },
    {
-    "t": "Loads only the project file, because the repository is the working context.",
-    "why": "The user-level file is also loaded for your sessions."
+    "t": "It loads only the file closest to the working directory, which is the project file.",
+    "why": "Nearest-wins does not apply. The user-level file still loads alongside the project file."
    },
    {
-    "t": "Loads both, so instructions from each level are available in the session.",
-    "why": "The hierarchy is additive. Use `/memory` to see which files were loaded."
+    "t": "It loads both, so both instructions are in context and the conflict is yours to resolve.",
+    "why": "The hierarchy is additive. Use `/memory` to see which files loaded."
    },
    {
-    "t": "Asks you at startup which of the two files to use for this session.",
-    "why": "There is no selection prompt. Loading is automatic."
+    "t": "It loads both, then drops any user-level line that contradicts the project file.",
+    "why": "No contradiction filter exists. Claude sees both lines and must reconcile them."
    }
   ],
   "answer": [
    2
   ],
-  "explain": "CLAUDE.md levels combine. Use `/memory` to see exactly which files are loaded.",
+  "explain": "CLAUDE.md levels combine rather than replace each other. Use `/memory` to see exactly which files are loaded.",
   "verify": false,
-  "source": "F guide 3.1"
+  "source": "F guide 3.1",
+  "decider": "Additive loading. Fallback-only behaviour would seem sensible for a conflict, but nothing is dropped or filtered, so you must edit the conflicting line yourself."
  },
  {
   "id": "F3.2-56",
@@ -202,7 +206,7 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "A teammate says this skill's tool limit has no effect. Which frontmatter key is wrong?",
+  "stem": "A teammate says this skill's tool restriction has no effect, and Claude can still run other tools while it runs. Which edit fixes the restriction?",
   "artifact": {
    "lang": "yaml",
    "title": ".claude/skills/safe-format/SKILL.md",
@@ -210,28 +214,29 @@
   },
   "options": [
    {
-    "t": "`argument-hint`, which should be `args`",
-    "why": "`argument-hint` is the real key for prompting required parameters."
+    "t": "Rename `argument-hint` to `args` in the frontmatter",
+    "why": "`argument-hint` is the real key for prompting required parameters, and it is unrelated to tools."
    },
    {
-    "t": "`name`, which should be `skill`",
-    "why": "`name` is correct. There is no `skill` key."
+    "t": "Rename `tools-allowed` to `tools`, as in agent files",
+    "why": "`tools` is a key in subagent definitions. Skills use a different key, so the restriction would still be ignored."
    },
    {
-    "t": "`tools-allowed`, which should be `allowed-tools`",
-    "why": "`allowed-tools` is the real key. `tools-allowed` is invented, so it is ignored."
-   },
-   {
-    "t": "`description`, which should be `summary`",
+    "t": "Rename `description` to `summary` so the skill is found",
     "why": "`description` is correct and helps Claude decide when to use the skill."
+   },
+   {
+    "t": "Rename `tools-allowed` to `allowed-tools`",
+    "why": "`allowed-tools` is the skill frontmatter key. `tools-allowed` is not recognised, so it is ignored."
    }
   ],
   "answer": [
-   2
+   3
   ],
   "explain": "Skill frontmatter keys are exact. Tool restrictions use `allowed-tools`.",
   "verify": false,
-  "source": "F guide 3.2"
+  "source": "F guide 3.2",
+  "decider": "Exact skill key for restricting tools. `tools` would also look right, but that key belongs to subagent definitions, not skills."
  },
  {
   "id": "F3.2-57",
@@ -241,7 +246,7 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "This audit skill dumps thousands of lines into the main chat. Which change runs it in an isolated sub-agent context?",
+  "stem": "This audit skill dumps thousands of lines into the main chat. The frontmatter is shown. Which change runs it in an isolated sub-agent context so only its result comes back?",
   "artifact": {
    "lang": "yaml",
    "title": ".claude/skills/codebase-audit/SKILL.md",
@@ -249,28 +254,29 @@
   },
   "options": [
    {
+    "t": "Add `agent: Explore` and keep `isolation: true`",
+    "why": "`agent` picks the subagent type for a forked skill. With no `context: fork`, nothing is isolated."
+   },
+   {
+    "t": "Add `disable-model-invocation: true` and keep `isolation: true`",
+    "why": "Real, but it only stops Claude auto-invoking the skill. Output still lands in the main chat."
+   },
+   {
     "t": "Replace `isolation: true` with `context: fork`",
     "why": "`context: fork` runs the skill in its own context and returns only the result."
    },
    {
-    "t": "Keep `isolation: true` and add `scope: private`",
-    "why": "Neither key exists, so the skill still runs in the main conversation."
-   },
-   {
-    "t": "Replace `isolation: true` with `sandbox: subagent`",
-    "why": "Invented key. Isolation is set with `context: fork`."
-   },
-   {
-    "t": "Add `output: summary` below `isolation: true`",
-    "why": "Invented key. Nothing summarises output unless the skill is forked."
+    "t": "Replace `isolation: true` with `model: haiku`",
+    "why": "`model` changes which model runs the skill. The output still goes to the main conversation."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "`context: fork` keeps verbose skill output out of the main session.",
-  "verify": false,
-  "source": "F guide 3.2"
+  "verify": true,
+  "source": "F guide 3.2",
+  "decider": "Isolating the conversation output. `agent: Explore` is a real skill key too, but it only chooses the subagent type once the skill is already forked."
  },
  {
   "id": "F3.2-58",
@@ -330,31 +336,32 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "You want a tweaked version of the team's `release-notes` skill for yourself, with no effect on teammates. What do you do?",
+  "stem": "You want a tweaked version of the team's `release-notes` skill for yourself. It must work in every repo you use and must not change anything for teammates. What do you do?",
   "options": [
    {
     "t": "Edit `.claude/skills/release-notes/SKILL.md` and never commit the change",
-    "why": "A shared file in the repo is easily committed or overwritten by a pull. It is not the supported personal route."
+    "why": "The shared file can be committed by accident or overwritten on the next pull, and it only exists in that repo."
+   },
+   {
+    "t": "Create `.claude/skills/my-release-notes/SKILL.md` in each repo and gitignore it",
+    "why": "Stays private, but only in repos where you repeat the setup, and it is easy to commit by mistake."
+   },
+   {
+    "t": "Commit a `release-notes-v2` skill to the repo and tell teammates to ignore it",
+    "why": "It would appear in every teammate's skill list, which breaks the no-effect constraint."
    },
    {
     "t": "Create `~/.claude/skills/my-release-notes/SKILL.md` under a different name",
-    "why": "Personal skills live in `~/.claude/skills/`. A distinct name avoids affecting the team's skill."
-   },
-   {
-    "t": "Add `personal: true` to the frontmatter of the team's skill file",
-    "why": "Invented key. The file is still the shared one."
-   },
-   {
-    "t": "Add an entry for it in `~/.claude/skills.yaml`",
-    "why": "Invented file. Skills are directories containing SKILL.md."
+    "why": "Personal skills live in `~/.claude/skills/` and apply everywhere. A distinct name avoids affecting the team's skill."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Personal skills go in `~/.claude/skills/`, ideally under a different name from the team's.",
   "verify": false,
-  "source": "F guide 3.2"
+  "source": "F guide 3.2",
+  "decider": "Personal and in every repo. A gitignored project skill would also stay private, but only within the repos where you set it up."
  },
  {
   "id": "F3.2-60",
@@ -364,27 +371,27 @@
   "type": "multi",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "Select TWO. Which statements correctly compare skills with CLAUDE.md?",
+  "stem": "Select TWO. A 40-step release checklist is used about twice a month. The rule \"use British spelling\" applies to every task. Which placements are correct?",
   "options": [
    {
-    "t": "Skills are always loaded at startup in every session, so they suit universal standards.",
-    "why": "Skills are invoked on demand. Always-loaded content belongs in CLAUDE.md."
+    "t": "Put the checklist in `CLAUDE.md` so it is always available at release time.",
+    "why": "It would be loaded into every session, spending context on a rarely used workflow."
    },
    {
-    "t": "CLAUDE.md is always loaded, so it suits universal standards.",
-    "why": "Always-loaded memory is the right home for universal rules."
+    "t": "Put the checklist in a skill, invoked when a release is being prepared.",
+    "why": "On-demand invocation keeps a task-specific workflow out of everyday context."
    },
    {
-    "t": "A skill needs a matching entry in CLAUDE.md before it can be invoked at all.",
-    "why": "No registration is needed. A SKILL.md in `.claude/skills/<name>/` is enough."
+    "t": "Put the spelling rule in a skill so Claude invokes it when writing prose.",
+    "why": "A skill may not be invoked, so the rule would not apply every time."
    },
    {
-    "t": "A skill suits a task-specific workflow, such as a release checklist.",
-    "why": "On-demand invocation keeps niche procedures out of everyday context."
+    "t": "Put the spelling rule in `CLAUDE.md` so it applies in every session.",
+    "why": "Always-loaded memory is the right home for a universal standard."
    },
    {
-    "t": "CLAUDE.md is read only when a matching slash command is typed.",
-    "why": "CLAUDE.md is loaded automatically, not on a command."
+    "t": "Put the spelling rule in a `.claude/commands/` file that developers run each morning.",
+    "why": "Commands are manual, so the rule applies only when someone remembers to run it."
    }
   ],
   "answer": [
@@ -393,7 +400,8 @@
   ],
   "explain": "Skills are on-demand for task-specific workflows. CLAUDE.md is always loaded for universal standards.",
   "verify": false,
-  "source": "F guide 3.2"
+  "source": "F guide 3.2",
+  "decider": "Rarely used workflow versus always-on rule. Putting the checklist in CLAUDE.md would also make it available, but it costs context in every session for a twice-monthly task."
  },
  {
   "id": "F3.3-61",
@@ -403,7 +411,7 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "Test conventions should load only while editing test files. Which edit to the frontmatter achieves that?",
+  "stem": "Test conventions must load only when Claude works on test files, which sit in many folders across the repo. Which change to this rules file achieves that?",
   "artifact": {
    "lang": "markdown",
    "title": ".claude/rules/react-tests.md",
@@ -411,28 +419,29 @@
   },
   "options": [
    {
+    "t": "Rename `globs:` to `applyTo:`",
+    "why": "That key is used by other tools' instruction files. Claude Code does not read it as a scope."
+   },
+   {
     "t": "Rename `globs:` to `paths:`",
     "why": "`paths:` is the frontmatter key that holds glob patterns for conditional loading."
    },
    {
-    "t": "Rename `globs:` to `applies_to:`",
-    "why": "Invented key. Claude Code would not recognise it as a scope."
+    "t": "Keep `globs:` and add `alwaysApply: false`",
+    "why": "Both keys come from other tools. Claude Code ignores them, so the file loads unconditionally."
    },
    {
-    "t": "Add `conditional: true` below the `globs:` line",
-    "why": "Invented key. A flag cannot supply the missing `paths:` field."
-   },
-   {
-    "t": "Move the pattern into a `# Scope` heading in the body",
-    "why": "Body text is just instructions. Scoping comes from frontmatter."
+    "t": "Move the file to `src/CLAUDE.md` and delete the frontmatter",
+    "why": "A real file, but it is directory-bound and cannot cover test files spread across many folders."
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "Path-scoped rules use YAML frontmatter with a `paths:` list of globs.",
   "verify": false,
-  "source": "F guide 3.3"
+  "source": "F guide 3.3",
+  "decider": "Exact key Claude Code reads. `globs:` looks right because other tools use it, but Claude Code does not recognise it as a scope."
  },
  {
   "id": "F3.3-62",
@@ -442,19 +451,19 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "Which frontmatter makes a `.claude/rules/` file load only when Terraform files are being edited?",
+  "stem": "A rules file under `.claude/rules/` must load only while files under `terraform/` are being edited. Which frontmatter does Claude Code read for that?",
   "options": [
    {
-    "t": "`match: terraform/**/*`",
-    "why": "Invented key."
+    "t": "`globs: [\"terraform/**/*\"]`",
+    "why": "Used by other tools. Claude Code does not read it, so the rule would not be scoped."
    },
    {
-    "t": "`files: terraform/**/*`",
-    "why": "Invented key."
+    "t": "`path: \"terraform/\"`",
+    "why": "A near-miss name. The key is plural and takes glob patterns."
    },
    {
-    "t": "`when: editing(\"terraform\")`",
-    "why": "Invented expression syntax. Rules use globs, not functions."
+    "t": "`applyTo: \"terraform/**\"`",
+    "why": "Belongs to another tool's instruction files and is ignored here."
    },
    {
     "t": "`paths: [\"terraform/**/*\"]`",
@@ -466,7 +475,8 @@
   ],
   "explain": "Use `paths:` with globs, for example `paths: [\"terraform/**/*\"]`.",
   "verify": false,
-  "source": "F guide 3.3"
+  "source": "F guide 3.3",
+  "decider": "Exact key Claude Code reads. `globs:` would also express the same pattern, but it is a different tool's key and is ignored."
  },
  {
   "id": "F3.3-63",
@@ -476,31 +486,32 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "Test files sit next to source files in about 40 folders. How do you load test conventions only when working on test files?",
+  "stem": "Test files sit next to source files in about 40 folders. Test conventions must apply automatically, only when tests are being edited, and be maintained in one place. What is the best approach?",
   "options": [
    {
     "t": "Put a CLAUDE.md in each of the 40 folders",
-    "why": "Heavy to maintain, and it also loads for non-test files in those folders."
+    "why": "Works per folder, but it is 40 files to maintain and it also loads for non-test files in those folders."
+   },
+   {
+    "t": "Add a root CLAUDE.md that `@`-imports a test-conventions file",
+    "why": "The import keeps the text modular but still loads it in every session, test work or not."
    },
    {
     "t": "Add a rules file with `paths: [\"**/*.test.tsx\"]`",
     "why": "One glob file covers tests wherever they sit and loads only when they are edited."
    },
    {
-    "t": "Add a root CLAUDE.md note saying it applies to test files",
-    "why": "Root CLAUDE.md is always loaded, so tokens are spent on every task."
-   },
-   {
-    "t": "Create a `/test-style` command and ask people to run it",
-    "why": "Commands are manual. Developers will forget, and the rules will not load."
+    "t": "Create a skill whose description says it covers test conventions",
+    "why": "A skill is invoked on demand, so loading is not automatic and may be skipped."
    }
   ],
   "answer": [
-   1
+   2
   ],
   "explain": "Use path-scoped rules when conventions follow file type across many directories.",
   "verify": false,
-  "source": "F guide 3.3"
+  "source": "F guide 3.3",
+  "decider": "Automatic, conditional, one place. Per-folder CLAUDE.md files would also scope by location, but they cannot follow a file type spread across 40 folders without duplication."
  },
  {
   "id": "F3.3-64",
@@ -510,36 +521,37 @@
   "type": "multi",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "Select TWO. Which statements about `paths:` rules are correct?",
+  "stem": "Select TWO. A team lead will adopt path-scoped rules only if they cut context for unrelated tasks and cover test files wherever they live. Which statements about `paths:` rules are correct?",
   "options": [
    {
-    "t": "They load only when editing files that match the glob.",
-    "why": "Conditional activation is the whole point of `paths:`."
+    "t": "They load only for matching files, so unrelated tasks carry less context.",
+    "why": "Conditional activation is the point of `paths:`."
    },
    {
-    "t": "They are loaded at startup like CLAUDE.md, with the globs used only for display.",
-    "why": "Globs control loading. They are not display labels."
+    "t": "They must be imported with `@` from a CLAUDE.md before the globs take effect in a session.",
+    "why": "They are discovered from `.claude/rules/` with no import."
    },
    {
-    "t": "They reduce irrelevant context and token usage for unrelated tasks.",
-    "why": "Rules that do not match are not loaded, so fewer tokens are used."
+    "t": "They apply only to files inside the folder that holds the rules file itself.",
+    "why": "That is directory-level CLAUDE.md behaviour. Rules globs match paths anywhere in the repo."
    },
    {
-    "t": "They only work if every matching folder also has its own CLAUDE.md.",
-    "why": "Path rules need no CLAUDE.md in the folders."
+    "t": "They take precedence over any conflicting instruction in the root CLAUDE.md.",
+    "why": "No override mechanism exists. Both sets of instructions are in context."
    },
    {
-    "t": "They can match only whole directories, never file extensions.",
-    "why": "Globs such as `**/*.test.tsx` match by extension anywhere."
+    "t": "One pattern like `**/*.test.tsx` covers matching files anywhere.",
+    "why": "Globs match by file type regardless of location."
    }
   ],
   "answer": [
    0,
-   2
+   4
   ],
-  "explain": "Path-scoped rules load on matching edits only, saving context and tokens.",
+  "explain": "Path-scoped rules load on matching files only, and one glob can cover a file type across the whole repo.",
   "verify": false,
-  "source": "F guide 3.3"
+  "source": "F guide 3.3",
+  "decider": "Conditional load plus repo-wide matching. Directory-level CLAUDE.md files would also scope conventions, but they are tied to one folder and cannot follow a file type."
  },
  {
   "id": "F3.3-65",
@@ -599,23 +611,23 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "While mapping a legacy module, your main chat fills with search results and file contents. How does the Explore subagent help?",
+  "stem": "While mapping a legacy module, search results and file contents keep filling your main chat. You want exploration to continue without adding more output to it. How does the Explore subagent help?",
   "options": [
    {
-    "t": "It edits files on parallel branches while you review",
-    "why": "Explore is for discovery, not parallel editing."
+    "t": "It switches the session into plan mode so nothing is edited during discovery",
+    "why": "Plan mode blocks edits, but its search output still lands in the main conversation."
    },
    {
-    "t": "It caches file reads on disk so later sessions skip exploring",
-    "why": "No such cache. Context is per session."
+    "t": "It compacts the main conversation automatically whenever it nears its limit",
+    "why": "Automatic compaction is a separate feature and happens after the context has filled."
    },
    {
     "t": "It runs discovery in its own context and returns a summary",
     "why": "Verbose output stays in the subagent. Only the summary reaches the main conversation."
    },
    {
-    "t": "It disables Grep and Read in the main session",
-    "why": "Tools are not disabled. Discovery is delegated."
+    "t": "It writes its discovery notes into CLAUDE.md for later sessions",
+    "why": "Explore does not edit memory files. Its findings return to the current conversation."
    }
   ],
   "answer": [
@@ -623,7 +635,8 @@
   ],
   "explain": "The Explore subagent isolates verbose discovery and returns summaries to preserve main-session context.",
   "verify": false,
-  "source": "F guide 3.4"
+  "source": "F guide 3.4",
+  "decider": "Keep the main context small. Plan mode would also make exploration safe, but its exploratory output still accumulates in the main chat."
  },
  {
   "id": "F3.4-67",
@@ -633,31 +646,32 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "You must split a monolith into three microservices, and there are two viable designs with different infrastructure needs. What is the best opening move?",
+  "stem": "You must split a monolith into three microservices. The change touches dozens of files, and there are two viable designs with different infrastructure needs. What is the best opening move?",
   "options": [
    {
     "t": "Start in direct execution and switch to plan mode if problems appear",
-    "why": "Rework is costly once changes span many files."
+    "why": "The complexity is already stated, so waiting for problems means costly rework."
    },
    {
-    "t": "Enter plan mode to explore and design before changing any code",
-    "why": "Plan mode suits architectural decisions and multi-file changes."
+    "t": "Use the Explore subagent to read the codebase, then start implementing",
+    "why": "Explore finds facts but does not compare the two designs before changes begin."
    },
    {
     "t": "Migrate one service directly and generalise from it",
     "why": "Locks in one design before the alternatives are compared."
    },
    {
-    "t": "Loop `claude -p` over every folder with the same prompt",
-    "why": "Non-interactive loops cannot weigh an architectural choice."
+    "t": "Enter plan mode to explore and design before changing any code",
+    "why": "Plan mode suits architectural decisions and multi-file changes."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Plan mode fits large-scale, multi-file work with several valid approaches.",
   "verify": false,
-  "source": "F guide 3.4"
+  "source": "F guide 3.4",
+  "decider": "Architectural choice across many files. Starting directly would also work for simple changes, but here the complexity is already known, so rework risk outweighs the speed."
  },
  {
   "id": "F3.4-68",
@@ -667,31 +681,32 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "A stack trace shows `parseDate()` in one file lacks a null check. What is the proportionate approach?",
+  "stem": "A stack trace points at `parseDate()` in one file, where a null check is missing. You want the quickest safe route to a fix. What is the proportionate approach?",
   "options": [
    {
-    "t": "Direct execution of the fix with a test",
-    "why": "Well-scoped single-file change, so planning adds overhead."
+    "t": "Plan mode with a full repository exploration first",
+    "why": "Safe, but exploration and planning are overhead for a one-function fix with a known cause."
    },
    {
-    "t": "Plan mode with a full repository exploration first",
-    "why": "Overkill for a clear one-function fix."
+    "t": "Direct execution of the fix, with a test",
+    "why": "Well-scoped single-file change with a clear cause, so planning adds overhead."
    },
    {
     "t": "Use the Explore subagent to map every caller in the codebase",
-    "why": "Not needed to add one null check."
+    "why": "Caller mapping is not needed to add one null check."
    },
    {
-    "t": "Write a design document and wait for review before editing",
-    "why": "Disproportionate to the change."
+    "t": "Run an interview session about null handling before editing",
+    "why": "The interview pattern suits unfamiliar domains. This cause and fix are already clear."
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "Use direct execution for simple, well-scoped changes with a clear cause.",
   "verify": false,
-  "source": "F guide 3.4"
+  "source": "F guide 3.4",
+  "decider": "Proportionate to clear scope. Plan mode would also produce a safe fix, but planning overhead is not justified for one clear function."
  },
  {
   "id": "F3.4-69",
@@ -701,36 +716,37 @@
   "type": "multi",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "Select TWO. Which tasks are best started in plan mode?",
+  "stem": "Select TWO. Which tasks justify starting in plan mode because their scope or approach is not yet settled?",
   "options": [
    {
-    "t": "Add a date validation conditional to one function in a file",
+    "t": "Add a date validation conditional to one function in an existing file",
     "why": "Small and well-scoped, so direct execution."
    },
    {
-    "t": "Restructure a monolith into services",
-    "why": "Architectural and multi-file, a classic plan-mode case."
+    "t": "Migrate a library used in 45+ files to a new major version",
+    "why": "Wide multi-file impact where an approach must be chosen first, a classic plan-mode case."
    },
    {
-    "t": "Fix a typo in a README heading",
-    "why": "Trivial, no planning needed."
+    "t": "Fix a bug whose stack trace names one line in one file with a clear cause",
+    "why": "Clear cause and scope, so direct execution."
    },
    {
-    "t": "Pick between two infrastructure-heavy designs",
-    "why": "Several valid approaches with consequences, so design first."
+    "t": "Pick between two infrastructure-heavy integration designs",
+    "why": "Several valid approaches with real consequences, so design before editing."
    },
    {
-    "t": "Rename a local variable in one file",
-    "why": "Trivial and contained, so direct."
+    "t": "Rename a helper and update its three callers in the same module file",
+    "why": "Contained and mechanical, so direct execution."
    }
   ],
   "answer": [
    1,
    3
   ],
-  "explain": "Plan mode suits architectural decisions, several valid approaches and multi-file changes.",
+  "explain": "Plan mode suits architectural decisions, several valid approaches and wide multi-file changes.",
   "verify": false,
-  "source": "F guide 3.4"
+  "source": "F guide 3.4",
+  "decider": "Unsettled scope or approach. A small contained rename might also benefit from a plan, but a clear scope means direct execution is quicker with no rework risk."
  },
  {
   "id": "F3.4-70",
@@ -740,23 +756,23 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "A multi-phase task nearly fills the main session with discovery output. What best prevents that next time?",
+  "stem": "A multi-phase task nearly fills the main session with discovery output, and later phases still need the earlier findings. What best prevents that next time, rather than cleaning up afterwards?",
   "options": [
    {
-    "t": "Run `/compact` at the end of each phase",
-    "why": "Compacting is reactive. The output has already filled context."
+    "t": "Run `/compact` at the end of each phase to shrink context",
+    "why": "Compacting is reactive. The output has already filled the context by then."
    },
    {
-    "t": "Run `/memory` before each phase to clear old output",
-    "why": "`/memory` shows loaded memory files. It does not clear output."
+    "t": "Run `/clear` between phases and start each one fresh",
+    "why": "Prevents buildup but throws away the findings the later phases need."
    },
    {
-    "t": "Add `max_context: 50%` to CLAUDE.md",
-    "why": "Invented setting. CLAUDE.md has no such key."
+    "t": "Run each phase in plan mode before moving on",
+    "why": "Plan mode restricts edits. Exploration output still accumulates in the main context."
    },
    {
     "t": "Delegate discovery phases to the Explore subagent",
-    "why": "Only summaries return, so the main context is preserved."
+    "why": "Only summaries return, so the main context is preserved and findings carry forward."
    }
   ],
   "answer": [
@@ -764,7 +780,8 @@
   ],
   "explain": "Delegate verbose discovery to the Explore subagent so only summaries enter the main conversation.",
   "verify": false,
-  "source": "F guide 3.4"
+  "source": "F guide 3.4",
+  "decider": "Prevention that keeps findings. `/compact` would also shrink the context, but only after the output has already filled it."
  },
  {
   "id": "F3.5-71",
@@ -774,31 +791,32 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "Your prose description of a log-format conversion is read differently on each run. What is the most effective fix?",
+  "stem": "Your prose description of a log-format conversion is interpreted differently on each run. Which change most effectively fixes the inconsistency?",
   "options": [
    {
+    "t": "Rewrite the description with more detailed step-by-step rules",
+    "why": "Longer prose can still be read several ways, which is the existing problem."
+   },
+   {
+    "t": "Ask Claude to restate its understanding before it starts",
+    "why": "The restatement is still prose-based, so a wrong reading can be confirmed with confidence."
+   },
+   {
+    "t": "Run the conversion once in plan mode and approve the plan",
+    "why": "The plan is another prose interpretation. It does not pin down the exact output format."
+   },
+   {
     "t": "Add two or three concrete input and output examples",
-    "why": "Examples remove ambiguity that prose leaves open."
-   },
-   {
-    "t": "Rewrite the prose in more detail, in capital letters",
-    "why": "More prose can still be interpreted several ways."
-   },
-   {
-    "t": "Start Claude Code with `--deterministic`",
-    "why": "Invented flag."
-   },
-   {
-    "t": "Ask Claude at the end to confirm it understood",
-    "why": "Confirmation does not fix an ambiguous description."
+    "why": "Examples remove the ambiguity that prose leaves open."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Concrete input and output examples beat prose when descriptions produce inconsistent results.",
   "verify": false,
-  "source": "F guide 3.5"
+  "source": "F guide 3.5",
+  "decider": "Interpretation varies on prose. More detailed prose would also add clarity, but prose is exactly what is being read inconsistently."
  },
  {
   "id": "F3.5-72",
@@ -808,19 +826,19 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "You are adding a new pricing module with tricky edge cases. Which workflow uses test-driven iteration?",
+  "stem": "You are adding a pricing module with tricky edge cases, and you want concrete, runnable targets to iterate against. Which workflow fits?",
   "options": [
    {
     "t": "Implement first, then ask Claude to write tests that pass",
-    "why": "Tests written after code tend to mirror it rather than the requirements."
+    "why": "Tests written after the code tend to mirror it rather than the requirements."
    },
    {
-    "t": "Describe the edge cases once, then review the finished code",
-    "why": "No feedback loop to catch misses."
+    "t": "Give example inputs and outputs for each edge case, then review the code by eye",
+    "why": "Clarifies intent, but nothing runs to show which edge cases the code still misses."
    },
    {
     "t": "Write the tests first, then share failures with Claude and iterate",
-    "why": "Failing tests give concrete targets to improve against."
+    "why": "Failing tests give concrete targets to iterate against."
    },
    {
     "t": "Ask Claude to self-review the code after each change",
@@ -832,7 +850,8 @@
   ],
   "explain": "Write tests covering behaviour and edge cases first, then iterate by sharing failures.",
   "verify": false,
-  "source": "F guide 3.5"
+  "source": "F guide 3.5",
+  "decider": "Executable feedback loop. Describing edge cases with examples would also clarify intent, but nothing runs to show which ones the code still gets wrong."
  },
  {
   "id": "F3.5-73",
@@ -842,31 +861,32 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "You must design cache invalidation in a domain you barely know. Which approach surfaces considerations you have not thought of?",
+  "stem": "You must design cache invalidation in a domain you barely know. You cannot yet write tests or examples because you do not know the failure modes. Which approach surfaces considerations you have not thought of?",
   "options": [
+   {
+    "t": "Use plan mode to explore the codebase and propose a design",
+    "why": "Surfaces code facts, but not domain considerations that neither you nor the code state."
+   },
    {
     "t": "Ask Claude to interview you with questions before it implements",
     "why": "The interview pattern exposes unconsidered failure modes and trade-offs."
    },
    {
-    "t": "Ask Claude to implement the first idea and revise afterwards",
-    "why": "Unknown unknowns surface late, as rework."
+    "t": "Give Claude two input and output examples of the behaviour you expect",
+    "why": "You would be specifying only cases you already know about."
    },
    {
-    "t": "Give Claude a long list of your assumptions and ask for code",
-    "why": "Assumptions you already hold limit what gets examined."
-   },
-   {
-    "t": "Run the task with `--ask-questions` so Claude prompts you",
-    "why": "Invented flag. Prompt Claude to interview you instead."
+    "t": "Implement the first idea, then iterate on whatever tests fail",
+    "why": "Unknown failure modes surface late, as rework."
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "The interview pattern has Claude ask questions first, surfacing design considerations before implementation.",
   "verify": false,
-  "source": "F guide 3.5"
+  "source": "F guide 3.5",
+  "decider": "You cannot specify what you do not know. Plan mode would also help, but it explores existing code rather than questioning you about requirements you have not considered."
  },
  {
   "id": "F3.5-74",
@@ -876,36 +896,37 @@
   "type": "multi",
   "difficulty": 3,
   "kind": "fact",
-  "stem": "Select TWO. Claude Code has several problems to fix. Which handling is correct?",
+  "stem": "Select TWO. Claude Code's output has five issues. Issues 1 and 2 interact: fixing the date parsing changes the timezone handling. Issues 3, 4 and 5 are unrelated to each other and to 1 and 2. Which handling is correct?",
   "options": [
    {
-    "t": "Send interacting problems together in one detailed message.",
-    "why": "When fixes affect each other, Claude needs the whole picture."
+    "t": "Send all five issues in one message so Claude sees everything.",
+    "why": "Bundling independent issues dilutes focus and complicates review."
    },
    {
-    "t": "Fix independent problems one at a time in separate messages.",
-    "why": "Independent issues can be iterated sequentially without interference."
+    "t": "Send issues 1 and 2 together in one message that explains how they interact.",
+    "why": "Interacting fixes need the whole picture at once."
    },
    {
-    "t": "Always send every problem in one message, interacting or not.",
-    "why": "Bundling unrelated issues dilutes focus and complicates review."
-   },
-   {
-    "t": "Always fix one problem per message, even when fixes interact.",
+    "t": "Fix issue 1 in one message and issue 2 in the next, to keep each change small.",
     "why": "Interacting fixes done separately can undo each other."
    },
    {
-    "t": "Run each problem in `claude -p` and merge the results by hand.",
-    "why": "Separate runs cannot see how the fixes interact."
+    "t": "Work through issues 3, 4 and 5 one message at a time.",
+    "why": "Independent issues can be iterated sequentially without interference."
+   },
+   {
+    "t": "Send issues 3, 4 and 5 together, and handle issues 1 and 2 in separate messages.",
+    "why": "Gets both groups the wrong way round."
    }
   ],
   "answer": [
-   0,
-   1
+   1,
+   3
   ],
   "explain": "Batch interacting problems into one message. Handle independent ones sequentially.",
   "verify": false,
-  "source": "F guide 3.5"
+  "source": "F guide 3.5",
+  "decider": "Interacting versus independent. Sending all five at once would also be efficient, but it dilutes focus on the independent issues."
  },
  {
   "id": "F3.5-75",
@@ -915,19 +936,19 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "Yesterday you ran a named investigation session, `auth-refactor`. Which command continues that specific session?",
+  "stem": "Yesterday you ran a named investigation session, `auth-refactor`. Since then you have started two other sessions. Which command continues that specific session?",
   "options": [
    {
-    "t": "`claude --reopen auth-refactor`",
-    "why": "Invented flag."
+    "t": "`claude --continue`",
+    "why": "Real, but it resumes the most recent conversation, which is not `auth-refactor`."
    },
    {
-    "t": "`claude --load-session auth-refactor`",
-    "why": "Invented flag."
+    "t": "`claude --session-id auth-refactor`",
+    "why": "Real flag, but it sets the ID for a new session and expects a UUID, not a name."
    },
    {
-    "t": "`claude --recall auth-refactor`",
-    "why": "Invented flag."
+    "t": "`claude --restore auth-refactor`",
+    "why": "Not a Claude Code flag."
    },
    {
     "t": "`claude --resume auth-refactor`",
@@ -938,8 +959,9 @@
    3
   ],
   "explain": "Use `--resume <session-name>` to continue a named session. Tell it which files changed since.",
-  "verify": false,
-  "source": "F guide 3.5"
+  "verify": true,
+  "source": "F guide 3.5",
+  "decider": "Specific named session. `--continue` would also reopen a past conversation, but it picks the most recent one, not the one you named."
  },
  {
   "id": "F3.6-76",
@@ -949,7 +971,7 @@
   "type": "single",
   "difficulty": 1,
   "kind": "fact",
-  "stem": "This CI step hangs until the runner times out. What fixes it?",
+  "stem": "The job log ends at an interactive prompt and this CI step runs until the runner times out. Which change fixes it?",
   "artifact": {
    "lang": "yaml",
    "title": ".github/workflows/review.yml",
@@ -958,27 +980,28 @@
   "options": [
    {
     "t": "Add the `--headless` flag",
-    "why": "Invented flag."
+    "why": "Not a Claude Code flag."
+   },
+   {
+    "t": "Add `--output-format json`",
+    "why": "Real, but it only changes the output format. The session would still wait for input."
+   },
+   {
+    "t": "Add `--dangerously-skip-permissions`",
+    "why": "Real, but it only skips permission prompts. The command would still start an interactive session."
    },
    {
     "t": "Add the `-p` flag (`--print`)",
     "why": "`-p` runs the prompt, prints the result and exits instead of waiting for input."
-   },
-   {
-    "t": "Add the `--ci` flag",
-    "why": "Invented flag."
-   },
-   {
-    "t": "Add the `--non-interactive` flag",
-    "why": "Invented flag. The documented option is `-p` / `--print`."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Use `-p` / `--print` in pipelines to avoid interactive hangs.",
   "verify": false,
-  "source": "F guide 3.6"
+  "source": "F guide 3.6",
+  "decider": "Non-interactive run. Skipping permissions would also stop approval prompts, but the command would still launch an interactive session and wait."
  },
  {
   "id": "F3.6-77",
@@ -1038,31 +1061,32 @@
   "type": "single",
   "difficulty": 2,
   "kind": "fact",
-  "stem": "CI-run Claude Code generates low-value tests and ignores your fixtures. What is the standard way to supply that context?",
+  "stem": "CI-run Claude Code generates low-value tests and ignores your fixtures. The same standards should also guide developers' local sessions and stay versioned with the code. Where should they live?",
   "options": [
    {
-    "t": "Document testing standards and fixtures in the repo's CLAUDE.md",
-    "why": "CLAUDE.md gives CI-invoked Claude Code project context."
+    "t": "In the prompt string of each CI invocation",
+    "why": "Works for CI, but local sessions do not get it and it is duplicated across workflows."
    },
    {
-    "t": "Add a `--context-file tests.md` flag to the CI command",
-    "why": "Invented flag."
+    "t": "In the repo's CLAUDE.md",
+    "why": "CLAUDE.md gives project context to CI-invoked and local Claude Code alike, and it is versioned."
    },
    {
-    "t": "Put the standards in `.claude/ci.json`",
-    "why": "Invented file. Claude Code does not read it."
+    "t": "In a `--append-system-prompt` value in the CI command",
+    "why": "A real flag, but it applies only to that CI command, not to local sessions."
    },
    {
-    "t": "Export `CLAUDE_CI_CONTEXT` in the runner environment",
-    "why": "Invented variable."
+    "t": "In `~/.claude/CLAUDE.md` on the CI runner image",
+    "why": "User-level memory on one machine is neither versioned nor shared with developers."
    }
   ],
   "answer": [
-   0
+   1
   ],
-  "explain": "CLAUDE.md supplies testing standards, fixtures and review criteria to CI runs.",
+  "explain": "CLAUDE.md supplies testing standards, fixtures and review criteria to CI runs and local sessions.",
   "verify": false,
-  "source": "F guide 3.6"
+  "source": "F guide 3.6",
+  "decider": "Shared and versioned. Putting the standards in the CI prompt would also fix the CI output, but local sessions would not get them."
  },
  {
   "id": "F3.6-79",
@@ -1072,36 +1096,37 @@
   "type": "multi",
   "difficulty": 3,
   "kind": "fact",
-  "stem": "Select TWO. A pipeline posts Claude's findings as inline PR comments. Which practices are right?",
+  "stem": "Select TWO. A pipeline posts Claude's findings as inline PR comments. Findings must parse automatically, and earlier commits' comments must not be repeated. Which practices are right?",
   "options": [
    {
+    "t": "Ask in the prompt for JSON with `file`, `line` and `message` keys.",
+    "why": "Prompt-requested structure usually parses, but it is not guaranteed."
+   },
+   {
     "t": "Use `--output-format json` with `--json-schema` for findings.",
-    "why": "Machine-readable findings can be posted automatically."
+    "why": "The schema enforces the field structure, so findings parse reliably."
    },
    {
-    "t": "Re-run with an identical prompt on each commit and post all results.",
-    "why": "Duplicate comments for already-reported issues."
+    "t": "Use `--output-format json` alone to guarantee the field structure.",
+    "why": "It gives a JSON envelope. Only a schema enforces which fields appear."
    },
    {
-    "t": "Rely on `--output-format json` alone to guarantee a field structure.",
-    "why": "Format is not structure. A schema is what enforces fields."
+    "t": "Pass prior findings on re-runs and ask for only new or unaddressed issues.",
+    "why": "Stops duplicates after new commits."
    },
    {
-    "t": "Pass prior findings on re-runs and ask for only new issues.",
-    "why": "Avoids duplicates after new commits."
-   },
-   {
-    "t": "Have the same session that wrote the code also review the PR.",
-    "why": "An independent instance is better, as it lacks the author's reasoning context."
+    "t": "Re-run the full review each commit and filter duplicates by line number.",
+    "why": "Line numbers shift after new commits, so the filter misses or wrongly drops findings."
    }
   ],
   "answer": [
-   0,
+   1,
    3
   ],
   "explain": "Combine JSON output with a schema, and include prior findings on re-runs to avoid duplicates.",
   "verify": false,
-  "source": "F guide 3.6"
+  "source": "F guide 3.6",
+  "decider": "Guaranteed structure and no repeats. A prompt-requested JSON shape would also usually parse, but only a schema guarantees it."
  },
  {
   "id": "F3.6-80",
@@ -1114,27 +1139,28 @@
   "stem": "Claude generates code in one CI step. Which setup gives the most effective review of that code?",
   "options": [
    {
-    "t": "An independent Claude instance reviews the diff in a fresh session",
-    "why": "No prior reasoning, so it is less likely to defend its own choices."
-   },
-   {
     "t": "The same session reviews its own output with a stricter prompt",
     "why": "It keeps its earlier reasoning and tends to confirm it."
    },
    {
-    "t": "The same session reviews with `--output-format json` enabled",
-    "why": "Output format does not change reviewer independence."
+    "t": "The same session reviews with extended thinking enabled",
+    "why": "Deeper reasoning, but the author's assumptions are still in context."
    },
    {
-    "t": "The same session reviews, with a second pass asked to find flaws",
-    "why": "Still shares the original context and biases."
+    "t": "A second instance that is given the generating session's full transcript",
+    "why": "It inherits the author's reasoning, so it is no longer independent."
+   },
+   {
+    "t": "An independent Claude instance reviews the diff in a fresh session",
+    "why": "No prior reasoning, so it is less likely to defend the author's choices."
    }
   ],
   "answer": [
-   0
+   3
   ],
-  "explain": "Review is more effective from an independent instance than the session that wrote the code.",
+  "explain": "Review is more effective from an independent instance than from the session that wrote the code.",
   "verify": false,
-  "source": "F guide 3.6"
+  "source": "F guide 3.6",
+  "decider": "Independence from the author's reasoning. Extended thinking would also deepen the review, but the same session still holds the author's assumptions."
  }
 ]

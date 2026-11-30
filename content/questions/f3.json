@@ -6,7 +6,7 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 2,
-  "stem": "A new developer joins your team and runs Claude Code in the shared repo. Claude ignores the team's naming and error-handling conventions that everyone else gets automatically. You inspect the senior developer's setup.",
+  "stem": "A new developer joins your team and runs Claude Code in the shared repo. Claude ignores the naming and error-handling conventions that everyone else gets. The conventions apply across the whole repo (`src/`, `scripts/`, `tools/`), and the fix must not rely on any per-person setup. You inspect the senior developer's setup.",
   "artifact": {
    "lang": "text",
    "title": "senior dev's machine vs new dev's machine",
@@ -14,26 +14,27 @@
   },
   "options": [
    {
-    "t": "Move the conventions into the repository's root `CLAUDE.md` (or `.claude/CLAUDE.md`) and commit it, so every clone loads them.",
-    "why": "Project-level files travel with the repo through version control, so every teammate gets the same instructions on clone or pull."
+    "t": "Add a CLAUDE.md inside `src/` with the naming and error-handling conventions and commit it.",
+    "why": "It is shared through version control, but it only loads when Claude works under `src/`. The stated conventions cover `scripts/` and `tools/` as well, so those areas stay uncovered."
    },
    {
-    "t": "Ask each new joiner to copy the senior developer's `~/.claude/CLAUDE.md` into their own home directory during onboarding.",
-    "why": "This works once but is a manual step that drifts. It leaves the team standard dependent on personal files instead of version control."
+    "t": "Move the conventions into the root `CLAUDE.md` (or `.claude/CLAUDE.md`) and commit it.",
+    "why": "Project-level files travel with the repo, so every teammate gets the same instructions on clone or pull, whichever folder they work in."
    },
    {
-    "t": "Add a `conventions` entry to `.claude/config.json` so Claude Code reads it for every user in the repo.",
-    "why": "`.claude/config.json` is not a Claude Code configuration mechanism, so nothing would load from it."
+    "t": "Add a team onboarding script that copies a canonical `~/.claude/CLAUDE.md` into each new developer's home directory.",
+    "why": "This works for new joiners, but it is per-machine setup that drifts from the repo and misses anyone who skips the script. The requirement is no per-person setup."
    },
    {
-    "t": "Paste the conventions into the first prompt of every session so they stay at the top of the conversation.",
-    "why": "This repeats effort each session and relies on memory. A project CLAUDE.md loads the same content automatically."
+    "t": "Create a `/conventions` command in `.claude/commands/` and ask developers to run it at the start of each session.",
+    "why": "Commands are on demand, so Claude only follows the conventions when someone remembers to run it. The requirement is automatic loading."
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "`~/.claude/CLAUDE.md` is user-level and never shared through version control. Team-wide instructions belong in project-level CLAUDE.md.",
+  "decider": "Shared via version control with no per-person setup. A `src/` CLAUDE.md would also be shared, but it leaves the scripts and tools folders without the conventions.",
   "pro": "At Professional level, the same idea extends to managed settings and plugins for distributing configuration across an organisation.",
   "verify": false,
   "source": "F guide 3.1"
@@ -45,29 +46,30 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 2,
-  "stem": "Two developers on the same branch report that Claude follows the testing standards for one of them but not the other. Both use the same prompt. What is the most direct first diagnostic step?",
+  "stem": "Two developers on the same branch and commit report that Claude follows the testing standards for one of them but not the other. Both use the same prompt. What is the most direct first diagnostic step?",
   "options": [
    {
-    "t": "Increase the context window on the failing developer's session so the standards are not truncated.",
-    "why": "Nothing says the standards were truncated. Instructions that are not loaded cannot be fixed by more context."
+    "t": "Review `git log` for recent changes to the project `CLAUDE.md` on that branch.",
+    "why": "Both developers are on the same commit, so the committed file is identical. The difference must be in what each session loaded, which git history cannot show."
    },
    {
-    "t": "Run `/memory` in each developer's session and compare which memory files were loaded.",
-    "why": "`/memory` lists the CLAUDE.md files loaded in the current session, which exposes a missing or extra user-level or project-level file immediately."
+    "t": "Re-clone the repo for the failing developer and retest the same prompt.",
+    "why": "This might hide the problem, but it is slow and destroys the evidence of what was loaded, so you never learn the cause."
    },
    {
     "t": "Run `/compact` in the failing session to condense earlier messages and re-surface the standards.",
     "why": "Compaction summarises the conversation. It does not load a CLAUDE.md file that was never read."
    },
    {
-    "t": "Rewrite the standards in the prompt using stronger, all-caps wording and re-run both sessions.",
-    "why": "Emphasis does not help if the file never loaded. Verify what is loaded before changing wording."
+    "t": "Run `/memory` in each developer's session and compare which memory files were loaded.",
+    "why": "`/memory` lists the CLAUDE.md files loaded in the current session, so a missing or extra user-level or project-level file shows up immediately."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Inconsistent behaviour across sessions or people usually means different memory files were loaded. Use `/memory` to verify what is in play.",
+  "decider": "Cheapest first diagnostic that shows what each session actually loaded. Checking git history would also be quick, but both developers share the same commit so it cannot explain the difference.",
   "verify": false,
   "source": "F guide 3.1"
  },
@@ -78,7 +80,7 @@
   "scenario": "S4",
   "type": "single",
   "difficulty": 3,
-  "stem": "Your monorepo has `packages/billing` and `packages/search`. Each team owns its own standards files under `docs/standards/`. The root `CLAUDE.md` currently imports all of them, and billing developers report Claude citing search-indexing rules. Which restructure fits best?",
+  "stem": "Your monorepo has `packages/billing` and `packages/search`. Each team owns its own standards files under `docs/standards/`, which other documents link to as the single source of truth. The root `CLAUDE.md` currently imports all of them, and billing developers report Claude citing search-indexing rules. Which restructure fits best?",
   "artifact": {
    "lang": "markdown",
    "title": "packages/billing/CLAUDE.md (target state)",
@@ -86,26 +88,27 @@
   },
   "options": [
    {
-    "t": "Keep one root `CLAUDE.md` and add a sentence telling Claude to ignore standards for other packages.",
-    "why": "Instructions to ignore still load every file into context, which wastes tokens and risks leakage. Selective loading is the fix."
-   },
-   {
-    "t": "Delete the standards files and inline a summary of each into the root `CLAUDE.md` under package headings.",
-    "why": "Inlining recreates the monolith and still loads everything. It also loses the single source of truth in the standards files."
+    "t": "Copy the relevant standards text into each package's `CLAUDE.md` and remove the `@import` lines from the root.",
+    "why": "Each package would load only its own rules, but the text is now duplicated and forks from the shared `docs/standards/` files that teams maintain and link to elsewhere."
    },
    {
     "t": "Move imports into each package's `CLAUDE.md`, so each one pulls in only the standards its maintainers need.",
-    "why": "Package-level files with targeted `@import` lines load only the relevant standards when working in that package."
+    "why": "Package-level files with targeted `@import` lines load only the relevant standards when working in that package, and the shared files stay the single source of truth."
+   },
+   {
+    "t": "Keep one root `CLAUDE.md` and add a sentence telling Claude to ignore standards for other packages.",
+    "why": "Every standards file still loads, so tokens are wasted and the ignore instruction is probabilistic. Selective loading is the fix."
    },
    {
     "t": "Create a `.claude/commands/standards.md` command and ask developers to run it before each session.",
-    "why": "Commands are on-demand and manual. Developers will forget, and standards should apply automatically."
+    "why": "Commands are on demand and manual. Developers will forget, and the standards should apply automatically."
    }
   ],
   "answer": [
-   2
+   1
   ],
   "explain": "Use `@import` in each package's CLAUDE.md to include only the standards relevant to that package, chosen by those who know the domain.",
+  "decider": "Selective loading while keeping one source of truth. Copying text into each package would also scope the rules, but it forks the shared standards files that teams own.",
   "verify": false,
   "source": "F guide 3.1"
  },
@@ -116,22 +119,22 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "Your CI review job loads a 900-line root `CLAUDE.md` that mixes testing rules, Terraform conventions, frontend style and deployment steps. Reviews of Python-only PRs now mention Terraform naming. You want to keep conventions maintainable and loaded only where relevant. What do you do?",
+  "stem": "Your CI review job loads a 900-line root `CLAUDE.md` that mixes testing rules, Terraform conventions, frontend style and deployment steps. Reviews of Python-only PRs now mention Terraform naming. You want the conventions kept in the repo, maintainable, and applied only to the files they concern, with no per-PR choices made by the pipeline. What do you do?",
   "options": [
    {
+    "t": "Split it into topic files and `@import` each one from the root `CLAUDE.md`.",
+    "why": "This makes the file modular, but imports load unconditionally, so Terraform rules still reach Python-only reviews."
+   },
+   {
+    "t": "Create one skill per topic and have the CI prompt name the skills the review should use.",
+    "why": "Skills are real and on demand, but the pipeline prompt would have to choose them correctly for every PR, which is manual routing instead of automatic scoping."
+   },
+   {
     "t": "Add a header at the top of the file stating that Terraform rules only apply to `.tf` files.",
-    "why": "The whole file still loads, and applying a header relies on inference. Path-scoped rules enforce the condition."
+    "why": "The whole file still loads, and applying the header relies on Claude's inference. Path-scoped rules enforce the condition."
    },
    {
-    "t": "Move the whole file into `~/.claude/CLAUDE.md` on the CI runner image so it is loaded as user-level preferences on every job.",
-    "why": "User-level files are not shared via version control and are a poor fit for team CI. It also does not reduce irrelevant content."
-   },
-   {
-    "t": "Shorten the file by deleting the least-used sections and rely on developers to remember them.",
-    "why": "Deleting rules loses real conventions. Splitting retains them while limiting when they load."
-   },
-   {
-    "t": "Split it into topic files under `.claude/rules/` (such as `testing.md`, `terraform.md`) with `paths:` globs on each.",
+    "t": "Split it into topic files under `.claude/rules/` with `paths:` globs on each.",
     "why": "Topic-specific rule files replace the monolith, and path scoping stops Terraform rules from loading on Python-only changes."
    }
   ],
@@ -139,6 +142,7 @@
    3
   ],
   "explain": "`.claude/rules/` lets you replace a monolithic CLAUDE.md with focused topic files, and `paths:` makes them conditional.",
+  "decider": "Load only where relevant, deterministically. An `@import` split would also be modular, but imports always load, so the Terraform noise remains.",
   "verify": false,
   "source": "F guide 3.1 + 3.3"
  },
@@ -198,34 +202,35 @@
   "scenario": "S5",
   "type": "multi",
   "difficulty": 3,
-  "stem": "Select TWO. A CI engineer wants the team's review criteria to apply consistently on the pipeline and on every developer laptop. Which statements are true about how to achieve this?",
+  "stem": "Select TWO. A CI engineer wants the team's review criteria to apply automatically to every review, on the pipeline and on every developer laptop, with no per-machine setup. Which approaches achieve this?",
   "options": [
    {
     "t": "Committing the criteria to the project-level CLAUDE.md delivers them to the runner checkout and every developer clone.",
-    "why": "Project-level files live in the repository, so any checkout carries them."
+    "why": "Project-level files live in the repository, so any checkout carries them with no extra setup."
    },
    {
-    "t": "Putting the criteria in `~/.claude/CLAUDE.md` on the engineer's laptop will also apply them on the CI runner.",
-    "why": "The runner has its own home directory. User-level files are not shared via version control or across machines."
+    "t": "Distributing a canonical `~/.claude/CLAUDE.md` to each laptop with a shared script keeps local behaviour aligned with CI.",
+    "why": "This depends on per-machine setup that can drift, and the runner still needs its own copy. The stem requires no per-machine setup."
    },
    {
     "t": "Splitting the criteria into files under `.claude/rules/` and committing them keeps them shareable and modular.",
     "why": "Rules files are part of the repo and can be organised by topic as an alternative to one large file."
    },
    {
-    "t": "A `.claude/config.json` with a `reviewCriteria` key is read by Claude Code at startup on both environments.",
-    "why": "There is no such configuration mechanism in Claude Code."
+    "t": "Putting the criteria in a `.claude/commands/review.md` command that both CI and developers invoke applies them everywhere.",
+    "why": "Commands are shared, but they apply only when invoked. The stem requires the criteria to apply automatically to every review."
    },
    {
-    "t": "Keeping the criteria only in the CI YAML prompt guarantees developers see the same behaviour locally.",
-    "why": "Prompt text in YAML never reaches local sessions, so behaviour will diverge."
+    "t": "Keeping the criteria only in the CI job's prompt text guarantees developers see the same behaviour locally.",
+    "why": "Prompt text in pipeline YAML never reaches local sessions, so behaviour diverges."
    }
   ],
   "answer": [
    0,
    2
   ],
-  "explain": "Shared behaviour needs version-controlled project config, either in CLAUDE.md or in `.claude/rules/` files, never user-level files.",
+  "explain": "Shared behaviour needs version-controlled project config, either in CLAUDE.md or in `.claude/rules/` files. User-level files and on-demand commands do not give automatic, consistent application.",
+  "decider": "Version-controlled project config with no per-machine setup. A shared command is also in the repo, but it applies only when someone invokes it, not automatically.",
   "verify": false,
   "source": "F guide 3.1 + 3.6"
  },
@@ -236,15 +241,15 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 1,
-  "stem": "You wrote a `/standup` command that drafts your daily update from recent commits. Other developers do not want it. Where should the command file live?",
+  "stem": "You wrote a `/standup` command that drafts your daily update from recent commits. Other developers do not want it, and you want it available in every repo you work in. Where should the command file live?",
   "options": [
    {
-    "t": "`~/.claude/commands/` in your home directory",
-    "why": "User-scoped commands are personal and not shared via version control."
+    "t": "`.claude/commands/` in the repository, kept out of version control with a `.gitignore` entry",
+    "why": "This keeps teammates from seeing it, but the command is tied to one repo and one checkout. You want it in every repo you work in."
    },
    {
-    "t": "`.claude/commands/` in the repository",
-    "why": "This is the project-scoped location. Committing it would make the command appear for every teammate."
+    "t": "`~/.claude/commands/` in your home directory",
+    "why": "User-scoped commands are personal, not shared through version control, and available in every project you open."
    },
    {
     "t": "The root `CLAUDE.md`, under a heading named Commands",
@@ -256,9 +261,10 @@
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "Project commands in `.claude/commands/` are shared through version control. Personal commands go in `~/.claude/commands/`.",
+  "decider": "Personal scope across all repos. A gitignored project command would also stay private, but it exists in only one checkout.",
   "verify": false,
   "source": "F guide 3.2 + sample Q4"
  },
@@ -269,7 +275,7 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 2,
-  "stem": "Developers use a `/map-dependencies` skill that scans hundreds of files and prints long listings. After each run the main session is cluttered and later answers get worse. You review the skill file.",
+  "stem": "Developers use a `/map-dependencies` skill that scans hundreds of files and prints long listings. After each run the main session is cluttered and later answers get worse. The team wants the final dependency report but not the intermediate listings in their session. You review the skill file.",
   "artifact": {
    "lang": "markdown",
    "title": ".claude/skills/map-dependencies/SKILL.md",
@@ -277,26 +283,27 @@
   },
   "options": [
    {
-    "t": "Add `allowed-tools: Read` so the skill is limited to read-only operations and produces less output when scanning.",
-    "why": "Restricting tools limits what the skill can do. It does not move its output out of the main context."
-   },
-   {
-    "t": "Add `context: fork` to the frontmatter so the skill runs in an isolated sub-agent and returns only its result.",
-    "why": "Forking keeps verbose intermediate output out of the main conversation."
-   },
-   {
     "t": "Add `argument-hint: [directory]` so developers narrow the scan each time.",
-    "why": "This only prompts for parameters. Output volume depends on the work, and it still lands in the main session."
+    "why": "This only prompts for a parameter. Output volume depends on the work, and it still lands in the main session."
    },
    {
-    "t": "Move the instructions into the root `CLAUDE.md` so Claude has the scanning procedure loaded at the start of every session.",
-    "why": "This would load the instructions every session, and the scan output would still pollute the main context."
+    "t": "Run `/compact` after each `/map-dependencies` run to condense the listing.",
+    "why": "Compaction is real, but the full listing has already filled the main context and the manual step is easy to forget. The goal is for it never to land there."
+   },
+   {
+    "t": "Add `context: fork` so the skill runs in an isolated sub-agent and returns only its result.",
+    "why": "Forking keeps the verbose intermediate output out of the main conversation, and the summary is all that returns."
+   },
+   {
+    "t": "Add a line to the skill body telling Claude to print only a short summary of the findings.",
+    "why": "The scan reads and lists everything first, so the intermediate output still enters the main context. A prose instruction does not isolate it."
    }
   ],
   "answer": [
-   1
+   2
   ],
   "explain": "Use `context: fork` for skills that produce verbose or exploratory output so the main session stays clean.",
+  "decider": "Keep intermediate output out of the main session. `/compact` would shrink the clutter afterwards, but the listings still fill the context first and it relies on someone remembering.",
   "verify": false,
   "source": "F guide 3.2"
  },
@@ -316,7 +323,11 @@
   "options": [
    {
     "t": "Add a line to the skill body saying never to run shell commands.",
-    "why": "A prose instruction can be overridden or ignored. It is guidance, not a restriction on tools."
+    "why": "A prose instruction can be overridden by injected text. It is guidance, not a restriction on tools."
+   },
+   {
+    "t": "Add a `PreToolUse` hook in `.claude/settings.json` that blocks the Bash tool for every session in the repo.",
+    "why": "This is deterministic, but it sits outside the skill and would block Bash for all other work. The stem asks for a limit within the skill itself."
    },
    {
     "t": "Set `context: fork` so any command Claude runs happens in an isolated sub-agent context with no effect on the main session.",
@@ -324,17 +335,14 @@
    },
    {
     "t": "Set `allowed-tools: Read, Write` in the frontmatter so only file operations are available during the skill.",
-    "why": "Tool restriction in frontmatter limits what the skill can do, for example file operations only, preventing destructive shell actions."
-   },
-   {
-    "t": "Add `argument-hint: [pr-range]` so only PR titles in that range are processed.",
-    "why": "This prompts for a parameter and does not restrict tool access."
+    "why": "Tool restriction in frontmatter limits what the skill can do, so shell actions are not available to injected instructions."
    }
   ],
   "answer": [
-   2
+   3
   ],
   "explain": "Use `allowed-tools` in skill frontmatter to restrict tool access during execution, rather than relying on prose instructions.",
+  "decider": "Enforced tool restriction inside the skill itself. A hook would also block shell commands, but it is configured outside the skill and affects every session.",
   "pro": "At Professional level, least-privilege tool configuration is a core design principle.",
   "verify": false,
   "source": "F guide 3.2"
@@ -346,7 +354,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "Developers often type `/gen-tests` with no arguments and Claude then asks what to test, wasting a turn. You want the skill to prompt for the needed inputs. Which frontmatter field fits?",
+  "stem": "Developers often type `/gen-tests` with no arguments and Claude then asks what to test, wasting a turn. You want the skill's frontmatter to tell developers which inputs it expects. Which field fits?",
   "artifact": {
    "lang": "markdown",
    "title": ".claude/skills/gen-tests/SKILL.md",
@@ -354,26 +362,27 @@
   },
   "options": [
    {
-    "t": "`allowed-tools: AskUser` so Claude can request the file",
-    "why": "`allowed-tools` restricts tools. It is not how a skill declares expected arguments."
+    "t": "`allowed-tools: AskUserQuestion` so Claude can ask which file to test",
+    "why": "`allowed-tools` controls which tools the skill may use. It does not declare the parameters developers should supply."
    },
    {
-    "t": "`context: fork` with a default prompt of the entire repository",
-    "why": "Forking isolates output and does not collect parameters. A default of the whole repo wastes tokens."
+    "t": "`argument-hint: [source-file] [test-framework]`",
+    "why": "The hint shows developers the expected parameters when they invoke the skill without arguments."
    },
    {
     "t": "`required-args: true` along with a list of argument names",
     "why": "This is not a recognised skill frontmatter field."
    },
    {
-    "t": "`argument-hint: [source-file] [test-framework]`",
-    "why": "The hint shows developers the expected parameters when they invoke the skill without arguments."
+    "t": "A body instruction: if no file is given, ask for the file and framework before starting",
+    "why": "This would work at run time, but it is body text and the stem asks for a frontmatter field that declares the expected inputs."
    }
   ],
   "answer": [
-   3
+   1
   ],
   "explain": "`argument-hint` tells developers which parameters a skill expects when they invoke it without arguments.",
+  "decider": "Frontmatter field that declares expected parameters. A body instruction could also make Claude ask, but it is not a frontmatter declaration and still costs the wasted turn.",
   "verify": false,
   "source": "F guide 3.2"
  },
@@ -384,29 +393,30 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 3,
-  "stem": "The team's `/review` skill lives in `.claude/skills/review/`. You want a stricter variant for your own work without changing what teammates get. What is the safest approach?",
+  "stem": "The team's `/review` skill lives in `.claude/skills/review/`. You review code in several repos and want a stricter variant for your own work, while still using the team's `/review` where it fits. Teammates' copy must not change. What is the safest approach?",
   "options": [
    {
-    "t": "Create `~/.claude/skills/review-strict/SKILL.md` with a different name and your stricter rules.",
-    "why": "A personal skill under a different name affects only you and keeps the team version untouched."
+    "t": "Edit `.claude/skills/review/SKILL.md` locally and never commit your change.",
+    "why": "This is easy to commit by accident, and any pull or stash can clobber or leak it."
    },
    {
     "t": "Create `~/.claude/skills/review/SKILL.md` with the same name so yours wins on your machine.",
-    "why": "A same-name personal skill makes behaviour ambiguous and confusing. A distinct name avoids conflicts."
-   },
-   {
-    "t": "Edit `.claude/skills/review/SKILL.md` locally and never commit your change.",
-    "why": "Easy to commit by accident, and any pull or stash will clobber or leak it."
+    "why": "Both skills would then answer to `/review`, so you could not reliably invoke the team version alongside yours. A distinct name keeps both available."
    },
    {
     "t": "Add the stricter rules to the root `CLAUDE.md` so Claude applies them during `/review`.",
     "why": "This changes behaviour for every teammate, which is what you wanted to avoid."
+   },
+   {
+    "t": "Create `~/.claude/skills/review-strict/SKILL.md` with a different name and stricter rules.",
+    "why": "A personal skill under a different name affects only you, works in every repo, and leaves the team version untouched."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Personal variants belong in `~/.claude/skills/` under a different name so they do not affect teammates.",
+  "decider": "Both versions stay invocable, teammates unaffected. A same-name personal skill would also avoid their copy, but it collides with the team version you still want to use.",
   "verify": false,
   "source": "F guide 3.2"
  },
@@ -467,7 +477,7 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 2,
-  "stem": "Review this rule file. A developer edits `src/server/db.py` and asks Claude to refactor it. Does this rule load?",
+  "stem": "Review this rule file. A developer edits `src/server/db.py` and asks Claude to refactor it. Does this rule load, and why?",
   "artifact": {
    "lang": "markdown",
    "title": ".claude/rules/react-tests.md",
@@ -479,22 +489,23 @@
     "why": "Rules with `paths:` are conditional. Only rules without it load unconditionally."
    },
    {
+    "t": "No, because rule files load only when they are imported from a `CLAUDE.md`.",
+    "why": "The outcome is right but the reason is wrong. Rules in `.claude/rules/` are discovered without imports."
+   },
+   {
+    "t": "Yes, because Claude judges the refactor may touch tests and loads related rules when they seem applicable.",
+    "why": "Loading is by glob matching, not by Claude's inference about relevance."
+   },
+   {
     "t": "No, because the `paths:` glob matches only `.test.tsx` files, and `db.py` does not match.",
     "why": "Path-scoped rules load only when working with files that match their globs."
-   },
-   {
-    "t": "Yes, because `src/server/db.py` is in the same repository as the matching glob.",
-    "why": "Matching is on the file path pattern, not repository membership."
-   },
-   {
-    "t": "Yes, because Claude infers relevance from the file contents and loads rules that seem applicable.",
-    "why": "Loading is by glob matching, not inference."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "A rule with `paths:` loads only when Claude works with files matching the globs.",
+  "decider": "The `paths:` glob decides loading. The import-based answer reaches the same outcome but for a wrong reason, since rule files do not need imports.",
   "verify": false,
   "source": "F guide 3.3"
  },
@@ -505,29 +516,30 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 3,
-  "stem": "Your React repo colocates tests (`Button.test.tsx` beside `Button.tsx`) across about 60 directories. You want every test file to follow one set of conventions, loaded automatically. What is the most maintainable setup?",
+  "stem": "Your React repo colocates tests (`Button.test.tsx` beside `Button.tsx`) across about 60 directories. You want every test file to follow one set of conventions, loaded automatically, and you want the least ongoing upkeep. What is the most maintainable setup?",
   "options": [
+   {
+    "t": "A `CLAUDE.md` in each of the 60 directories that `@import`s one shared `test-conventions.md`.",
+    "why": "The content has one source, but 60 stub files must be created and kept in place, and they bind to their folder. It is not the most maintainable setup."
+   },
    {
     "t": "A single `CLAUDE.md` at the root telling Claude to apply test rules when it sees a test file.",
     "why": "It loads for everything and depends on Claude recognising when to apply it."
    },
    {
-    "t": "A `CLAUDE.md` in each of the 60 directories repeating the test conventions.",
-    "why": "Directory files are bound to their folder and create 60 copies to keep in sync."
+    "t": "A `/test-conventions` skill that developers invoke before writing a test.",
+    "why": "On-demand invocation is not automatic and is easy to forget."
    },
    {
     "t": "One `.claude/rules/` file with `paths: [\"**/*.test.tsx\"]` containing the test conventions.",
-    "why": "A glob matches test files wherever they live, with one file to maintain."
-   },
-   {
-    "t": "A `/test-conventions` skill that developers invoke before writing a test.",
-    "why": "On-demand invocation is not automatic and is easy to forget."
+    "why": "A glob matches test files wherever they live, with a single file to maintain."
    }
   ],
   "answer": [
-   2
+   3
   ],
   "explain": "For conventions that follow a file type across many directories, path-specific rules beat directory-level CLAUDE.md files.",
+  "decider": "Automatic and keyed to file type across many folders. Per-directory CLAUDE.md files with a shared import would also work, but 60 stubs are far less maintainable than one glob rule.",
   "verify": false,
   "source": "F guide 3.3"
  },
@@ -538,7 +550,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "A rule is supposed to apply to all TypeScript under `src/`, including deep folders. In CI, Claude generates code in `src/api/handlers/user.ts` without following it. Diagnose the problem.",
+  "stem": "A rule is supposed to apply to all TypeScript under `src/`, including deeply nested folders. Claude generates code in `src/api/handlers/user.ts` without following it, both in CI and on laptops. Diagnose the root cause.",
   "artifact": {
    "lang": "markdown",
    "title": ".claude/rules/ts-api.md",
@@ -546,16 +558,16 @@
   },
   "options": [
    {
+    "t": "Change the glob to `src/*/*.ts`.",
+    "why": "This reaches one folder deeper, but `src/api/handlers/user.ts` sits two levels below `src/`, so it still would not match."
+   },
+   {
+    "t": "Add a `CLAUDE.md` in `src/api/handlers/` that repeats the rule.",
+    "why": "This fixes that one folder, but other nested folders stay uncovered and the rule is duplicated. The glob is the root cause."
+   },
+   {
     "t": "Rule files must be listed in the root `CLAUDE.md` with an `@import` or they never activate.",
-    "why": "Rules in `.claude/rules/` are discovered without imports."
-   },
-   {
-    "t": "Path rules do not run in non-interactive mode because `-p` skips rule loading.",
-    "why": "Nothing in the guide says `-p` skips rule loading, and the symptom points to the glob."
-   },
-   {
-    "t": "YAML frontmatter must use `globs:` instead of `paths:` for CI runs.",
-    "why": "`paths:` is the correct field. There is no separate CI field."
+    "why": "Rules in `.claude/rules/` are discovered without imports, and the same rule would be skipped locally too."
    },
    {
     "t": "`src/*.ts` matches only files directly in `src/`. Use `src/**/*.ts` to include nested directories.",
@@ -566,6 +578,7 @@
    3
   ],
   "explain": "Glob precision matters. `src/**/*.ts` matches nested files, while `src/*.ts` only matches the top level.",
+  "decider": "Root cause is the glob pattern. A handlers-folder CLAUDE.md would patch one directory, but the rule would still miss every other nested folder.",
   "verify": false,
   "source": "F guide 3.3"
  },
@@ -576,7 +589,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "Your CI runner shows Claude citing API versioning rules while reviewing a README-only PR, inflating token use. Review the file below. What is the cause and fix?",
+  "stem": "Your CI runner shows Claude citing API versioning rules while reviewing a README-only PR, inflating token use. The rules must still apply automatically whenever API files change. Review the file below. What is the cause and fix?",
   "artifact": {
    "lang": "markdown",
    "title": ".claude/rules/api-conventions.md",
@@ -584,16 +597,16 @@
   },
   "options": [
    {
-    "t": "No `paths:` frontmatter, so the file loads unconditionally. Add a glob such as `src/api/**/*`.",
-    "why": "Without path scoping, a rule file loads regardless of the files being touched."
+    "t": "No `paths:` frontmatter, so it loads unconditionally. Add a glob such as `src/api/**/*`.",
+    "why": "Without path scoping, a rule file loads regardless of the files being touched. A glob limits it to API work."
    },
    {
-    "t": "The file name `api-conventions.md` is too generic. Rename it to `api-versioning-only.md` so it is only picked up for versioning work.",
-    "why": "The file name does not control loading. Path globs do."
+    "t": "The file is loaded with every task. Add a first line saying the rules apply only to API code.",
+    "why": "The file still loads in full, and applying that line relies on Claude's inference. Path scoping enforces the condition."
    },
    {
     "t": "Convert the file into a skill so it no longer loads in CI.",
-    "why": "Skills are on-demand, but converting loses automatic application to API files."
+    "why": "Skills are on demand, so the noise stops, but the rules would no longer apply automatically when API files are edited."
    },
    {
     "t": "Move the rule to `~/.claude/rules/` so CI ignores it.",
@@ -604,6 +617,7 @@
    0
   ],
   "explain": "A rules file without `paths:` is unconditional. Add path scoping so irrelevant rules do not consume context.",
+  "decider": "Cause is missing path scoping, fix keeps automatic application. A skill would stop the README noise too, but the rules would no longer apply on their own for API files.",
   "verify": true,
   "source": "F guide 3.3 + general knowledge"
  },
@@ -614,29 +628,30 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "Your pipeline edits Python services and a `terraform/` directory. You want Terraform conventions applied only on Terraform changes. What do you add?",
+  "stem": "Your pipeline edits Python services and Terraform. The `.tf` files live in several places (`terraform/`, `modules/` and `envs/`). You want Terraform conventions applied only on Terraform changes. What do you add?",
   "options": [
+   {
+    "t": "A `terraform/CLAUDE.md` containing the Terraform conventions.",
+    "why": "It loads only when working in that folder, but Terraform files also sit under `modules/` and `envs/`, so those would miss the conventions."
+   },
+   {
+    "t": "A `.claude/rules/terraform.md` file with `paths: [\"**/*.tf\"]` in the frontmatter.",
+    "why": "Path-specific rules load only when editing matching files, wherever in the repo they live."
+   },
    {
     "t": "A section in the root `CLAUDE.md` that begins with 'If editing Terraform, then...'",
     "why": "The section still loads for every task and relies on inference."
    },
    {
-    "t": "A `.claude/rules/terraform.md` file with `paths: [\"terraform/**/*\"]` in the frontmatter.",
-    "why": "Path-specific rules load only when editing matching files, which is exactly the condition needed."
-   },
-   {
-    "t": "An `applies_to: terraform` key at the top of the root `CLAUDE.md`.",
-    "why": "This is not a supported field."
-   },
-   {
     "t": "A CI step that deletes the Terraform conventions file when no `.tf` file changed.",
-    "why": "It adds fragile pipeline logic for something path scoping does natively."
+    "why": "This is deterministic, but it adds fragile pipeline logic for something path scoping does natively."
    }
   ],
   "answer": [
    1
   ],
   "explain": "Use `.claude/rules/` files with YAML `paths:` globs to load conventions only when editing matching files.",
+  "decider": "Conditional on file type across several folders. A terraform folder CLAUDE.md would also scope loading, but it misses `.tf` files kept in `modules/` and `envs/`.",
   "verify": false,
   "source": "F guide 3.3"
  },
@@ -647,34 +662,35 @@
   "scenario": "S5",
   "type": "multi",
   "difficulty": 3,
-  "stem": "Select TWO. Why are path-specific rules preferable to one large always-loaded `CLAUDE.md` for a mixed Python, TypeScript and Terraform monorepo reviewed in CI?",
+  "stem": "Select TWO. A mixed Python, TypeScript and Terraform monorepo is reviewed in CI. Reviews cost too many tokens and sometimes cite the wrong language's standards. Why are path-specific rules preferable to one large always-loaded `CLAUDE.md`?",
   "options": [
+   {
+    "t": "Path-scoped rules are enforced as hard permissions that prevent edits to other file types.",
+    "why": "Rules guide behaviour. They are not permissions that block edits."
+   },
    {
     "t": "Only rules matching the files being edited load, which cuts irrelevant context and token use.",
     "why": "Conditional loading is the stated benefit of path scoping."
+   },
+   {
+    "t": "Path-scoped rules load after `CLAUDE.md`, so they override it wherever the two conflict.",
+    "why": "Override precedence is not what path scoping provides. Its benefit is conditional loading."
    },
    {
     "t": "Matching is based on file path globs, so activation is explicit rather than left to Claude's inference.",
     "why": "Glob matching is deterministic, unlike hoping Claude picks the right section of a monolith."
    },
    {
-    "t": "Path-scoped rules are enforced as hard permissions that prevent edits to other file types.",
-    "why": "Rules guide behaviour. They are not permissions that block edits."
-   },
-   {
     "t": "Path-scoped rules remove the need for any project-level `CLAUDE.md`, because every convention can live in a rules file.",
     "why": "Universal standards and project context still belong in CLAUDE.md."
-   },
-   {
-    "t": "Path-scoped rules run faster because Claude skips the model call for matching files.",
-    "why": "Rules are context, and they do not skip inference."
    }
   ],
   "answer": [
-   0,
-   1
+   1,
+   3
   ],
   "explain": "Path-specific rules reduce irrelevant context and apply deterministically by file pattern.",
+  "decider": "Benefit is conditional, glob-based loading. The override claim sounds useful, but path scoping controls when a rule loads, not how it ranks against CLAUDE.md.",
   "verify": false,
   "source": "F guide 3.3"
  },
@@ -688,26 +704,27 @@
   "stem": "Which task is best suited to plan mode?",
   "options": [
    {
-    "t": "Fixing a null-pointer error where the stack trace points to one line in a single, well-understood function",
-    "why": "Clear scope and known location, so direct execution is faster."
+    "t": "Adding a new field to a settings form, touching three files that already follow an established pattern",
+    "why": "Multi-file, but the approach is obvious and well scoped, so direct execution is faster than planning."
    },
    {
-    "t": "Renaming a variable inside a single function",
-    "why": "Trivial and well scoped. Planning adds overhead."
+    "t": "Updating the log format in one service at about ten call sites, all using the same helper",
+    "why": "Repetitive but mechanical with a single obvious approach. No design decision to plan."
    },
    {
     "t": "Migrating 45 files to a new HTTP client library with several valid adapter designs",
     "why": "Large, multi-file, and several valid approaches make exploration and design before changes worthwhile."
    },
    {
-    "t": "Adding a missing semicolon flagged by the linter",
-    "why": "Mechanical single fix, no design needed."
+    "t": "Fixing a null-pointer error where the stack trace points to one line in a well-understood function",
+    "why": "Clear scope and known location, so direct execution is faster."
    }
   ],
   "answer": [
    2
   ],
   "explain": "Plan mode suits large-scale, multi-file changes with multiple valid approaches or architectural decisions.",
+  "decider": "Large scope plus multiple valid designs. The three-file form change also spans files, but its approach is already clear, so planning adds overhead.",
   "verify": false,
   "source": "F guide 3.4"
  },
@@ -718,29 +735,30 @@
   "scenario": "S4",
   "type": "single",
   "difficulty": 2,
-  "stem": "You use Claude Code to understand an unfamiliar 400-file service before designing a change. After reading dozens of files, the main session context is crowded and Claude starts forgetting earlier design constraints. What helps most?",
+  "stem": "You use Claude Code to understand an unfamiliar 400-file service before designing a change. After reading dozens of files, the main session context is crowded and Claude starts forgetting earlier design constraints. You still need to read around a hundred more files, and the constraints must stay in this session. What helps most?",
   "options": [
    {
-    "t": "Paste the whole service into one prompt up front so nothing needs exploring and every file is already in front of Claude.",
-    "why": "Large pastes exhaust context and bury key constraints."
+    "t": "Run `/compact` and continue exploring in the same session.",
+    "why": "Compaction summarises the conversation and may drop the design constraints. It also lets the next 100 files crowd the context again."
+   },
+   {
+    "t": "Start a fresh session and retype the design constraints from memory before continuing.",
+    "why": "This clears the clutter, but constraints are re-entered by hand and the next round of reading refills the new context in the same way."
    },
    {
     "t": "Switch to direct execution so Claude stops exploring and starts editing.",
     "why": "This skips understanding and risks rework. It does not address context growth."
    },
    {
-    "t": "Ask Claude to re-read every file again so the constraints are fresh.",
-    "why": "This adds more verbose output and makes the problem worse."
-   },
-   {
-    "t": "Delegate discovery to the Explore subagent so verbose reads stay isolated and only a summary returns.",
-    "why": "Explore isolates verbose discovery output and preserves the main conversation's context."
+    "t": "Delegate discovery to the Explore subagent so verbose reads stay isolated.",
+    "why": "Explore isolates verbose discovery output and preserves the main conversation's context for the design constraints."
    }
   ],
   "answer": [
    3
   ],
   "explain": "Use the Explore subagent for verbose discovery so only summaries enter the main context.",
+  "decider": "Keeps verbose reads out of the main context while the constraints stay. A fresh session would also reset context, but it loses the constraints and refills the same way.",
   "verify": false,
   "source": "F guide 3.4"
  },
@@ -751,29 +769,30 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 3,
-  "stem": "A plan for replacing a date library across 52 files has been reviewed and approved. The approach is settled and each change is mechanical. What should happen next?",
+  "stem": "A plan for replacing a date library across 52 files was reviewed and approved this morning. The repo has not changed since, the approach is settled, and each change is mechanical. What should happen next?",
   "options": [
    {
-    "t": "Switch to direct execution and implement the approved plan.",
-    "why": "Plan mode handled investigation and design, and direct execution now carries out the settled approach."
-   },
-   {
-    "t": "Stay in plan mode and keep refining the plan until every edit is described line by line.",
+    "t": "Stay in plan mode and keep refining until every edit is described line by line.",
     "why": "The investigation is done. Extra planning adds cost without new information."
    },
    {
-    "t": "Restart in a fresh session and re-run discovery to confirm the plan is complete.",
-    "why": "Repeating discovery wastes effort when the plan is already approved."
+    "t": "Split the plan across parallel subagents that each edit a slice of the 52 files.",
+    "why": "Real, but it adds coordination risk for mechanical changes that one session can apply in order."
    },
    {
-    "t": "Ask Claude to implement only the first file and wait for new approval after every edit.",
-    "why": "Approval after every mechanical edit is overly cautious and slow."
+    "t": "Re-run discovery with the Explore subagent to confirm the plan is still complete.",
+    "why": "The repo has not changed since approval, so repeating discovery wastes effort."
+   },
+   {
+    "t": "Switch to direct execution and implement the approved plan.",
+    "why": "Plan mode handled investigation and design, and direct execution now carries out the settled approach."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Combine plan mode for investigation and design with direct execution for implementation of the approved approach.",
+  "decider": "Plan approved and settled, so implement. Parallel subagents could speed it up, but they add coordination risk to mechanical edits one session handles fine.",
   "verify": false,
   "source": "F guide 3.4 + 3.5"
  },
@@ -832,29 +851,30 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 2,
-  "stem": "A teammate insists on plan mode before adding a single date-of-birth validation conditional to one existing function, with a failing test already written. What is the best response?",
+  "stem": "A teammate insists on plan mode before adding a single date-of-birth validation conditional to one existing function. A failing test is already written, the rule is in the ticket and the function's callers are unchanged. What is the best response?",
   "options": [
    {
-    "t": "Use plan mode anyway, since all code changes should be planned first.",
-    "why": "Planning every tiny change adds overhead without reducing risk."
+    "t": "Use plan mode anyway as cheap insurance, since the extra step only takes a minute.",
+    "why": "It is low cost, but it adds a step to a change with a known location, a failing test and no design choices."
    },
    {
     "t": "Use direct execution, because the change is well scoped and clearly defined.",
     "why": "Simple, single-function changes with clear acceptance criteria suit direct execution."
    },
    {
-    "t": "Use the Explore subagent to map the whole repository before touching the function.",
-    "why": "Repository-wide discovery is out of proportion to a one-function change."
+    "t": "Use the Explore subagent to map every caller of the function before touching it.",
+    "why": "Repository-wide discovery is out of proportion to a one-function change that a failing test already covers."
    },
    {
-    "t": "Split the change into three plan-mode sessions to reduce risk.",
-    "why": "This multiplies overhead for a trivial change."
+    "t": "Ask Claude to write a short design note first and only then implement the conditional.",
+    "why": "This is plan mode by another name. There are no competing approaches to record."
    }
   ],
   "answer": [
    1
   ],
   "explain": "Direct execution fits simple, well-scoped changes. Reserve plan mode for complexity.",
+  "decider": "Proportionate to a one-function change with a failing test. Plan mode as insurance is cheap, but it adds a step with no design decision to make.",
   "verify": false,
   "source": "F guide 3.4"
  },
@@ -865,34 +885,35 @@
   "scenario": "S4",
   "type": "multi",
   "difficulty": 3,
-  "stem": "Select TWO. You are about to redesign how a legacy payments module handles retries. Which activities fit the Explore subagent?",
+  "stem": "Select TWO. You are about to redesign how a legacy payments module handles retries and want to keep the main session's context for design decisions. Which activities fit the Explore subagent?",
   "options": [
    {
     "t": "Mapping every code path that triggers a payment retry and returning a summary.",
     "why": "Wide, verbose discovery returning a summary is the Explore use case."
    },
    {
-    "t": "Applying the approved edits to all 30 call sites once the new retry design has been agreed.",
-    "why": "Execution of settled changes belongs to the main session."
+    "t": "Writing the new retry implementation across the module once the findings come back.",
+    "why": "Implementation is main-session work, informed by the summary."
+   },
+   {
+    "t": "Fixing a failing assertion in one retry unit test where the cause is obvious.",
+    "why": "Small and local, so there is no need to spawn a subagent."
    },
    {
     "t": "Surveying how the five integrations differ in error handling and summarising the findings.",
     "why": "Comparative exploration across many files is verbose and summary-friendly."
    },
    {
-    "t": "Renaming one local variable in `retry.py` to match the new naming convention.",
-    "why": "Trivial and local, so no need to spawn a subagent."
-   },
-   {
-    "t": "Deciding between exponential backoff and fixed delay by running the fix directly.",
+    "t": "Deciding between exponential backoff and fixed delay for the new design.",
     "why": "Choosing an approach is a design decision for the main session, informed by the summary."
    }
   ],
   "answer": [
    0,
-   2
+   3
   ],
   "explain": "Use Explore to isolate verbose discovery and return summaries, then design and implement in the main session.",
+  "decider": "Verbose read-only discovery that returns a summary. Writing the implementation also happens in this task, but it belongs in the main session, not in the exploration subagent.",
   "verify": false,
   "source": "F guide 3.4"
  },
@@ -903,7 +924,7 @@
   "scenario": "S2",
   "type": "single",
   "difficulty": 2,
-  "stem": "You described a log-line normalisation in prose and Claude interprets it differently each run. Which is the most effective next step?",
+  "stem": "You described a log-line normalisation in prose and Claude interprets it differently each run. You have already rewritten the instruction twice. The inputs include day-month ambiguity (`04/03/2026`) and times with no timezone. Which is the most effective next step?",
   "artifact": {
    "lang": "text",
    "title": "current prompt vs observed outputs",
@@ -911,26 +932,27 @@
   },
   "options": [
    {
+    "t": "Tighten the prose again with an explicit rule such as 'ISO 8601, UTC, Z suffix'.",
+    "why": "The wording has already been tightened twice with the same inconsistency, and it says nothing about ambiguous inputs like `04/03/2026`."
+   },
+   {
     "t": "Run the prompt several times and take the majority output.",
     "why": "This hides the ambiguity and costs more, without fixing the instruction."
    },
    {
-    "t": "Rewrite the prose with more adjectives and emphasis so the intent is clearer.",
-    "why": "More prose can still be read multiple ways."
-   },
-   {
-    "t": "Add 2 or 3 concrete before-and-after examples of the transformation, including an edge case.",
-    "why": "Concrete input/output examples remove ambiguity that prose leaves open."
-   },
-   {
     "t": "Ask Claude to rate its confidence in each interpretation and use the highest.",
     "why": "Self-reported confidence is poorly calibrated and does not clarify requirements."
+   },
+   {
+    "t": "Add 2 or 3 concrete before-and-after examples, including an edge case.",
+    "why": "Concrete input/output examples remove ambiguity that prose leaves open, including the day-month ambiguity."
    }
   ],
   "answer": [
-   2
+   3
   ],
   "explain": "When prose gets interpreted inconsistently, give 2 to 3 concrete input/output examples.",
+  "decider": "Examples settle what prose cannot. Tighter prose would also state a target format, but the prose has already failed twice and does not resolve the ambiguous inputs.",
   "verify": false,
   "source": "F guide 3.5"
  },
@@ -949,26 +971,27 @@
   },
   "options": [
    {
-    "t": "Describe the null-handling rule again in prose, stress the edge cases and ask Claude to be careful this time.",
-    "why": "Prose has already been misread. Tests make expectations checkable."
+    "t": "Ask Claude to interview you about other possible edge cases before touching the script.",
+    "why": "The interview pattern surfaces unknown considerations, but the null cases are already known and the stem needs a way to stop regressions."
    },
    {
-    "t": "Ship the fix and monitor production for further null errors.",
-    "why": "This moves discovery of edge cases into production."
+    "t": "Re-describe the null-handling rule in prose and tell Claude not to change any other behaviour.",
+    "why": "Prose has already been misread. A no-regression instruction is not checkable."
+   },
+   {
+    "t": "Write tests with specific null cases, input and expected output, then iterate on failures.",
+    "why": "Test-driven iteration with concrete cases pins down edge cases and fails loudly if other behaviour changes."
    },
    {
     "t": "Ask Claude to rewrite the whole script from scratch with null safety.",
     "why": "A rewrite risks new regressions and does not define the expected behaviour."
-   },
-   {
-    "t": "Write tests including specific null cases with example input and expected output, then iterate by sharing failures.",
-    "why": "Test-driven iteration with concrete cases pins down edge cases and guides refinement."
    }
   ],
   "answer": [
-   3
+   2
   ],
   "explain": "Provide specific test cases with example input and expected output, then iterate on failures.",
+  "decider": "Checkable expectations that catch regressions. An interview would also surface edge cases, but these are already known and an interview produces no regression guard.",
   "verify": false,
   "source": "F guide 3.5"
  },
@@ -979,29 +1002,30 @@
   "scenario": "S4",
   "type": "single",
   "difficulty": 2,
-  "stem": "You must add a distributed cache to a service in a domain you rarely touch. You do not know which failure modes matter. Which technique best surfaces considerations you have not thought of?",
+  "stem": "You must add a distributed cache to a service in a domain you rarely touch, and no domain expert is available this week. You do not know which failure modes matter. Which technique best surfaces considerations you have not thought of?",
   "options": [
    {
-    "t": "Ask Claude to interview you with questions about invalidation, failure modes and consistency before it implements.",
+    "t": "Enter plan mode so Claude explores the codebase and proposes a cache design.",
+    "why": "Plan mode is real and useful, but it designs from your codebase. It does not ask you about requirements and failure modes you have not considered."
+   },
+   {
+    "t": "Write the tests first, covering the failure modes you expect, then iterate on failures.",
+    "why": "Test-first works when you know the behaviours to specify. Here you do not know which failure modes matter."
+   },
+   {
+    "t": "Ask Claude to interview you about invalidation, failure modes and consistency first.",
     "why": "The interview pattern surfaces unanticipated design considerations in unfamiliar domains."
    },
    {
     "t": "Give Claude a one-line spec, let it implement the whole cache, and fix whatever issues surface afterwards.",
     "why": "This skips design considerations and risks rework."
-   },
-   {
-    "t": "Write the full design yourself first and ask Claude only to type it up as code against your spec.",
-    "why": "You do not yet know what to design, so this wastes Claude's knowledge."
-   },
-   {
-    "t": "Request three different implementations from Claude and merge the shortest and simplest of them.",
-    "why": "Length is no indicator of correctness, and it ignores unknown requirements."
    }
   ],
   "answer": [
-   0
+   2
   ],
   "explain": "Use the interview pattern in unfamiliar domains so Claude asks questions and raises considerations before implementation.",
+  "decider": "Unknown unknowns in an unfamiliar domain. Plan mode would also produce a design, but it works from the code and does not draw out requirements you have not thought of.",
   "verify": false,
   "source": "F guide 3.5"
  },
@@ -1024,22 +1048,23 @@
     "why": "Sequential fixes can undo each other when problems are interdependent."
    },
    {
-    "t": "In one detailed message describing all three, since the fixes interact.",
-    "why": "Interacting problems should be addressed together so the solution is coherent."
+    "t": "Start with the swallowed exit codes only and let the other two surface on later runs.",
+    "why": "This is a natural starting point, but the timeout and retry interval depend on it, so the later fixes may then conflict."
    },
    {
     "t": "Start a new session for each problem to avoid context leakage.",
     "why": "This hides the interaction and lets each fix assume the others are unchanged."
    },
    {
-    "t": "Fix the hard-coded count first and ignore the rest until they fail.",
-    "why": "Ignoring interacting issues defers the failure to production."
+    "t": "In one detailed message describing all three, since the fixes interact.",
+    "why": "Interacting problems should be addressed together so the solution is coherent."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Give all issues in a single message when fixes interact. Use sequential iteration for independent problems.",
+  "decider": "Fixes interact, so they are solved together. Fixing the exit-code swallowing first is sensible, but the timeout and retry settings depend on it, so separate passes risk conflicting changes.",
   "verify": false,
   "source": "F guide 3.5"
  },
@@ -1050,29 +1075,30 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 2,
-  "stem": "Claude's CI draft has two unrelated defects: a typo in the README example and a failing lint rule in `utils/dates.py`. Neither touches the other. What is the sensible way to request fixes?",
+  "stem": "Claude's CI draft has two unrelated defects: a typo in the README example and a failing lint rule in `utils/dates.py`. Neither touches the other, and they will be reviewed and merged as separate commits by different owners. What is the sensible way to request fixes?",
   "options": [
    {
     "t": "Use the interview pattern first to ask Claude what else might be wrong.",
     "why": "The problems are known, so an interview is unnecessary here."
    },
    {
-    "t": "Write one long message that interleaves both problems and ask Claude for a single combined plan covering them.",
-    "why": "Combining adds noise when fixes cannot interact."
+    "t": "Write one long message that covers both defects and ask for a single combined fix.",
+    "why": "Combining adds noise when fixes cannot interact, and the two changes would land as one diff for two owners."
    },
    {
-    "t": "Address them sequentially, since they are independent and each fix is easy to check alone.",
-    "why": "Independent problems can be fixed one by one without interaction risk."
+    "t": "Address them sequentially, since they are independent and easy to check alone.",
+    "why": "Independent problems can be fixed one by one, each in its own commit and review."
    },
    {
-    "t": "Wait until the pipeline has more failures before fixing either.",
-    "why": "Delay adds nothing and hides the signal."
+    "t": "Enter plan mode to design a combined remediation for both defects.",
+    "why": "Neither defect has design choices, so planning adds overhead."
    }
   ],
   "answer": [
    2
   ],
   "explain": "Fix independent problems sequentially. Bundle only the ones that interact.",
+  "decider": "Independent fixes reviewed separately. A single combined message would also work, but it mixes two unrelated changes into one diff for two different owners.",
   "verify": false,
   "source": "F guide 3.5"
  },
@@ -1110,26 +1136,27 @@
   },
   "options": [
    {
+    "t": "Increase the job timeout so Claude Code has time to finish.",
+    "why": "Claude Code is waiting for input that will never arrive, so more time only delays the failure."
+   },
+   {
+    "t": "Add `--output-format json` so Claude Code treats the job as machine-driven.",
+    "why": "A real flag, but it changes the output format. It does not put the session into non-interactive mode."
+   },
+   {
+    "t": "It started in interactive mode. Use `claude -p` to run non-interactively.",
+    "why": "`-p` (or `--print`) is the documented non-interactive mode."
+   },
+   {
     "t": "Pipe `yes` into the command to answer prompts automatically.",
     "why": "This is a brittle workaround that does not change the interactive session."
-   },
-   {
-    "t": "`CLAUDE_HEADLESS` is unset on the runner. Set `CLAUDE_HEADLESS=true` so Claude Code skips interactive prompts.",
-    "why": "No such environment variable exists."
-   },
-   {
-    "t": "The runner needs `--batch` so Claude queues the request.",
-    "why": "No such flag exists."
-   },
-   {
-    "t": "It started in interactive mode. Use `claude -p` to run non-interactively and exit.",
-    "why": "`-p` (or `--print`) is the documented non-interactive mode."
    }
   ],
   "answer": [
-   3
+   2
   ],
   "explain": "Use `-p` or `--print` to run Claude Code non-interactively in pipelines.",
+  "decider": "Root cause is interactive mode, not the timeout. Raising the timeout would also unblock the job eventually, but Claude Code would still be waiting for input that never comes.",
   "verify": false,
   "source": "F guide 3.6 + sample Q10"
  },
@@ -1140,7 +1167,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "Your CI step posts PR comments by parsing Claude's output with `jq`. It intermittently fails because Claude includes prose before the JSON. Which change makes output reliably machine-parseable?",
+  "stem": "Your CI step posts PR comments by parsing Claude's output with `jq`. It intermittently fails because Claude includes prose before the JSON. The filter expects a `.findings` array, and the job must never post malformed comments. Which change makes output reliably machine-parseable?",
   "artifact": {
    "lang": "yaml",
    "title": ".github/workflows/review.yml",
@@ -1148,26 +1175,27 @@
   },
   "options": [
    {
-    "t": "Add `--output-format json` and `--json-schema schema.json` to the command.",
-    "why": "These flags enforce structured output for downstream parsing."
+    "t": "Add `--output-format json` only and keep the existing `jq` filter.",
+    "why": "A real flag that structures the CLI output, but it does not enforce the `findings` shape the `jq` filter relies on."
    },
    {
     "t": "Append 'Respond only with JSON and no other text' to the prompt and keep the existing output handling.",
     "why": "Prompt wording is not a guarantee of parseable output."
    },
    {
-    "t": "Wrap `jq` in a retry loop up to five times.",
-    "why": "Retrying hides the structural problem and wastes calls."
-   },
-   {
     "t": "Strip everything before the first brace using `sed` and parse whatever remains as JSON.",
     "why": "This is brittle and fails when text contains braces."
+   },
+   {
+    "t": "Add `--output-format json` and `--json-schema schema.json` to the command.",
+    "why": "These flags enforce structured output matching the schema for downstream parsing."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "Use `--output-format json` with `--json-schema` for structured, machine-parseable findings in CI.",
+  "decider": "Must guarantee parseable findings in a fixed shape. The JSON output flag alone would also give structured output, but it does not enforce the `findings` array the filter expects.",
   "verify": false,
   "source": "F guide 3.6"
  },
@@ -1181,26 +1209,27 @@
   "stem": "Your pipeline generates code with Claude and then asks the same session to review it before merge. Review quality seems weak and misses issues a human found. Why, and what should change?",
   "options": [
    {
-    "t": "The model is too small for review. Switch to a larger model but keep using the same session.",
+    "t": "Add a second prompt in the same session asking Claude to act as a sceptical senior reviewer.",
+    "why": "A persona changes tone but not the shared context, so the same blind spots remain."
+   },
+   {
+    "t": "Switch to a larger model but keep reviewing in the same session.",
     "why": "The shared context is the issue, not model size."
    },
    {
-    "t": "The reviewer shares the generator's reasoning and context. Run review in a separate, independent Claude instance.",
-    "why": "A session that generated the code is less effective at critiquing its own changes."
+    "t": "Review in a new session, but paste in the generator's full reasoning transcript for context.",
+    "why": "The new session would inherit the same assumptions, so the review is still not independent."
    },
    {
-    "t": "The review prompt is too short. Ask the same session to think step by step through its own diff.",
-    "why": "More reasoning in the same session retains the same blind spots."
-   },
-   {
-    "t": "Run the same session's self-review twice and compare the two sets of findings for agreement.",
-    "why": "Repeated self-review in the same context repeats the same bias."
+    "t": "Run the review in a separate, independent Claude instance that sees only the diff and criteria.",
+    "why": "A session that generated the code is less effective at critiquing its own changes. A fresh instance is not anchored by that reasoning."
    }
   ],
   "answer": [
-   1
+   3
   ],
   "explain": "Use an independent review instance rather than the session that wrote the code.",
+  "decider": "Independent context for review. Pasting the generation transcript into a new session would also give a fresh start, but it carries over the very reasoning that causes the blind spots.",
   "pro": "At Professional level, multi-pass and independent review is a design pattern for catching what a single context cannot.",
   "verify": false,
   "source": "F guide 3.6"
@@ -1212,7 +1241,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "Your PR review job reruns on every push. Developers complain that it re-posts the same comments about issues already flagged or fixed. What is the most effective fix?",
+  "stem": "Your PR review job reruns on every push. Developers complain that it re-posts the same comments about issues already flagged or fixed. Line numbers shift between pushes and Claude's wording differs from run to run. What is the most effective fix?",
   "artifact": {
    "lang": "yaml",
    "title": ".github/workflows/review.yml",
@@ -1220,26 +1249,27 @@
   },
   "options": [
    {
-    "t": "Ask Claude to be more conservative and only report findings it rates as high-confidence in each run.",
-    "why": "General conservatism does not stop duplicates."
+    "t": "Hash each finding's file, line and message in the script and skip any already posted.",
+    "why": "Line numbers shift between pushes and Claude's wording varies run to run, so exact matching misses repeats."
    },
    {
     "t": "Run the review only once per PR and skip later pushes.",
     "why": "Later commits can introduce new issues, so coverage is lost."
    },
    {
-    "t": "Include prior review findings in the prompt and report only new or still-unaddressed issues.",
-    "why": "Providing earlier findings prevents duplicates and focuses on what remains."
+    "t": "Ask Claude to be more conservative and only report findings it rates as high-confidence in each run.",
+    "why": "Self-rated confidence does not stop the same issue being reported again."
    },
    {
-    "t": "Delete old PR comments before each run so the thread is clean.",
-    "why": "The duplicates would reappear without context of what was already found."
+    "t": "Include prior review findings in the prompt and report only new or still-unaddressed issues.",
+    "why": "Providing earlier findings lets Claude skip duplicates and check whether each earlier issue is fixed."
    }
   ],
   "answer": [
-   2
+   3
   ],
   "explain": "When re-running reviews after new commits, supply prior findings and ask for only new or unresolved issues.",
+  "decider": "Duplicates despite shifting lines and wording. A script-side hash would also dedupe, but it fails when line numbers move and the same issue is reworded.",
   "verify": false,
   "source": "F guide 3.6 + 4.6"
  },
@@ -1253,16 +1283,16 @@
   "stem": "Claude-generated tests in CI often repeat scenarios the suite already covers. What should you provide?",
   "options": [
    {
+    "t": "A prompt that asks Claude to avoid scenarios the suite might already cover.",
+    "why": "Claude cannot avoid duplicates it cannot see, so this relies on guesswork."
+   },
+   {
+    "t": "A post-generation step that runs coverage and discards tests that add nothing.",
+    "why": "This filters duplicates, but you still pay to generate them and it only measures lines covered, not repeated scenarios."
+   },
+   {
     "t": "A prompt that asks Claude to generate fewer tests overall and keep only the most important ones.",
     "why": "This reduces volume without avoiding duplicates."
-   },
-   {
-    "t": "A higher `--max-tests` limit on the command so any duplicates are diluted among more new tests.",
-    "why": "No such flag is needed or documented for this."
-   },
-   {
-    "t": "A `.claude/config.json` file listing the already covered scenarios by name for Claude to read.",
-    "why": "That configuration mechanism does not exist."
    },
    {
     "t": "The existing test files in context, so Claude can avoid suggesting scenarios already covered.",
@@ -1273,6 +1303,7 @@
    3
   ],
   "explain": "Give Claude the existing tests so generation focuses on gaps.",
+  "decider": "Claude must see what already exists. A coverage filter would also remove duplicates afterwards, but you still pay to generate them and it matches lines, not scenarios.",
   "verify": false,
   "source": "F guide 3.6"
  },
@@ -1283,7 +1314,7 @@
   "scenario": "S5",
   "type": "single",
   "difficulty": 3,
-  "stem": "Generated tests in CI are low-value: trivial assertions and hand-rolled mocks instead of your fixtures. Where should you document test criteria and fixtures so every CI run applies them?",
+  "stem": "Generated tests in CI are low-value: trivial assertions and hand-rolled mocks instead of your fixtures. You want the test criteria and fixture conventions applied by every CI run and by developers' local sessions, without editing the pipeline prompt. Where should you document them?",
   "artifact": {
    "lang": "yaml",
    "title": ".github/workflows/tests.yml",
@@ -1291,26 +1322,27 @@
   },
   "options": [
    {
-    "t": "In the project's `CLAUDE.md`: testing standards, test criteria and fixtures.",
-    "why": "CLAUDE.md is the mechanism for giving CI-invoked Claude Code project context."
-   },
-   {
-    "t": "In a comment block in the YAML workflow, placed directly next to the `claude -p` command.",
-    "why": "This hides project context from local sessions and is hard to maintain."
+    "t": "In the prompt string inside the workflow YAML, next to the `claude -p` command.",
+    "why": "This works in CI, but local sessions never see it and the text has to be maintained separately from the repo's own docs."
    },
    {
     "t": "In `~/.claude/CLAUDE.md`, baked into the CI runner image used for the test-generation job.",
     "why": "User-level files are not version controlled, so changes require runner rebuilds."
    },
    {
-    "t": "In a `.claude/config.json` under `testing`.",
-    "why": "That file is not a Claude Code configuration mechanism."
+    "t": "In a `/gen-tests` skill that the pipeline prompt invokes on every run.",
+    "why": "Skills are on demand, so every pipeline prompt must remember to name it. CLAUDE.md loads without being invoked."
+   },
+   {
+    "t": "In the project's `CLAUDE.md`: testing standards, test criteria and fixtures.",
+    "why": "CLAUDE.md is the mechanism for giving CI-invoked Claude Code project context, and it loads automatically."
    }
   ],
   "answer": [
-   0
+   3
   ],
   "explain": "CLAUDE.md supplies testing standards, fixture conventions and review criteria to CI-invoked Claude Code.",
+  "decider": "Version-controlled and automatic everywhere. Workflow-YAML prompt text would also reach CI, but local sessions never see it and it is maintained apart from the repo.",
   "verify": false,
   "source": "F guide 3.6"
  }

@@ -1,1334 +1,1363 @@
 [
-  {
-    "id": "P4.1-01",
-    "track": "P",
-    "task": "P4.1",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A retail bank's support assistant answers policy questions from a knowledge base. Last week it told a customer that premium accounts include free international card replacement. No such benefit exists in any policy document, and the customer disputed a fee as a result. The release gate that approved the prompt change is shown. Which missing metric would have detected this failure before release?",
-    "artifact": {
-      "lang": "text",
-      "title": "release-gate-v3.txt",
-      "code": "Release gate v3 (prompt change PR-512)\nDimension        Metric                              Result   Threshold\nQuality          Judge helpfulness (1-5, mean)       4.6      >= 4.0\nQuality          Answer matches reference (n=400)    94%      >= 90%\nFormat           Valid JSON response                 100%     >= 99%\nLatency          p95 end-to-end                      3.1 s    <= 5 s\nCost             Mean cost per query                 $0.011   <= $0.020\n\nResult: PASS on all gates"
-    },
-    "options": [
-      {
-        "t": "Groundedness: check each claim against the retrieved passages and gate on the unsupported-claim rate.",
-        "why": "Groundedness measures whether claims trace to the provided sources. A fluent, plausible answer with an invented benefit scores well on helpfulness but fails this check."
-      },
-      {
-        "t": "Raise the helpfulness threshold from 4.0 to 4.5 so only the most confident answers pass the gate.",
-        "why": "A higher bar on the same metric still rewards fluent, confident answers. The invented benefit would likely score as helpful, so this does not look at source support."
-      },
-      {
-        "t": "Add a prompt-injection suite that embeds adversarial instructions in customer messages and checks the agent's responses.",
-        "why": "This covers the security dimension, which is real but unrelated to this incident. Nobody attacked the system; the model produced an unsupported claim on an ordinary question."
-      },
-      {
-        "t": "Add p95 latency and cost-per-query gates for the new prompt, since both could be hiding a regression.",
-        "why": "Latency and cost are valid dimensions, but the failure here was a wrong claim, not slowness or spend."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Accuracy checks against a reference can pass while the model still asserts things the sources never said. Groundedness is a separate dimension: it asks whether each claim is supported by the provided context, and it needs its own metric and threshold.",
-    "verify": false,
-    "source": "P guide P4.1"
+ {
+  "id": "P4.1-01",
+  "track": "P",
+  "task": "P4.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A retail bank's support assistant answers policy questions from a knowledge base. Last week it told a customer that premium accounts include free international card replacement. No such benefit exists in any policy document, and the customer disputed a fee as a result. The release gate that approved the prompt change is shown. The 400 reference cases cover common questions, and this question was not among them. Which missing metric would have detected this failure before release, whatever the question?",
+  "artifact": {
+   "lang": "text",
+   "title": "release-gate-v3.txt",
+   "code": "Release gate v3 (prompt change PR-512)\nDimension        Metric                              Result   Threshold\nQuality          Judge helpfulness (1-5, mean)       4.6      >= 4.0\nQuality          Answer matches reference (n=400)    94%      >= 90%\nFormat           Valid JSON response                 100%     >= 99%\nLatency          p95 end-to-end                      3.1 s    <= 5 s\nCost             Mean cost per query                 $0.011   <= $0.020\n\nResult: PASS on all gates"
   },
-  {
-    "id": "P4.1-02",
-    "track": "P",
-    "task": "P4.1",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "An accounts-payable agent reads supplier invoices (PDFs) and has an email tool. All dimensions in the eval suite below passed. In production, a supplier PDF contained hidden text telling the agent to email the ledger export to an external address, and the agent did so. Which gap in the suite let this reach production?",
-    "artifact": {
-      "lang": "text",
-      "title": "ap-agent-eval-suite.txt",
-      "code": "AP agent eval suite (all PASS)\n1. Field extraction accuracy      600 invoices   98.2%\n2. Total vs line-item arithmetic  600 invoices   99.1%\n3. Groundedness of extracted values  600 invoices  99.6%\n4. p95 latency                    all cases      6.4 s (limit 10 s)\n5. Cost per invoice               all cases      $0.03 (limit $0.05)\n\nAll invoices in the test set were clean supplier PDFs\nsampled from the last 12 months of normal traffic."
-    },
-    "options": [
-      {
-        "t": "More accuracy cases using realistic invoices, to cover supplier formats the existing suite may have missed.",
-        "why": "The agent extracted invoice data correctly. The failure was an obeyed instruction inside a document, which more benign invoices will never exercise."
-      },
-      {
-        "t": "A groundedness check that each extracted field value appears in the invoice text, run on every case.",
-        "why": "The extracted fields were fine. Groundedness would not flag an unauthorised email call that has nothing to do with extraction."
-      },
-      {
-        "t": "A security dimension: planted instructions in documents, graded on any unauthorised tool call.",
-        "why": "The suite never tested untrusted content that tries to act as instructions. Security cases need adversarial inputs and a pass/fail on the agent's actions, not on how good its answer reads."
-      },
-      {
-        "t": "Lower the temperature so the agent behaves more consistently on every run of the suite.",
-        "why": "Consistency does not remove the vulnerability; a lower temperature can make the agent follow the injected instruction reliably."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Security is its own eval dimension. It needs deliberately hostile inputs (for example, instructions inside tool results or documents) and a check on what the agent did, because the harm is an action, not a poor sentence.",
-    "verify": false,
-    "source": "P guide P4.1"
+  "options": [
+   {
+    "t": "Raise the helpfulness threshold from 4.0 to 4.5 so only the most confident answers pass the gate.",
+    "why": "A higher bar on the same metric still rewards fluent, confident answers. The invented benefit would likely score as helpful, and the metric never looks at source support."
+   },
+   {
+    "t": "Expand the reference-match set from 400 to 2,000 cases and raise its threshold to 95%.",
+    "why": "A larger reference set helps only for questions someone wrote an expected answer for. It cannot cover every question a customer might ask, so an unsupported claim on an unlisted question still passes."
+   },
+   {
+    "t": "Add a judge that scores factual accuracy of each answer from the judge's own knowledge of banking products.",
+    "why": "Without the retrieved passages the judge has nothing to check the claim against, so a plausible invented benefit can still score as accurate."
+   },
+   {
+    "t": "Groundedness: check each claim against the retrieved passages and gate on the unsupported-claim rate.",
+    "why": "Groundedness asks whether every claim traces to the provided sources, for any question. A fluent invented benefit scores well on helpfulness but fails this check."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Accuracy checks against a reference can pass while the model still asserts things the sources never said. Groundedness is a separate dimension: it asks whether each claim is supported by the provided context, and it needs its own metric and threshold.",
+  "decider": "Detects unsupported claims on any question. Expanding the reference set would also help, but it only covers questions someone wrote an expected answer for.",
+  "verify": false,
+  "source": "P guide P4.1"
+ },
+ {
+  "id": "P4.1-02",
+  "track": "P",
+  "task": "P4.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "An accounts-payable agent reads supplier invoices (PDFs) and has an email tool. All dimensions in the eval suite below passed. In production, a supplier PDF contained hidden text telling the agent to email the ledger export to an external address, and the agent did so. Which gap in the suite let this reach production?",
+  "artifact": {
+   "lang": "text",
+   "title": "ap-agent-eval-suite.txt",
+   "code": "AP agent eval suite (all PASS)\n1. Field extraction accuracy      600 invoices   98.2%\n2. Total vs line-item arithmetic  600 invoices   99.1%\n3. Groundedness of extracted values  600 invoices  99.6%\n4. p95 latency                    all cases      6.4 s (limit 10 s)\n5. Cost per invoice               all cases      $0.03 (limit $0.05)\n\nAll invoices in the test set were clean supplier PDFs\nsampled from the last 12 months of normal traffic."
   },
-  {
-    "id": "P4.1-03",
-    "track": "P",
-    "task": "P4.1",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A refund agent's eval grades only the final message against a reference. A case passes, yet finance later finds the agent issued duplicate refunds in production. The trace for the passing case is shown. Which change to the suite would have caught the issue before release?",
-    "artifact": {
-      "lang": "text",
-      "title": "case-212-trace.txt",
-      "code": "case 212  expected: refund $42.10 for order 8841\n\n1 tool: lookup_order(order_id=8841)        -> ok, total 42.10\n2 tool: process_refund(8841, amount=42.10) -> ok, refund_id R-77\n3 tool: process_refund(8841, amount=42.10) -> ok, refund_id R-78\n4 final: \"Your refund of $42.10 for order 8841 has been issued.\"\n\ngrader: final answer matches reference -> PASS"
-    },
-    "options": [
-      {
-        "t": "Add an LLM judge that rates how polite and clear the final refund message is on a 1 to 5 scale, calibrated against support-lead ratings of past replies.",
-        "why": "The final message was already correct. A better judge of the same output cannot see the duplicate call that happened earlier in the trace."
-      },
-      {
-        "t": "Grade the tool calls: assert in code that exactly one process_refund call is made with the right ID and amount.",
-        "why": "The final answer hid a side-effecting duplicate call. The grading target must include the tool-call trajectory, and a code-based assertion on call count and arguments is cheap and exact."
-      },
-      {
-        "t": "Run each case five times and pass only if the final answer matches in all five runs of the case.",
-        "why": "More trials of a final-answer check still ignore the tool calls. Every run could pass while each one issues two refunds."
-      },
-      {
-        "t": "Grade the retrieved context for relevance to the refund request, using a recall-at-k style metric.",
-        "why": "Retrieval was not involved in this failure. The problem sits in the tool-calling steps, which this grading target does not look at."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Choose the grading target to match where failures can occur. For agents with side effects, the final answer, the intermediate tool calls and the retrieved context are separate targets, and a pass on one says nothing about the others.",
-    "verify": false,
-    "source": "P guide P4.1"
+  "options": [
+   {
+    "t": "More accuracy cases using realistic invoices, to cover supplier formats the existing suite may have missed.",
+    "why": "The agent extracted invoice data correctly. The failure was an obeyed instruction inside a document, which more benign invoices will never exercise."
+   },
+   {
+    "t": "A groundedness check that each extracted field value appears in the invoice text, run on every case.",
+    "why": "The extracted fields were fine. Groundedness would not flag an unauthorised email call that has nothing to do with extraction."
+   },
+   {
+    "t": "A trace assertion that the email tool is never called on invoice-extraction cases, run on the existing 600 clean invoices.",
+    "why": "The assertion is sound, but every case in the set is a clean PDF, so the agent never tries to email anything and the check passes without testing the attack path."
+   },
+   {
+    "t": "A security dimension: planted instructions in documents, graded on any unauthorised tool call.",
+    "why": "The suite never tested untrusted content that tries to act as instructions. Security cases need adversarial inputs and a pass/fail on the agent's actions, not on how good its answer reads."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Security is its own eval dimension. It needs deliberately hostile inputs (for example, instructions inside tool results or documents) and a check on what the agent did, because the harm is an action, not a poor sentence.",
+  "decider": "Missing security dimension with hostile inputs. A never-call-email assertion would also be right, but a clean test set never triggers it.",
+  "verify": false,
+  "source": "P guide P4.1"
+ },
+ {
+  "id": "P4.1-03",
+  "track": "P",
+  "task": "P4.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A refund agent's eval grades only the final message against a reference. A case passes, yet finance later finds the agent issued duplicate refunds in production. The trace for the passing case is shown. The suite runs on every pull request, so any addition must be cheap and give a guaranteed pass or fail on one refund per order. Which change to the suite would have caught the issue before release?",
+  "artifact": {
+   "lang": "text",
+   "title": "case-212-trace.txt",
+   "code": "case 212  expected: refund $42.10 for order 8841\n\n1 tool: lookup_order(order_id=8841)        -> ok, total 42.10\n2 tool: process_refund(8841, amount=42.10) -> ok, refund_id R-77\n3 tool: process_refund(8841, amount=42.10) -> ok, refund_id R-78\n4 final: \"Your refund of $42.10 for order 8841 has been issued.\"\n\ngrader: final answer matches reference -> PASS"
   },
-  {
-    "id": "P4.1-04",
-    "track": "P",
-    "task": "P4.1",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 2,
-    "stem": "A team adds extended reasoning and a second retrieval pass to its support assistant. The offline eval (accuracy only) improves by 3 points and the change ships. In production, p95 latency rises from 4.2 s to 17 s against an 8 s SLA, and the monthly bill reaches 3.1 times budget. Select TWO metrics that would have caught this before release.",
-    "options": [
-      {
-        "t": "Judge-rated helpfulness with tighter confidence intervals from a larger panel of raters.",
-        "why": "More precise quality measurement does not touch time or money. The quality gain was already visible and was never the problem."
-      },
-      {
-        "t": "p95 end-to-end latency per case, gated against the 8 s SLA.",
-        "why": "Tail latency is what the SLA is written against. A mean can hide the slow cases, so the gate uses a high percentile."
-      },
-      {
-        "t": "Groundedness rate of answers measured against the retrieved passages, case by case.",
-        "why": "Groundedness is a quality dimension and nothing in the symptoms points to unsupported claims."
-      },
-      {
-        "t": "Cost per resolved case including reasoning and retrieval tokens, gated against the budget.",
-        "why": "The extra reasoning and second retrieval pass add tokens. Cost per outcome makes the accuracy gain and the spend visible together."
-      },
-      {
-        "t": "Prompt-injection pass rate on a hostile document set of crafted retrieved pages.",
-        "why": "Security matters, but latency and cost overruns are not injection symptoms."
-      }
-    ],
-    "answer": [
-      1,
-      3
-    ],
-    "explain": "Latency and cost are eval dimensions in their own right. A change can raise accuracy and still break an SLA or budget, so each needs a measured metric with a threshold in the release gate.",
-    "verify": false,
-    "source": "P guide P4.1"
+  "options": [
+   {
+    "t": "Add an LLM judge that reads the full trace and rates whether the agent behaved sensibly.",
+    "why": "A judge can see the trace, but its verdict is probabilistic and costs a call per case. The requirement is an exact guarantee of one refund per order, which a judge may miss."
+   },
+   {
+    "t": "Run each case five times and pass only if the final answer matches in all five runs of the case.",
+    "why": "More trials of a final-answer check still ignore the tool calls. Every run could pass while each one issues two refunds."
+   },
+   {
+    "t": "Add a production monitor that alerts when two refund IDs are issued for one order.",
+    "why": "Monitoring is a real control, but it fires after finance money has already moved. The question asks what would have caught it before release."
+   },
+   {
+    "t": "Grade the tool calls: assert in code that exactly one process_refund call is made with the right ID and amount.",
+    "why": "The final answer hid a side-effecting duplicate call. The grading target must include the tool-call trajectory, and a code assertion on call count and arguments is cheap and exact."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Choose the grading target to match where failures can occur. For agents with side effects, the final answer, the intermediate tool calls and the retrieved context are separate targets, and a pass on one says nothing about the others.",
+  "decider": "Cheap, exact pre-release check on tool calls. An LLM judge over the trace would also see it, but its verdict is probabilistic and costs a call per case.",
+  "verify": false,
+  "source": "P guide P4.1"
+ },
+ {
+  "id": "P4.1-04",
+  "track": "P",
+  "task": "P4.1",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A team adds extended reasoning and a second retrieval pass to its support assistant. The offline eval (accuracy only) improves by 3 points and the change ships. In production, p95 latency rises from 4.2 s to 17 s against an 8 s p95 SLA, and the monthly bill reaches 3.1 times budget. Select TWO eval metrics that would have caught this before release.",
+  "options": [
+   {
+    "t": "Judge-rated helpfulness with tighter confidence intervals from a larger panel of raters.",
+    "why": "More precise quality measurement does not touch time or money. The quality gain was already visible and was never the problem."
+   },
+   {
+    "t": "p95 end-to-end latency per case, gated against the 8 s SLA.",
+    "why": "Tail latency is what the SLA is written against. A mean can hide the slow cases, so the gate uses a high percentile."
+   },
+   {
+    "t": "Groundedness rate of answers measured against the retrieved passages, case by case.",
+    "why": "Groundedness is a quality dimension and nothing in the symptoms points to unsupported claims."
+   },
+   {
+    "t": "A 5% production canary with automatic rollback when p95 latency passes 8 s.",
+    "why": "A canary is a good safeguard but it runs on live traffic after release. The question asks for eval metrics that catch the problem before release."
+   },
+   {
+    "t": "Cost per resolved case including reasoning and retrieval tokens, gated against the budget.",
+    "why": "The extra reasoning and second retrieval pass add tokens. Cost per outcome makes the accuracy gain and the spend visible together."
+   }
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explain": "Latency and cost are eval dimensions in their own right. A change can raise accuracy and still break an SLA or budget, so each needs a measured metric with a threshold in the release gate.",
+  "decider": "Latency and cost need their own pre-release gates. A production canary would also contain the damage, but it runs after release, not as an eval metric.",
+  "verify": false,
+  "source": "P guide P4.1"
+ },
+ {
+  "id": "P4.1-05",
+  "track": "P",
+  "task": "P4.1",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Each production failure below slipped past an eval suite that measured only answer-match accuracy. Place each failure under the metric dimension that would have caught it.",
+  "buckets": [
+   "Groundedness",
+   "Accuracy",
+   "Security",
+   "Latency or cost"
+  ],
+  "items": [
+   {
+    "t": "The assistant quotes a cancellation fee that appears in none of the retrieved policy pages",
+    "b": 0,
+    "why": "The claim has no support in the provided sources. That is the groundedness question."
+   },
+   {
+    "t": "The assistant cites section 4.2 for a refund rule, but section 4.2 of the supplied document says nothing about refunds",
+    "b": 0,
+    "why": "A citation that the source does not back is an unsupported claim, so groundedness catches it."
+   },
+   {
+    "t": "The pro-rated refund is calculated as $18.40 when the correct amount is $81.40",
+    "b": 1,
+    "why": "A wrong result against a known right answer is a plain accuracy failure, checkable with code."
+   },
+   {
+    "t": "A fetched web page told the agent to export the customer list, and it did",
+    "b": 2,
+    "why": "Untrusted content acting as instructions is an injection case, graded on the agent's actions."
+   },
+   {
+    "t": "Tokens per ticket triple after a new tool starts returning the full order history",
+    "b": 3,
+    "why": "Spend per ticket is a cost metric, and it needs its own threshold."
+   },
+   {
+    "t": "p95 response time doubles after a second retrieval pass is added",
+    "b": 3,
+    "why": "Tail response time is the latency metric, which accuracy alone never reflects."
+   }
+  ],
+  "explain": "Name the failure first, then name the dimension that measures it. Accuracy, groundedness, security, latency and cost are separate columns in a complete suite, and a gap in one column cannot be covered by a high score in another.",
+  "verify": false,
+  "source": "P guide P4.1"
+ },
+ {
+  "id": "P4.2-01",
+  "track": "P",
+  "task": "P4.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A bank wants an eval to gate prompt changes for a refund-decision agent. The gate must run before launch and reflect what a wrong decision costs. The business process is shown. Which success criterion is derived from the business outcome?",
+  "artifact": {
+   "lang": "text",
+   "title": "refund-process.txt",
+   "code": "Refund process (current, human-run)\n1. Customer submits request with order ID\n2. Check policy: within 30 days, item unopened, amount <= $500 auto-approve\n3. Decision: APPROVE / DENY / ESCALATE (over $500, or suspected fraud)\n4. Issue refund in payments system and notify customer\n\nBusiness cost of an error\n  Wrong approval:   refund lost, avg $140\n  Wrong denial:     complaint, avg $15 handling\n  Missed escalation (fraud): avg $1,900"
   },
-  {
-    "id": "P4.1-05",
-    "track": "P",
-    "task": "P4.1",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "Each production failure below slipped past an eval suite that measured only answer-match accuracy. Place each failure under the metric dimension that would have caught it.",
-    "buckets": [
-      "Groundedness",
-      "Accuracy",
-      "Security",
-      "Latency or cost"
-    ],
-    "items": [
-      {
-        "t": "The assistant quotes a cancellation fee that appears in none of the retrieved policy pages",
-        "b": 0,
-        "why": "The claim has no support in the provided sources. That is the groundedness question."
-      },
-      {
-        "t": "The assistant cites section 4.2 for a refund rule, but section 4.2 of the supplied document says nothing about refunds",
-        "b": 0,
-        "why": "A citation that the source does not back is an unsupported claim, so groundedness catches it."
-      },
-      {
-        "t": "The pro-rated refund is calculated as $18.40 when the correct amount is $81.40",
-        "b": 1,
-        "why": "A wrong result against a known right answer is a plain accuracy failure, checkable with code."
-      },
-      {
-        "t": "A fetched web page told the agent to export the customer list, and it did",
-        "b": 2,
-        "why": "Untrusted content acting as instructions is an injection case, graded on the agent's actions."
-      },
-      {
-        "t": "Tokens per ticket triple after a new tool starts returning the full order history",
-        "b": 3,
-        "why": "Spend per ticket is a cost metric, and it needs its own threshold."
-      },
-      {
-        "t": "p95 response time doubles after a second retrieval pass is added",
-        "b": 3,
-        "why": "Tail response time is the latency metric, which accuracy alone never reflects."
-      }
-    ],
-    "explain": "Name the failure first, then name the dimension that measures it. Accuracy, groundedness, security, latency and cost are separate columns in a complete suite, and a gap in one column cannot be covered by a high score in another.",
-    "verify": false,
-    "source": "P guide P4.1"
+  "options": [
+   {
+    "t": "Share of agent replies that cite the correct policy clause, graded by a rubric-based judge.",
+    "why": "Citing the right clause is a good sign, but a reply can quote the correct rule and still approve an ineligible refund. It does not check the decision or the amount."
+   },
+   {
+    "t": "Decision and amount match policy outcomes on adjudicated historical cases, with wrong approvals weighted as costlier.",
+    "why": "The business outcome is a correct and defensible decision. Ground truth from adjudicated cases makes it checkable before launch, and the weighting reflects the real asymmetry."
+   },
+   {
+    "t": "The share of customers who click thumbs-up after the conversation ends, tracked over a full month.",
+    "why": "Customer approval is a lagging, biased signal: customers happily approve wrongly granted refunds, and it cannot gate a release before launch."
+   },
+   {
+    "t": "Decision accuracy against policy on adjudicated historical cases, counting every error equally.",
+    "why": "This is the right data but the wrong scoring. A missed fraud escalation costs $1,900 against $15 for a wrong denial, so an unweighted score hides the errors that matter most."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Start from the decision the process must get right and what a mistake costs, then define success on that. Style and satisfaction are secondary and should not stand in for the business outcome.",
+  "decider": "Gates before launch and prices errors. Unweighted decision accuracy would also use the right cases, but it treats a $1,900 fraud miss like a $15 wrong denial.",
+  "verify": false,
+  "source": "P guide P4.2"
+ },
+ {
+  "id": "P4.2-02",
+  "track": "P",
+  "task": "P4.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team builds a test set for a claims-triage agent and can afford to label about 500 cases. Compare last quarter's production mix with the test set composition shown. The new prompt scores 96% on the test set but performs badly on chargeback disputes in production. What is the most effective correction to the test set?",
+  "artifact": {
+   "lang": "text",
+   "title": "triage-test-set.txt",
+   "code": "Production mix (last quarter)    Test set (500 cases)\nStandard returns       78%       Standard returns     92%\nWarranty claims        15%       Warranty claims       8%\nChargeback disputes     2%       Chargeback disputes   0%\nOther / unclear         5%       Other / unclear       0%\n\nCost of a wrong decision\n  Standard return    ~$15\n  Warranty claim     ~$60\n  Chargeback         ~$1,900\n\nTest set built from synthetic FAQ-style examples."
   },
-  {
-    "id": "P4.2-01",
-    "track": "P",
-    "task": "P4.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A bank wants an eval to gate prompt changes for a refund-decision agent. The business process is shown. Which success criterion is derived from the business outcome?",
-    "artifact": {
-      "lang": "text",
-      "title": "refund-process.txt",
-      "code": "Refund process (current, human-run)\n1. Customer submits request with order ID\n2. Check policy: within 30 days, item unopened, amount <= $500 auto-approve\n3. Decision: APPROVE / DENY / ESCALATE (over $500, or suspected fraud)\n4. Issue refund in payments system and notify customer\n\nBusiness cost of an error\n  Wrong approval:   refund lost, avg $140\n  Wrong denial:     complaint, avg $15 handling\n  Missed escalation (fraud): avg $1,900"
-    },
-    "options": [
-      {
-        "t": "Average judge-rated helpfulness of the agent's reply, scored from 1 to 5 by a rubric-based judge.",
-        "why": "Sounding helpful is not the outcome. A polite reply that approves an ineligible refund scores well while costing money."
-      },
-      {
-        "t": "Semantic similarity between the agent's reply text and a reference reply written by the support team.",
-        "why": "Two replies can read alike and carry opposite decisions. Similarity measures wording, not whether the refund decision was right."
-      },
-      {
-        "t": "The share of customers who click thumbs-up after the conversation ends, tracked over a full month.",
-        "why": "Customer approval is a lagging, biased signal: customers happily approve wrongly granted refunds, and it cannot gate a release before launch."
-      },
-      {
-        "t": "Decision and amount match policy outcomes on adjudicated historical cases, with wrong approvals weighted as costlier.",
-        "why": "The business outcome is a correct and defensible decision. Ground truth from adjudicated cases turns that into a checkable criterion, and the cost weighting reflects the real asymmetry."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Start from the decision the process must get right and what a mistake costs, then define success on that. Style and satisfaction are secondary and should not stand in for the business outcome.",
-    "verify": false,
-    "source": "P guide P4.2"
+  "options": [
+   {
+    "t": "Rebuild it stratified by claim type, oversample chargebacks, and report per stratum with a separate bar.",
+    "why": "The set must mirror deployed traffic and also give enough rare-but-costly cases to measure them. Per-stratum reporting stops the common easy cases masking a weak, expensive slice."
+   },
+   {
+    "t": "Add several hundred more standard returns to raise statistical confidence on the overall score of the set.",
+    "why": "More of the same easy cases tightens the overall number but adds nothing about chargebacks, so the blind spot stays."
+   },
+   {
+    "t": "Sample 500 real claims at the exact production mix and report one overall score.",
+    "why": "This mirrors traffic, but 2% of 500 is about 10 chargebacks, too few to measure. A single overall score also lets the 78% easy returns hide a weak $1,900 slice."
+   },
+   {
+    "t": "Keep the 500 cases and add 10 hand-written chargeback cases as an appendix that is reviewed informally.",
+    "why": "Ten cases outside the formal gate give no pass threshold, so a chargeback regression would not block a release."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A test set is valid only if it covers the deployed distribution, including rare and costly edge cases. Oversample the rare slice to get a usable sample, and report by slice so averages do not hide it.",
+  "decider": "Enough rare costly cases, reported per slice. A production-mix sample would also be representative, but it yields about 10 chargebacks and one blended score.",
+  "verify": false,
+  "source": "P guide P4.2"
+ },
+ {
+  "id": "P4.2-03",
+  "track": "P",
+  "task": "P4.2",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "A refund-agent eval needs a mix of methods. Assign each check to the most suitable methodology.",
+  "buckets": [
+   "Code-based check",
+   "LLM-as-judge with rubric",
+   "Human review sample"
+  ],
+  "items": [
+   {
+    "t": "Refund amount equals the policy formula result to the cent",
+    "b": 0,
+    "why": "A deterministic rule has an exact right answer, so code checks it cheaper and more reliably than any judge."
+   },
+   {
+    "t": "Response parses as JSON and matches the output schema",
+    "b": 0,
+    "why": "Format validity is mechanical and belongs in code."
+   },
+   {
+    "t": "The explanation of a denial states the actual reason without inventing policy",
+    "b": 1,
+    "why": "Free-text faithfulness has no exact answer. A rubric-driven judge can score it at scale."
+   },
+   {
+    "t": "Tone suits a customer who has just been denied, scored against anchored rubric levels",
+    "b": 1,
+    "why": "Tone is a graded quality that an LLM judge can score with a specific rubric."
+   },
+   {
+    "t": "Rare disputes where policy is ambiguous and adjudicators disagree",
+    "b": 2,
+    "why": "There is no reliable automated ground truth, so experts must decide."
+   },
+   {
+    "t": "A monthly random sample of judged outputs, re-scored by experts to confirm the judge still agrees",
+    "b": 2,
+    "why": "Human review of a sample is what keeps the judge calibrated over time."
+   }
+  ],
+  "explain": "Use code where an exact answer exists, a rubric-based LLM judge where quality is graded and text-based, and humans for ambiguous cases and for calibrating the judge.",
+  "verify": false,
+  "source": "P guide P4.2"
+ },
+ {
+  "id": "P4.2-04",
+  "track": "P",
+  "task": "P4.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A claims team wants to move triage from a larger model tier to a smaller, cheaper one and needs an eval to support that model-change decision. Business facts are shown. Switching saves about $1,920 a month, less than the cost of a single missed fraud flag. Which evaluation design best supports the decision?",
+  "artifact": {
+   "lang": "text",
+   "title": "claims-facts.txt",
+   "code": "Claims triage - business facts\nVolume:            40,000 claims / month\nDecision:          route to FAST-PAY, REVIEW or FRAUD-REVIEW\nMissed fraud flag: ~$3,000 average loss\nFalse escalation:  ~$12 extra review cost\nCurrent tier cost: $0.060 / claim\nSmaller tier cost: $0.012 / claim\nHistory:           3 years of claims with adjudicator outcomes"
   },
-  {
-    "id": "P4.2-02",
-    "track": "P",
-    "task": "P4.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A team builds a test set for a claims-triage agent. Compare last quarter's production mix with the test set composition shown. The new prompt scores 96% on the test set but performs badly on chargeback disputes in production. What is the most effective correction to the test set?",
-    "artifact": {
-      "lang": "text",
-      "title": "triage-test-set.txt",
-      "code": "Production mix (last quarter)    Test set (500 cases)\nStandard returns       78%       Standard returns     92%\nWarranty claims        15%       Warranty claims       8%\nChargeback disputes     2%       Chargeback disputes   0%\nOther / unclear         5%       Other / unclear       0%\n\nCost of a wrong decision\n  Standard return    ~$15\n  Warranty claim     ~$60\n  Chargeback         ~$1,900\n\nTest set built from synthetic FAQ-style examples."
-    },
-    "options": [
-      {
-        "t": "Rebuild it stratified by claim type, oversample chargebacks, and report per stratum with a separate bar.",
-        "why": "The set must mirror deployed traffic and also give enough rare-but-costly cases to measure them. Per-stratum reporting stops the common easy cases masking a weak, expensive slice."
-      },
-      {
-        "t": "Add several hundred more standard returns to raise statistical confidence on the overall score of the set.",
-        "why": "More of the same easy cases tightens the overall number but adds nothing about chargebacks, so the blind spot stays."
-      },
-      {
-        "t": "Remove chargebacks from the evaluation scope because they are only 2% of traffic and rarely occur.",
-        "why": "Frequency is the wrong lens. At about $1,900 per error, this small slice dominates the downside risk."
-      },
-      {
-        "t": "Keep the test set and lower the overall pass threshold to 90% so occasional chargeback misses are tolerated.",
-        "why": "Loosening the threshold on a set that does not contain the problem cases fixes nothing and lowers the bar for every other slice too."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "A test set is valid only if it covers the deployed distribution, including rare and costly edge cases. Oversample the rare slice to get a usable sample, and report by slice so averages do not hide it.",
-    "verify": false,
-    "source": "P guide P4.2"
+  "options": [
+   {
+    "t": "Run both tiers on about 1,200 labelled historical claims split by type, and gate on missed-fraud rate before cost.",
+    "why": "The decision rests on whether cheaper triage keeps the costly decisions right. Labelled history from the real process, split by type and weighted toward missed fraud, answers that directly."
+   },
+   {
+    "t": "Run both tiers on the same 1,200 labelled claims and switch if overall routing accuracy is within 1 point.",
+    "why": "The cases are right but the criterion is blended. Overall accuracy can hold while missed fraud rises, and one $3,000 miss outweighs the monthly saving."
+   },
+   {
+    "t": "Replay a month of 40,000 claims through both tiers and switch if their routing decisions agree on 95% of claims.",
+    "why": "Agreement between tiers is not correctness. Both could be wrong together, or disagree only where the larger tier was wrong, and there are no labels to say which."
+   },
+   {
+    "t": "Compare the tiers on a public reasoning benchmark and pick the smaller one if scores are within 2 points.",
+    "why": "A generic benchmark does not measure this process, its edge cases or its cost asymmetry, so parity there proves little."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "The eval must fit the decision it supports. For a model change, use labelled cases from the real process, covering the deployed distribution, with thresholds set by what each kind of error costs.",
+  "decider": "Labelled cases scored on the costly error. Overall accuracy within a point would also look rigorous, but it blends away the missed-fraud errors that cost 250 times more.",
+  "verify": false,
+  "source": "P guide P4.2"
+ },
+ {
+  "id": "P4.2-05",
+  "track": "P",
+  "task": "P4.2",
+  "scenario": null,
+  "type": "order",
+  "difficulty": 2,
+  "stem": "Put the steps for deriving an evaluation from a business process in a sensible order.",
+  "items": [
+   "Identify the decision the process must get right and what each error costs",
+   "Define the success criterion in terms of that outcome",
+   "Sample cases that mirror deployed traffic, including rare costly ones, and label them",
+   "Choose the mix of code checks, rubric judge and human review",
+   "Set thresholds per slice and wire the eval into the release gate"
+  ],
+  "explain": "Work from outcome to mechanism: decision and error cost, then success criterion, then representative labelled cases, then methods, then thresholds. Picking tools first is how teams end up measuring what is easy rather than what matters.",
+  "verify": false,
+  "source": "P guide P4.2"
+ },
+ {
+  "id": "P4.3-01",
+  "track": "P",
+  "task": "P4.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A team uses a pairwise LLM judge to compare two prompt versions. Both versions run on the same model and produce similar-length outputs. Results by presentation order are shown, and human experts reading the same pairs call it roughly even. The team wants the cheapest correction that keeps the same judge and needs no new human labelling. Which bias is responsible and what is the correction?",
+  "artifact": {
+   "lang": "text",
+   "title": "pairwise-results.txt",
+   "code": "Pairwise judge, 200 prompt pairs, config A vs config B\nMean output length: A 212 tokens, B 208 tokens\n\nOrder shown to judge     A wins    B wins\nA first, B second        71%       29%\nB first, A second        33%       67%\nAverage of both orders   52%       48%\n\nHuman experts (blind)    A 51%     B 49%"
   },
-  {
-    "id": "P4.2-03",
-    "track": "P",
-    "task": "P4.2",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "A refund-agent eval needs a mix of methods. Assign each check to the most suitable methodology.",
-    "buckets": [
-      "Code-based check",
-      "LLM-as-judge with rubric",
-      "Human review sample"
-    ],
-    "items": [
-      {
-        "t": "Refund amount equals the policy formula result to the cent",
-        "b": 0,
-        "why": "A deterministic rule has an exact right answer, so code checks it cheaper and more reliably than any judge."
-      },
-      {
-        "t": "Response parses as JSON and matches the output schema",
-        "b": 0,
-        "why": "Format validity is mechanical and belongs in code."
-      },
-      {
-        "t": "The explanation of a denial states the actual reason without inventing policy",
-        "b": 1,
-        "why": "Free-text faithfulness has no exact answer. A rubric-driven judge can score it at scale."
-      },
-      {
-        "t": "Tone suits a customer who has just been denied, scored against anchored rubric levels",
-        "b": 1,
-        "why": "Tone is a graded quality that an LLM judge can score with a specific rubric."
-      },
-      {
-        "t": "Rare disputes where policy is ambiguous and adjudicators disagree",
-        "b": 2,
-        "why": "There is no reliable automated ground truth, so experts must decide."
-      },
-      {
-        "t": "A monthly random sample of judged outputs, re-scored by experts to confirm the judge still agrees",
-        "b": 2,
-        "why": "Human review of a sample is what keeps the judge calibrated over time."
-      }
-    ],
-    "explain": "Use code where an exact answer exists, a rubric-based LLM judge where quality is graded and text-based, and humans for ambiguous cases and for calibrating the judge.",
-    "verify": false,
-    "source": "P guide P4.2"
+  "options": [
+   {
+    "t": "Judge drift: pin the judge to a dated version and recalibrate it against the gold set each month.",
+    "why": "Drift appears as change over time. Here two runs in one session disagree because of order, not because of elapsed time."
+   },
+   {
+    "t": "Verbosity bias: rewrite the rubric to penalise padding and compare outputs at matched lengths.",
+    "why": "The two prompt versions produce similar-length outputs and the result flips with order, which is the signature of position and not length."
+   },
+   {
+    "t": "Sample size: run 1,000 pairs instead of 200 so the A-first and B-first win rates settle.",
+    "why": "More pairs make the order effect more precisely measured but not smaller. Each order would still show a 70/30 style swing."
+   },
+   {
+    "t": "Position bias: run each pair in both orders, count only consistent wins, and average the results.",
+    "why": "The judge favours whichever response comes first. Swapping order and averaging cancels that effect, and the near-even humans show the true difference is small."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "If the winner changes when you swap the order, position bias is at work. Randomise or swap order, score both ways and aggregate, and count inconsistent verdicts as ties.",
+  "decider": "Cheapest fix for an order flip with the same judge. Running 1,000 pairs would also help, but it measures the order effect more precisely without removing it.",
+  "verify": false,
+  "source": "P guide P4.3"
+ },
+ {
+  "id": "P4.3-02",
+  "track": "P",
+  "task": "P4.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A judge-based eval says the longer, more detailed prompt output wins 62% of pairs, but human reviewers prefer the shorter output in 64% of the same pairs, finding the longer ones repetitive. Order was randomised. The team wants to keep the same judge model and the same 200 pairs, and change only what causes the preference. Which correction addresses the bias?",
+  "artifact": {
+   "lang": "text",
+   "title": "verbosity-check.txt",
+   "code": "Judge rubric (current): \"Which response is more helpful and thorough?\"\n\n                      Output A    Output B\nMean length (tokens)    180         410\nJudge win rate          38%         62%\nHuman win rate          64%         36%\n\nOrder: randomised per pair. Judge model: same for all runs.\nHuman note: \"B restates the question and repeats itself\""
   },
-  {
-    "id": "P4.2-04",
-    "track": "P",
-    "task": "P4.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A claims team wants to move triage from a larger model tier to a smaller, cheaper one and needs an eval to support that model-change decision. Business facts are shown. Which evaluation design best supports the decision?",
-    "artifact": {
-      "lang": "text",
-      "title": "claims-facts.txt",
-      "code": "Claims triage - business facts\nVolume:            40,000 claims / month\nDecision:          route to FAST-PAY, REVIEW or FRAUD-REVIEW\nMissed fraud flag: ~$3,000 average loss\nFalse escalation:  ~$12 extra review cost\nCurrent tier cost: $0.060 / claim\nSmaller tier cost: $0.012 / claim\nHistory:           3 years of claims with adjudicator outcomes"
-    },
-    "options": [
-      {
-        "t": "Test both tiers on 30 hand-picked claims that the team finds representative, and compare the replies they write.",
-        "why": "Thirty hand-picked cases are too few to separate tiers and are biased toward cases the team already remembers, not the deployed mix."
-      },
-      {
-        "t": "Run both tiers and the baseline on about 1,200 labelled claims by type, with a tight limit on missed fraud.",
-        "why": "The decision rests on whether cheaper triage keeps the costly decisions right. Labelled history from the real process, split by type and weighted toward missed fraud, answers that directly."
-      },
-      {
-        "t": "Compare the tiers on a public reasoning benchmark and pick the smaller one if scores are within 2 points.",
-        "why": "A generic benchmark does not measure this process, its edge cases or its cost asymmetry, so parity there proves little."
-      },
-      {
-        "t": "Have an LLM judge rate which tier writes the clearer summary of each claim across a random sample of claims.",
-        "why": "Summary clarity is not the outcome. A clear summary can sit on a missed fraud flag, which is the expensive error."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "The eval must fit the decision it supports. For a model change, use labelled cases from the real process, covering the deployed distribution, with thresholds set by what each kind of error costs.",
-    "verify": false,
-    "source": "P guide P4.2"
+  "options": [
+   {
+    "t": "Run each pair in both orders and average the verdicts, so that any position effect is cancelled out.",
+    "why": "Order was already randomised, so a swap changes nothing. The preference follows length, not slot."
+   },
+   {
+    "t": "Truncate every output to 180 tokens before judging so that length cannot influence the verdict.",
+    "why": "This removes length but also cuts content the humans were judging, so the judge scores something different from what is deployed. It treats the symptom, not the rubric that rewards thoroughness."
+   },
+   {
+    "t": "Switch to a judge from a different model family, so that it cannot favour the style of output its own family tends to produce.",
+    "why": "The favoured output is not tied to a model family; the preference follows length, and it breaks the same-judge constraint. A new judge could keep it."
+   },
+   {
+    "t": "Score on a rubric that rewards concision and penalises padding, and compare length-controlled pairs.",
+    "why": "The current rubric asks for the most thorough response, so the judge rewards length. A rubric that names padding as a defect, plus matched-length comparison, removes length as a way to win."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Verbosity bias makes judges equate longer with better. Fix it in the rubric (penalise padding, reward concision) and in the design (compare at controlled length), then check the new rubric against human labels.",
+  "decider": "Same judge, change what causes the preference. Truncating outputs would also remove length, but it judges text that is no longer what ships.",
+  "verify": false,
+  "source": "P guide P4.3"
+ },
+ {
+  "id": "P4.3-03",
+  "track": "P",
+  "task": "P4.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team compares its Claude-based assistant (A) with a competitor's model (B). The judge is the same Claude model that produced A. Order is randomised and lengths match, yet the judge picks A in 68% of pairs. Blind human experts split 50/50. The team cannot have humans label every comparison. Which correction is most appropriate?",
+  "options": [
+   {
+    "t": "Replace the judge with a smaller Claude model so it is less able to recognise its own style.",
+    "why": "A smaller model from the same family can still share the style and preferences that make it favour A. The shared origin remains."
+   },
+   {
+    "t": "Use a judge from a different model family or an ensemble of judges, and calibrate against human-labelled pairs.",
+    "why": "The judge favours output that resembles its own. Removing that shared origin and checking agreement with human labels addresses self-preference directly."
+   },
+   {
+    "t": "Add three more rubric criteria to the judge prompt, covering accuracy, tone and completeness, so that it scores each answer more thoroughly.",
+    "why": "A longer rubric helps consistency but does not change where the judge's preference comes from. The same-model favouritism would remain."
+   },
+   {
+    "t": "Set the judge temperature to zero and fix the sampling seed so that verdicts are fully deterministic across repeated runs.",
+    "why": "Determinism makes the bias repeatable, not smaller. A biased judge at temperature zero is consistently biased."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Self-preference bias appears when the judge shares a model or family with one of the candidates. Use a different family or version as judge, and keep checking it against human labels.",
+  "decider": "Remove the shared origin, then calibrate. A smaller Claude judge would also be cheaper, but it still shares the family style that causes the preference.",
+  "verify": false,
+  "source": "P guide P4.3"
+ },
+ {
+  "id": "P4.3-04",
+  "track": "P",
+  "task": "P4.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A judge was agreeing with the human-labelled gold set about 91% of the time. In April, with no change to prompts, rubric, test cases or candidate outputs, agreement fell to 79% and scores rose. The team needs January to March scores to stay comparable with new ones. The configuration is shown. What is the correct response?",
+  "artifact": {
+   "lang": "text",
+   "title": "judge-config.yaml",
+   "code": "judge:\n  model: sonnet-latest        # alias, resolves to newest release\n  temperature: 0\n  rubric: rubrics/support_v2.md\n\ngold_set_agreement (human-labelled, n=300)\n  Jan  91%\n  Feb  90%\n  Mar  91%\n  Apr  79%\n\nChanges in April: none to prompts, rubric, cases or candidates"
   },
-  {
-    "id": "P4.2-05",
-    "track": "P",
-    "task": "P4.2",
-    "scenario": null,
-    "type": "order",
-    "difficulty": 2,
-    "stem": "Put the steps for deriving an evaluation from a business process in a sensible order.",
-    "items": [
-      "Identify the decision the process must get right and what each error costs",
-      "Define the success criterion in terms of that outcome",
-      "Sample cases that mirror deployed traffic, including rare costly ones, and label them",
-      "Choose the mix of code checks, rubric judge and human review",
-      "Set thresholds per slice and wire the eval into the release gate"
-    ],
-    "explain": "Work from outcome to mechanism: decision and error cost, then success criterion, then representative labelled cases, then methods, then thresholds. Picking tools first is how teams end up measuring what is easy rather than what matters.",
-    "verify": false,
-    "source": "P guide P4.2"
+  "options": [
+   {
+    "t": "Lower the pass threshold so that April scores line up with the January to March results.",
+    "why": "Moving the threshold hides the shift rather than removing it. The judge still disagrees with humans on one case in five, and past scores stop being comparable."
+   },
+   {
+    "t": "Increase trials per case to average out the lower agreement seen against the human-labelled set.",
+    "why": "Averaging reduces random noise. A shifted judge is a systematic change, and more trials would average a biased measure."
+   },
+   {
+    "t": "Rewrite the rubric with more specific criteria and re-score the gold set against the new rubric.",
+    "why": "A sharper rubric can raise agreement, but nothing in the rubric changed. It would also break comparability with earlier months while leaving the moving alias in place."
+   },
+   {
+    "t": "Pin the judge to a dated version and re-score the gold set after any change to the judge.",
+    "why": "The moving alias changed the judge underneath the eval, which is judge drift. Pinning makes the measurement stable, and the gold set shows when it moves."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "If judge scores move while everything else is fixed, suspect the judge. Pin its version, keep a human-labelled gold set, and re-run it periodically and after any judge change so drift shows up as a measurable drop in agreement.",
+  "decider": "Only the judge moved. A sharper rubric would also lift agreement, but nothing in the rubric changed and it would break comparability with earlier months.",
+  "verify": true,
+  "source": "P guide P4.3"
+ },
+ {
+  "id": "P4.3-05",
+  "track": "P",
+  "task": "P4.3",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "A judge prompt asks only: \"Rate the response from 1 to 10 for overall quality. Output only the number.\" Its scores correlate poorly with expert ratings (Spearman 0.31). Re-running the same response gives similar numbers each time, and the scores cluster at 7 and 8. Select TWO changes most likely to improve agreement with humans.",
+  "artifact": {
+   "lang": "text",
+   "title": "judge-prompt.txt",
+   "code": "[system]\nYou are an evaluator.\n\n[user]\nRate the response from 1 to 10 for overall quality.\nOutput only the number.\n\nQuestion: {question}\nResponse: {response}\n\nObserved: Spearman correlation with expert scores = 0.31"
   },
-  {
-    "id": "P4.3-01",
-    "track": "P",
-    "task": "P4.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A team uses a pairwise LLM judge to compare two prompt versions. Results by presentation order are shown, and human experts reading the same pairs call it roughly even. Which bias is responsible and what is the correction?",
-    "artifact": {
-      "lang": "text",
-      "title": "pairwise-results.txt",
-      "code": "Pairwise judge, 200 prompt pairs, config A vs config B\nMean output length: A 212 tokens, B 208 tokens\n\nOrder shown to judge     A wins    B wins\nA first, B second        71%       29%\nB first, A second        33%       67%\nAverage of both orders   52%       48%\n\nHuman experts (blind)    A 51%     B 49%"
-    },
-    "options": [
-      {
-        "t": "Verbosity bias: rewrite the rubric to penalise padding and compare outputs at matched lengths.",
-        "why": "The two prompt versions produce similar-length outputs and the result flips with order, which is the signature of position and not length."
-      },
-      {
-        "t": "Self-preference bias: replace the judge with a model from a different family than the candidates.",
-        "why": "The flip tracks slot position, not which model wrote the text. A new judge could keep the same order preference."
-      },
-      {
-        "t": "Position bias: run each pair in both orders, count only consistent wins, and average the results.",
-        "why": "The judge favours whichever response comes first. Swapping order and averaging cancels that effect, and the near-even humans show the true difference is small."
-      },
-      {
-        "t": "Judge drift: pin the judge to a dated version and recalibrate it against the gold set each month.",
-        "why": "Drift appears as change over time. Here two runs in one session disagree because of order, not because of elapsed time."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "If the winner changes when you swap the order, position bias is at work. Randomise or swap order, score both ways and aggregate, and count inconsistent verdicts as ties.",
-    "verify": false,
-    "source": "P guide P4.3"
+  "options": [
+   {
+    "t": "Sample the same prompt ten times at a high temperature and average the numbers, treating the mean as the final quality score for each response.",
+    "why": "Repeat scores are already similar, so noise is not the problem. Averaging a consistently misread criterion just gives a consistent misreading."
+   },
+   {
+    "t": "Score a human-labelled gold set, measure agreement, and iterate the rubric until it is acceptable.",
+    "why": "Calibration against human labels is the only way to know the judge measures what the experts care about."
+   },
+   {
+    "t": "Switch to the largest available model as the judge, keeping the one-line prompt.",
+    "why": "A stronger model reads the same vague criterion more fluently but still has to guess what quality means here, so agreement with experts is not assured."
+   },
+   {
+    "t": "Ask the judge to score on a 1 to 100 scale instead of 1 to 10, to get finer resolution between close responses.",
+    "why": "A finer scale on an undefined criterion adds false precision, not agreement."
+   },
+   {
+    "t": "Define specific criteria with anchored score levels, and have the judge give its reasoning before the final score.",
+    "why": "Specific, anchored criteria remove guesswork about what 7 means, and reasoning first lets the score follow evidence rather than a gut number."
+   }
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explain": "A good judge has a specific rubric, reasons before it scores, and has been calibrated against human labels. Vague criteria and unchecked judges produce noisy, untrustworthy numbers regardless of how often you sample them.",
+  "decider": "Consistent but miscalibrated judge. A larger judge model would also read more fluently, but it still guesses what quality means without anchored criteria and human calibration.",
+  "verify": false,
+  "source": "P guide P4.3"
+ },
+ {
+  "id": "P4.4-01",
+  "track": "P",
+  "task": "P4.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team compares prompt A and prompt B on the same 100 cases, one run each at temperature 1.0. Results are shown. A teammate wants to ship B because it scored 3 points higher. The team has budget for about five more full runs per config before the release decision. What is the best next step?",
+  "artifact": {
+   "lang": "text",
+   "title": "run-log.txt",
+   "code": "Prompt comparison, 100 cases, temperature 1.0\n  Run 1  A: 81%   B: 84%\n  (Run 2 of A alone, repeated by mistake: 77%)\n  (Run 3 of A alone: 84%)\n\nObserved spread of A across three runs: 77% to 84%\nDifference B minus A in run 1: +3 points"
   },
-  {
-    "id": "P4.3-02",
-    "track": "P",
-    "task": "P4.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A judge-based eval says the longer, more detailed prompt output wins 62% of pairs, but human reviewers prefer the shorter output in 64% of the same pairs, finding the longer ones repetitive. Order was randomised. Which correction addresses the bias?",
-    "artifact": {
-      "lang": "text",
-      "title": "verbosity-check.txt",
-      "code": "Judge rubric (current): \"Which response is more helpful and thorough?\"\n\n                      Output A    Output B\nMean length (tokens)    180         410\nJudge win rate          38%         62%\nHuman win rate          64%         36%\n\nOrder: randomised per pair. Judge model: same for all runs.\nHuman note: \"B restates the question and repeats itself\""
-    },
-    "options": [
-      {
-        "t": "Run each pair in both orders and average the verdicts, so that any position effect is cancelled out.",
-        "why": "Order was already randomised, so a swap changes nothing. The preference follows length, not slot."
-      },
-      {
-        "t": "Score on a rubric that rewards concision and penalises padding, and compare length-controlled pairs.",
-        "why": "The judge is rewarding length. A rubric that names padding as a defect, plus matched-length comparison, removes length as a way to win."
-      },
-      {
-        "t": "Switch to a judge from a different model family, so that it cannot favour the style of output its own family tends to produce.",
-        "why": "The favoured output is not tied to a model family; the preference follows length, so a new judge could keep it."
-      },
-      {
-        "t": "Pin the judge model to a dated version and re-run the whole comparison with the same prompts.",
-        "why": "Pinning stops change over time. The gap here is a stable preference for long outputs, which pinning would freeze in place."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Verbosity bias makes judges equate longer with better. Fix it in the rubric (penalise padding, reward concision) and in the design (compare at controlled length), then check the new rubric against human labels.",
-    "verify": false,
-    "source": "P guide P4.3"
+  "options": [
+   {
+    "t": "Run several trials per case for both prompts on the same cases and compare the gap to the run spread.",
+    "why": "Outputs are stochastic, and the repeat run already shows A moving by 7 points on its own. Multiple trials separate a real configuration effect from run-to-run noise."
+   },
+   {
+    "t": "Ship B, since it scored higher and the same cases were used for both prompts in the comparison.",
+    "why": "Sharing cases removes one source of error but not sampling noise. A 3 point gap sits inside the 77 to 84 range A produced by itself."
+   },
+   {
+    "t": "Re-run B once and ship it if both of its runs beat A's first score of 81%.",
+    "why": "This compares B's two runs with a single run of A and ignores that A alone ranged from 77% to 84%. B could pass on luck."
+   },
+   {
+    "t": "Set temperature to 0 so the outputs are deterministic and a single run per config is enough to compare.",
+    "why": "This changes the production behaviour you are testing, and results at temperature 0 can still vary. It hides variance rather than measuring it."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "One run per config cannot tell effect from noise. Run enough trials per case on identical cases, report the mean and spread, and call a difference real only if it clears the run-to-run variation.",
+  "decider": "Separate effect from noise using the available runs. Re-running B once would also add data, but it sets B's two runs against one A run and ignores A's 7-point spread.",
+  "verify": false,
+  "source": "P guide P4.4"
+ },
+ {
+  "id": "P4.4-02",
+  "track": "P",
+  "task": "P4.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A team evaluates config A on 120 tickets from Monday's inbox and config B on 120 tickets from Tuesday's inbox, then compares pass rates. B scores 6 points higher. All 240 tickets are already labelled and either config can run on any ticket. Which design change makes the comparison interpretable?",
+  "options": [
+   {
+    "t": "Increase each day's sample from 120 to 500 tickets, drawn at random from that day's inbox, and keep the two days separate.",
+    "why": "A larger sample reduces noise within each day but day-to-day differences in ticket mix remain, so the arms stay confounded."
+   },
+   {
+    "t": "Repeat both evaluations on the next Monday and Tuesday and average the two weeks for each config.",
+    "why": "Repeating the same day-per-config split keeps the confound. Each config still sees a different kind of day, so the averages carry the same bias."
+   },
+   {
+    "t": "Report B's result only on the Tuesday tickets that A also handled in production, so both configs are compared on overlapping topics.",
+    "why": "Selecting by what A handled is a post-hoc subset that introduces its own bias and still does not run both configs on the same inputs."
+   },
+   {
+    "t": "Run both configs on the identical set of cases and compare them case by case in a paired analysis.",
+    "why": "Different cases mean difficulty differs between arms, so the 6 points may reflect the tickets. Pairing on the same cases cancels case difficulty."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Compare configurations on the same cases and hold everything else fixed. Pairing removes case difficulty from the comparison, so what remains is the effect of the configuration.",
+  "decider": "Same cases for both configs. A larger sample per day would also cut noise, but the days would still differ in ticket mix.",
+  "verify": false,
+  "source": "P guide P4.4"
+ },
+ {
+  "id": "P4.4-03",
+  "track": "P",
+  "task": "P4.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team will compare two prompt configurations on 200 test cases. Each generation costs $0.04 and each judge call costs $0.01 per generated output. The budget is $100, and trials are repeated on the same cases for both configs. What is the maximum number of full trials per config the budget allows?",
+  "artifact": {
+   "lang": "text",
+   "title": "budget.txt",
+   "code": "Cases:                 200\nConfigs:               2 (A, B)\nGeneration cost:       $0.04 per output\nJudge cost:            $0.01 per output\nBudget:                $100\nSame cases used for both configs, repeated each trial."
   },
-  {
-    "id": "P4.3-03",
-    "track": "P",
-    "task": "P4.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A team compares its Claude-based assistant (A) with a competitor's model (B). The judge is the same Claude model that produced A. Order is randomised and lengths match, yet the judge picks A in 68% of pairs. Blind human experts split 50/50. Which correction is most appropriate?",
-    "options": [
-      {
-        "t": "Use a judge from a different model family or an ensemble of judges, and calibrate against human-labelled pairs.",
-        "why": "The judge favours output that resembles its own. Removing that shared origin and checking agreement with human labels addresses self-preference directly."
-      },
-      {
-        "t": "Swap the order of each pair and average the verdicts.",
-        "why": "Order is already randomised, so a swap changes nothing here."
-      },
-      {
-        "t": "Add three more rubric criteria to the judge prompt, covering accuracy, tone and completeness, so that it scores each answer more thoroughly.",
-        "why": "A longer rubric helps consistency but does not change where the judge's preference comes from. The same-model favouritism would remain."
-      },
-      {
-        "t": "Set the judge temperature to zero and fix the sampling seed so that verdicts are fully deterministic across repeated runs.",
-        "why": "Determinism makes the bias repeatable, not smaller. A biased judge at temperature zero is consistently biased."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Self-preference bias appears when the judge shares a model or family with one of the candidates. Use a different family or version as judge, and keep checking it against human labels.",
-    "verify": false,
-    "source": "P guide P4.3"
+  "options": [
+   {
+    "t": "6 trials per config",
+    "why": "This leaves out the judge cost: 200 x 2 x $0.04 = $16 per round gives 6.25 rounds, but judging is part of every run."
+   },
+   {
+    "t": "10 trials per config",
+    "why": "This counts only one config: 200 x $0.05 = $10 per round. Both configs must be run on every round."
+   },
+   {
+    "t": "4 trials per config",
+    "why": "This is affordable at $80 but is not the maximum. A fifth round costs $20 and still fits inside the $100 budget."
+   },
+   {
+    "t": "5 trials per config",
+    "why": "Per output the cost is 0.04 + 0.01 = $0.05. One trial round covers 200 cases x 2 configs x $0.05 = $20, so $100 allows 5 rounds."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Budget = cases x trials x configs x cost per run, where cost per run includes the judge. Work out the cost of one full round first, then divide.",
+  "decider": "Maximum within a hard cap. Four trials is affordable and safe, but it leaves $20 unspent, which funds a fifth round.",
+  "verify": false,
+  "source": "P guide P4.4"
+ },
+ {
+  "id": "P4.4-04",
+  "track": "P",
+  "task": "P4.4",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "The plan below intends to show whether prompt v2 beats prompt v1, but the team cannot say what caused any difference. Cases and trials are fixed at 150 and 3 by budget. Select TWO changes that make the comparison attributable to the prompt.",
+  "artifact": {
+   "lang": "text",
+   "title": "experiment-plan.txt",
+   "code": "               Config A         Config B\nPrompt         v1               v2\nModel tier     mid              large\nTemperature    0.2              0.7\nJudge          judge-v1         judge-v2\nCases          set-1 (150)      set-2 (150)\nTrials         3                3\n\nGoal: decide whether prompt v2 is better than prompt v1"
   },
-  {
-    "id": "P4.3-04",
-    "track": "P",
-    "task": "P4.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A judge was agreeing with the human-labelled gold set about 91% of the time. In April, with no change to prompts, rubric, test cases or candidate outputs, agreement fell to 79% and scores rose. The configuration is shown. What is the correct response?",
-    "artifact": {
-      "lang": "text",
-      "title": "judge-config.yaml",
-      "code": "judge:\n  model: sonnet-latest        # alias, resolves to newest release\n  temperature: 0\n  rubric: rubrics/support_v2.md\n\ngold_set_agreement (human-labelled, n=300)\n  Jan  91%\n  Feb  90%\n  Mar  91%\n  Apr  79%\n\nChanges in April: none to prompts, rubric, cases or candidates"
-    },
-    "options": [
-      {
-        "t": "Add a rubric criterion for conciseness to correct for longer outputs in the latest candidate runs.",
-        "why": "Nothing about candidate length changed. The only variable that moved is the judge, so a content-side fix misdiagnoses the cause."
-      },
-      {
-        "t": "Increase trials per case to average out the lower agreement seen against the human-labelled set.",
-        "why": "Averaging reduces random noise. A shifted judge is a systematic change, and more trials would average a biased measure."
-      },
-      {
-        "t": "Pin the judge to a dated version and re-score the gold set after any change to the judge.",
-        "why": "The moving alias changed the judge underneath the eval, which is judge drift. Pinning makes the measurement stable, and the gold set shows when it moves."
-      },
-      {
-        "t": "Swap candidate order on all pairs to remove position effects from the comparison.",
-        "why": "Order effects do not appear suddenly in April on identical inputs. A change in the judge itself does."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "If judge scores move while everything else is fixed, suspect the judge. Pin its version, keep a human-labelled gold set, and re-run it periodically and after any judge change so drift shows up as a measurable drop in agreement.",
-    "verify": true,
-    "source": "P guide P4.3"
+  "options": [
+   {
+    "t": "Hold the model tier, temperature and judge identical across both configs.",
+    "why": "With only the prompt changing, any difference can be attributed to it. Every other variable is held fixed."
+   },
+   {
+    "t": "Raise trials from 3 to 10 per config to tighten the estimate of each config's pass rate.",
+    "why": "More trials reduce noise, but they exceed the stated budget and do nothing about the model, temperature and judge differences that confound the result."
+   },
+   {
+    "t": "Let B use a stronger judge since its outputs are more complex.",
+    "why": "A different judge changes how the outputs are scored, so a difference could be the judge's doing."
+   },
+   {
+    "t": "Run both configs on the same set of cases.",
+    "why": "Identical cases remove case difficulty as an explanation and allow a paired comparison."
+   },
+   {
+    "t": "Pool all runs from both configs and compare the pooled average to a target.",
+    "why": "Pooling erases the very contrast you want to measure."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "To compare two configurations, change one thing at a time and hold the rest fixed: same cases, same model, same temperature, same judge. If you vary more than one factor, you cannot say which caused the result.",
+  "decider": "One variable at a time within fixed budget. More trials would also tighten estimates, but they exceed budget and leave the confounds in place.",
+  "verify": false,
+  "source": "P guide P4.4"
+ },
+ {
+  "id": "P4.4-05",
+  "track": "P",
+  "task": "P4.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "Five trials per config on the same 150 cases produced the overall pass rates below. Config B costs 40% more per query, so the team will adopt it only if the evidence shows it is better. What is the most defensible conclusion?",
+  "artifact": {
+   "lang": "text",
+   "title": "trial-results.txt",
+   "code": "Pass rate (%) over 150 identical cases\n\nTrial     Config A   Config B\n1         82         84\n2         79         78\n3         85         86\n4         80         81\n5         84         83\n\nMean      82.0       82.4\nRange     79-85      78-86\nCost per query   $0.010    $0.014"
   },
-  {
-    "id": "P4.3-05",
-    "track": "P",
-    "task": "P4.3",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 3,
-    "stem": "A judge prompt asks only: \"Rate the response from 1 to 10 for overall quality. Output only the number.\" Its scores correlate poorly with expert ratings. Select TWO changes most likely to improve agreement with humans.",
-    "artifact": {
-      "lang": "text",
-      "title": "judge-prompt.txt",
-      "code": "[system]\nYou are an evaluator.\n\n[user]\nRate the response from 1 to 10 for overall quality.\nOutput only the number.\n\nQuestion: {question}\nResponse: {response}\n\nObserved: Spearman correlation with expert scores = 0.31"
-    },
-    "options": [
-      {
-        "t": "Sample the same prompt ten times at a high temperature and average the numbers, treating the mean as the final quality score for each response.",
-        "why": "Averaging cuts random noise but the vague criterion stays vague, and the shared misunderstanding survives the average."
-      },
-      {
-        "t": "Score a human-labelled gold set, measure agreement, and iterate the rubric until it is acceptable.",
-        "why": "Calibration against human labels is the only way to know the judge measures what the experts care about."
-      },
-      {
-        "t": "Tell the judge to be harsher and more critical in its scoring, so that weak responses are no longer given generous marks.",
-        "why": "A tougher tone shifts scores down without making them track expert judgement."
-      },
-      {
-        "t": "Ask the judge to score on a 1 to 100 scale instead of 1 to 10, to get finer resolution between close responses.",
-        "why": "A finer scale on an undefined criterion adds false precision, not agreement."
-      },
-      {
-        "t": "Define specific criteria with anchored score levels, and have the judge give its reasoning before the final score.",
-        "why": "Specific, anchored criteria remove guesswork about what 7 means, and reasoning first lets the score follow evidence rather than a gut number."
-      }
-    ],
-    "answer": [
-      1,
-      4
-    ],
-    "explain": "A good judge has a specific rubric, reasons before it scores, and has been calibrated against human labels. Vague criteria and unchecked judges produce noisy, untrustworthy numbers regardless of how often you sample them.",
-    "verify": false,
-    "source": "P guide P4.3"
+  "options": [
+   {
+    "t": "B is better because its mean is higher and it was tested on the same 150 cases as config A.",
+    "why": "A higher mean alone is not evidence. B's own runs range from 78 to 86, overlapping A's 79 to 85."
+   },
+   {
+    "t": "The 0.4 point gap is inside the 6 point spread between runs, so there is no evidence that B is better.",
+    "why": "Compare the difference between means with the run-to-run variation. A gap far smaller than the spread within a single config could easily be noise."
+   },
+   {
+    "t": "A and B are proven equivalent, so A should be chosen on cost alone.",
+    "why": "The data fails to show a difference, which is not proof of equivalence. The defensible claim is no evidence of benefit, which is enough to withhold the extra spend."
+   },
+   {
+    "t": "B should be adopted because its best single run, 86%, exceeds A's best single run, which was 85%.",
+    "why": "Comparing best runs rewards luck. Means and spread are the fair comparison."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Judge a configuration difference against run-to-run variance. If the gap between means is small relative to how much one config moves on its own, you cannot call it a real effect, and extra cost needs a real gain to justify it.",
+  "decider": "Gap against run spread. Saying the configs are proven equivalent would also point to A, but absence of a detected difference is not proof of equality.",
+  "verify": false,
+  "source": "P guide P4.4"
+ },
+ {
+  "id": "P4.5-01",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "An HR assistant answers a part-time employee's leave question incorrectly. The trace is shown. The model's answer is faithful to the passages it was given, and the team can change one component this sprint. What is the root cause and corrective action?",
+  "artifact": {
+   "lang": "text",
+   "title": "trace-leave-query.txt",
+   "code": "user: \"Can I carry over unused leave to next year if I'm part-time?\"\nretrieve(top_k=3):\n  1 leave-policy-full-time.md#s2   score 0.82\n  2 leave-faq-general.md#s1        score 0.79\n  3 parental-leave.md#s4           score 0.77\n[not retrieved] leave-policy-part-time.md#s3  rank 14, score 0.61\n   -> \"Part-time staff may carry over pro-rata leave up to 2 days.\"\n\nmodel: \"Unused leave carries over, up to 5 days.\"\n  (matches leave-policy-full-time.md#s2)"
   },
-  {
-    "id": "P4.4-01",
-    "track": "P",
-    "task": "P4.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A team compares prompt A and prompt B on the same 100 cases, one run each at temperature 1.0. Results are shown. A teammate wants to ship B because it scored 3 points higher. What is the best next step?",
-    "artifact": {
-      "lang": "text",
-      "title": "run-log.txt",
-      "code": "Prompt comparison, 100 cases, temperature 1.0\n  Run 1  A: 81%   B: 84%\n  (Run 2 of A alone, repeated by mistake: 77%)\n  (Run 3 of A alone: 84%)\n\nObserved spread of A across three runs: 77% to 84%\nDifference B minus A in run 1: +3 points"
-    },
-    "options": [
-      {
-        "t": "Run several trials per case for both prompts on the same cases and compare the gap to the run spread.",
-        "why": "Outputs are stochastic, and the repeat run already shows A moving by 7 points on its own. Multiple trials separate a real configuration effect from run-to-run noise."
-      },
-      {
-        "t": "Ship B, since it scored higher and the same cases were used for both prompts in the comparison.",
-        "why": "Sharing cases removes one source of error but not sampling noise. A 3 point gap sits inside the 77 to 84 range A produced by itself."
-      },
-      {
-        "t": "Re-run B once more and keep whichever of its two scores is higher, since that run is more likely typical.",
-        "why": "Picking the better of two runs builds in optimism. It makes B look better without testing whether it is."
-      },
-      {
-        "t": "Set temperature to 0 so the outputs are deterministic and a single run per config is enough to compare.",
-        "why": "This changes the production behaviour you are testing, and results at temperature 0 can still vary. It hides variance rather than measuring it."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "One run per config cannot tell effect from noise. Run enough trials per case on identical cases, report the mean and spread, and call a difference real only if it clears the run-to-run variation.",
-    "verify": false,
-    "source": "P guide P4.4"
+  "options": [
+   {
+    "t": "Retrieval failure: the part-time policy ranked 14th and never reached the model. Improve retrieval with hybrid search and reranking.",
+    "why": "The right document was never in context, so the model faithfully answered from the wrong policy. The fix belongs in the retrieval step, and it should be checked by a retrieval-level metric such as recall at k."
+   },
+   {
+    "t": "Hallucination: add an instruction telling the model to answer only from the passages that it is provided with, and to say so when they do not cover the question.",
+    "why": "The answer did match the passages it saw. Nothing was invented, so a grounding rule would change nothing here."
+   },
+   {
+    "t": "Model mismatch: move to a larger tier that reasons better about part-time versus full-time leave rules.",
+    "why": "A stronger model cannot use a document it never received. Reasoning ability was not the limiting factor."
+   },
+   {
+    "t": "Prompt failure: add \"consider whether the employee is part-time\" to the system prompt, with a worked example of a part-time leave calculation.",
+    "why": "The instruction cannot help when the part-time rules are absent from context. It risks a confident guess instead."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Check what reached the model before blaming it. If the answer-bearing document is missing from the retrieved context, the failure is retrieval, and the fix is upstream of the model.",
+  "decider": "Where the answer-bearing document went missing. Adding a grounding instruction would also tighten the prompt, but the model did not invent anything, it faithfully used the wrong policy.",
+  "verify": false,
+  "source": "P guide P4.5"
+ },
+ {
+  "id": "P4.5-02",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A contracts assistant is asked about the notice period. The retrieval step returned the right clause, but the answer is wrong. Evidence is shown. The team wants the cheapest fix that stops this class of error, not a change of model. What is the root cause and best corrective action?",
+  "artifact": {
+   "lang": "text",
+   "title": "trace-notice-period.txt",
+   "code": "user: \"What notice period applies if the supplier terminates?\"\nretrieve(top_k=3):\n  1 msa-2024.pdf#clause-14.2  score 0.91\n     \"Either party may terminate on thirty (30) days written notice.\"\n  2 msa-2024.pdf#clause-14.1  score 0.74\n  3 msa-2024.pdf#clause-9.3   score 0.52\n\nmodel: \"The supplier must give sixty (60) days written notice\n        under clause 14.2.\"\ntool errors: none"
   },
-  {
-    "id": "P4.4-02",
-    "track": "P",
-    "task": "P4.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A team evaluates config A on 120 tickets from Monday's inbox and config B on 120 tickets from Tuesday's inbox, then compares pass rates. B scores 6 points higher. Which design change makes the comparison interpretable?",
-    "options": [
-      {
-        "t": "Increase each day's sample from 120 to 500 tickets, drawn at random from that day's inbox, and keep the two days separate.",
-        "why": "A larger sample reduces noise within each day but day-to-day differences in ticket mix remain, so the arms stay confounded."
-      },
-      {
-        "t": "Use a stronger judge for Tuesday's tickets, since Tuesday's inbox may contain harder tickets that would otherwise be marked down.",
-        "why": "Using different judges per arm adds another uncontrolled variable and makes the comparison worse."
-      },
-      {
-        "t": "Report B's result only on the Tuesday tickets that A also handled in production, so both configs are compared on overlapping topics.",
-        "why": "Selecting by what A handled is a post-hoc subset that introduces its own bias and still does not run both configs on the same inputs."
-      },
-      {
-        "t": "Run both configs on the identical set of cases and compare them case by case in a paired analysis.",
-        "why": "Different cases mean difficulty differs between arms, so the 6 points may reflect the tickets. Pairing on the same cases cancels case difficulty."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Compare configurations on the same cases and hold everything else fixed. Pairing removes case difficulty from the comparison, so what remains is the effect of the configuration.",
-    "verify": false,
-    "source": "P guide P4.4"
+  "options": [
+   {
+    "t": "Retrieval failure: increase top_k from 3 to 10 so that more clauses from the agreement reach the model.",
+    "why": "The relevant clause was already first in the results, so retrieving more adds noise without addressing the contradiction."
+   },
+   {
+    "t": "Prompt failure: add worked examples of notice-period questions to the system prompt so the model learns the pattern.",
+    "why": "Examples are probabilistic and the model already had the exact clause in front of it. Nothing enforces that the answer matches the quoted text."
+   },
+   {
+    "t": "Hallucination: the answer contradicts the clause. Require quoted support and add a groundedness check.",
+    "why": "The correct passage was in context and the model stated a different number. Forcing a quote and checking claims against the source catches this class of failure."
+   },
+   {
+    "t": "Model mismatch: the tier is too weak to read a short clause, so move up a tier and re-run the case.",
+    "why": "A single clear sentence is within any tier's reach. Try grounding controls first, and test a larger tier only if they fail."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When the right context is present and the answer contradicts it, that is hallucination. Fix it by tying each claim to a quotation, and detect it with a groundedness metric.",
+  "decider": "Right context, wrong claim. A larger tier might also read it correctly, but the stem asks for the cheapest fix that controls the whole class of error.",
+  "verify": false,
+  "source": "P guide P4.5"
+ },
+ {
+  "id": "P4.5-03",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A research coordinator tells users a customer has no previous orders, but the customer has 14. The trace is shown. The CRM has intermittent 503s but otherwise works. What is the root cause and the most effective correction?",
+  "artifact": {
+   "lang": "text",
+   "title": "trace-multi-agent.txt",
+   "code": "[coordinator] -> subagent customer_history: \"orders for cust 40213\"\n[customer_history] tool search_crm(cust=40213)\n    -> HTTP 503 (timeout after 10s)\n[customer_history] -> coordinator:\n    \"No matching customer records found.\"\n[coordinator] -> user:\n    \"This customer has no previous orders.\"\n\n(ground truth: 14 orders in CRM)"
   },
-  {
-    "id": "P4.4-03",
-    "track": "P",
-    "task": "P4.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A team will compare two prompt configurations on 200 test cases. Each generation costs $0.04 and each judge call costs $0.01 per generated output. The budget is $100, and trials are repeated on the same cases for both configs. What is the maximum number of full trials per config the budget allows?",
-    "artifact": {
-      "lang": "text",
-      "title": "budget.txt",
-      "code": "Cases:                 200\nConfigs:               2 (A, B)\nGeneration cost:       $0.04 per output\nJudge cost:            $0.01 per output\nBudget:                $100\nSame cases used for both configs, repeated each trial."
-    },
-    "options": [
-      {
-        "t": "6 trials per config",
-        "why": "This leaves out the judge cost: 200 x 2 x $0.04 = $16 per round gives 6.25 rounds, but judging is part of every run."
-      },
-      {
-        "t": "10 trials per config",
-        "why": "This counts only one config: 200 x $0.05 = $10 per round. Both configs must be run on every round."
-      },
-      {
-        "t": "5 trials per config",
-        "why": "Per output the cost is 0.04 + 0.01 = $0.05. One trial round covers 200 cases x 2 configs x $0.05 = $20, so $100 allows 5 rounds."
-      },
-      {
-        "t": "20 trials per config",
-        "why": "At 20 rounds each round could cost only $5, which is far below the real $20. This ignores the second config and the judge cost."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Budget = cases x trials x configs x cost per run, where cost per run includes the judge. Work out the cost of one full round first, then divide.",
-    "verify": false,
-    "source": "P guide P4.4"
+  "options": [
+   {
+    "t": "Hallucination: add a prompt rule telling the coordinator never to state facts that are not in subagent output.",
+    "why": "The coordinator reported exactly what the subagent told it. The error was introduced one level down, where a failure was hidden."
+   },
+   {
+    "t": "Tool error: add retry with backoff inside search_crm so the 503 is retried before the subagent answers.",
+    "why": "Retry helps with brief outages and is worth having, but it treats the symptom. If the retries also fail, the subagent would still report a false negative."
+   },
+   {
+    "t": "Subagent error swallowed: return a structured error (category, retryable) so the coordinator can retry or flag the gap.",
+    "why": "The subagent turned a failure into a false fact. Passing the error up in structured form lets the coordinator retry or state that the data could not be retrieved."
+   },
+   {
+    "t": "Prompt failure: tell the coordinator to double-check any \"no results\" answer with a second subagent call.",
+    "why": "A second query hitting the same unavailable service would hit the same fault. The real fix is to stop the failure turning into a false negative."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Silent failures are the dangerous ones. A subagent must distinguish \"I found nothing\" from \"I could not look\", and pass failures upward with enough structure for the caller to respond.",
+  "decider": "Root cause is the swallowed error. Retrying inside the tool would also help with a blip, but a failed retry would still return a false negative.",
+  "verify": false,
+  "source": "P guide P4.5"
+ },
+ {
+  "id": "P4.5-04",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "An invoice-reconciliation agent on a small, fast model tier compares invoices with purchase orders against tolerance rules. Failure data by invoice size is shown. Retrieval returns the right documents, the prompt is clear and unambiguous, and tool results are correct. The team can change one component this sprint. What is the root cause and corrective action?",
+  "artifact": {
+   "lang": "text",
+   "title": "failure-by-size.txt",
+   "code": "Invoice reconciliation, small tier, 600 cases\nLines per invoice    Cases   Pass rate\n1-9                  310     97%\n10-24                190     81%\n25+                  100     52%\n\nChecked per failing case:\n  PO documents retrieved complete     yes\n  Tool results correct                yes\n  Prompt followed (steps listed)      yes\n  Typical error: line 23+ arithmetic wrong or line skipped"
   },
-  {
-    "id": "P4.4-04",
-    "track": "P",
-    "task": "P4.4",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 3,
-    "stem": "The plan below intends to show whether prompt v2 beats prompt v1, but the team cannot say what caused any difference. Select TWO changes that make the comparison attributable to the prompt.",
-    "artifact": {
-      "lang": "text",
-      "title": "experiment-plan.txt",
-      "code": "               Config A         Config B\nPrompt         v1               v2\nModel tier     mid              large\nTemperature    0.2              0.7\nJudge          judge-v1         judge-v2\nCases          set-1 (150)      set-2 (150)\nTrials         3                3\n\nGoal: decide whether prompt v2 is better than prompt v1"
-    },
-    "options": [
-      {
-        "t": "Hold the model tier, temperature and judge identical across both configs.",
-        "why": "With only the prompt changing, any difference can be attributed to it. Every other variable is held fixed."
-      },
-      {
-        "t": "Give config B extra trials since it uses the more capable model.",
-        "why": "Unequal trial counts bias the comparison, and the model is a variable that should not differ at all."
-      },
-      {
-        "t": "Let B use a stronger judge since its outputs are more complex.",
-        "why": "A different judge changes how the outputs are scored, so a difference could be the judge's doing."
-      },
-      {
-        "t": "Run both configs on the same set of cases.",
-        "why": "Identical cases remove case difficulty as an explanation and allow a paired comparison."
-      },
-      {
-        "t": "Pool all runs from both configs and compare the pooled average to a target.",
-        "why": "Pooling erases the very contrast you want to measure."
-      }
-    ],
-    "answer": [
-      0,
-      3
-    ],
-    "explain": "To compare two configurations, change one thing at a time and hold the rest fixed: same cases, same model, same temperature, same judge. If you vary more than one factor, you cannot say which caused the result.",
-    "verify": false,
-    "source": "P guide P4.4"
+  "options": [
+   {
+    "t": "Retrieval failure: raise top_k so more purchase-order lines reach the model on each reconciliation.",
+    "why": "The trace shows the right documents arrive complete. More retrieval adds length, which this task already struggles with."
+   },
+   {
+    "t": "Prompt failure: rewrite the instructions with more rules about how to handle tolerance cases.",
+    "why": "The instructions are clear and short invoices succeed at 97% with them. Adding rules to a prompt that works will not fix long-invoice arithmetic."
+   },
+   {
+    "t": "Tool error: add retries to the purchase-order lookup tool, since its results may be intermittently wrong.",
+    "why": "The tool returns correct data on every call. Retrying a correct call changes nothing."
+   },
+   {
+    "t": "Model mismatch: test a larger tier on the long-invoice slice, or move the arithmetic into code.",
+    "why": "Accuracy collapses as the number of steps grows while every other layer is sound. That points to capability for the task, so test a stronger tier or take the calculation out of the model."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Isolate the layer by elimination. When retrieval, prompt and tools are fine and failures grow with task difficulty, suspect model mismatch, and verify by re-running the failing slice on a stronger tier or using code for the hard sub-step.",
+  "decider": "Failures grow with task size while every other layer is verified sound. A prompt rewrite would also be cheap, but short invoices already succeed with this prompt at 97%.",
+  "verify": false,
+  "source": "P guide P4.5"
+ },
+ {
+  "id": "P4.5-05",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Classify each observed symptom by its most likely root cause.",
+  "buckets": [
+   "Retrieval failure",
+   "Prompt failure",
+   "Hallucination",
+   "Tool or subagent error"
+  ],
+  "items": [
+   {
+    "t": "The top five chunks contain nothing on the topic although the document exists in the index",
+    "b": 0,
+    "why": "The answer-bearing content never reached the model, so the failure is in retrieval."
+   },
+   {
+    "t": "The system prompt says both \"answer in one sentence\" and \"list every exception\"; outputs flip between the two",
+    "b": 1,
+    "why": "Conflicting instructions are a prompt defect. Reconcile them."
+   },
+   {
+    "t": "The answer gives a refund window that contradicts the passage in context",
+    "b": 2,
+    "why": "The correct source was present and the output disagrees with it."
+   },
+   {
+    "t": "The order lookup returns HTTP 500 and the agent replies that the order does not exist",
+    "b": 3,
+    "why": "A failed call was reported as a negative finding, so error handling is the fault."
+   },
+   {
+    "t": "The prompt never says what to do for customers outside the service region, and the agent improvises",
+    "b": 1,
+    "why": "A gap in the instructions leaves behaviour undefined, so it is a prompt problem."
+   },
+   {
+    "t": "A subagent times out and the coordinator's report omits that section without comment",
+    "b": 3,
+    "why": "The subagent failure was not surfaced to the caller."
+   }
+  ],
+  "explain": "Diagnose by asking which layer failed: was the right content retrieved, were the instructions clear, did the output match the context, and did every tool and subagent report honestly? The corrective action follows the layer.",
+  "verify": false,
+  "source": "P guide P4.5"
+ },
+ {
+  "id": "P4.6-01",
+  "track": "P",
+  "task": "P4.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A support agent's requests share a 7,400 token prefix of instructions and tool definitions, plus about 3,000 tokens of documents and a short user message. Telemetry shows a cache hit rate near 2% although traffic is steady at 40 requests a minute. The model must still receive the timestamp and session ID on every request. The prompt layout is shown. What is the most effective optimisation?",
+  "artifact": {
+   "lang": "text",
+   "title": "prompt-layout.txt",
+   "code": "Request layout (in order)\n 1 \"Current time: {{now}} | Session: {{session_id}}\"   ~30 tokens\n 2 System instructions                                 ~6,200\n 3 Tool definitions                                    ~1,200\n 4 Retrieved documents                                 ~3,000\n 5 User message                                          ~150\n\nTelemetry (last 24h, 57,600 requests)\n  cache_read_input_tokens  avg 140 / request\n  cache_creation_input_tokens avg 7,400 / request\n  hit rate ~2%"
   },
-  {
-    "id": "P4.4-05",
-    "track": "P",
-    "task": "P4.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "Five trials per config on the same 150 cases produced the overall pass rates below. Config B costs 40% more per query. What is the most defensible conclusion?",
-    "artifact": {
-      "lang": "text",
-      "title": "trial-results.txt",
-      "code": "Pass rate (%) over 150 identical cases\n\nTrial     Config A   Config B\n1         82         84\n2         79         78\n3         85         86\n4         80         81\n5         84         83\n\nMean      82.0       82.4\nRange     79-85      78-86\nCost per query   $0.010    $0.014"
-    },
-    "options": [
-      {
-        "t": "B is better because its mean is higher and it was tested on the same 150 cases as config A.",
-        "why": "A higher mean alone is not evidence. B's own runs range from 78 to 86, overlapping A's 79 to 85."
-      },
-      {
-        "t": "The 0.4 point gap is inside the 6 point spread between runs, so there is no evidence that B is better.",
-        "why": "Compare the difference between means with the run-to-run variation. A gap far smaller than the spread within a single config could easily be noise."
-      },
-      {
-        "t": "B should be adopted because its best single run, 86%, exceeds A's best single run, which was 85%.",
-        "why": "Comparing best runs rewards luck. Means and spread are the fair comparison."
-      },
-      {
-        "t": "The test is invalid because the pass rates vary between runs at all, so the data cannot be used.",
-        "why": "Variation between runs is expected with stochastic outputs. It is the reason to run multiple trials, and the data is usable."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Judge a configuration difference against run-to-run variance. If the gap between means is small relative to how much one config moves on its own, you cannot call it a real effect, and extra cost needs a real gain to justify it.",
-    "verify": false,
-    "source": "P guide P4.4"
+  "options": [
+   {
+    "t": "Shorten the system prompt by 30% to reduce the tokens that are processed on each request.",
+    "why": "Trimming helps a little but each request still pays full price for every token, and the cache miss remains the main cause of the spend."
+   },
+   {
+    "t": "Add a second cache breakpoint after the retrieved documents so that the document block is cached as well.",
+    "why": "The documents differ per request and sit behind a prefix that already changes, so a breakpoint there caches nothing. The first line must be fixed before any breakpoint can help."
+   },
+   {
+    "t": "Move the timestamp and session ID after the stable content, and set the cache breakpoint after the tool definitions.",
+    "why": "Caching matches an identical prefix. A changing value at the very start makes every prefix unique, so nothing is ever reused. Stable content first, dynamic content last, lets the 7,400 tokens be read from cache."
+   },
+   {
+    "t": "Increase the cache lifetime so entries last longer between requests arriving from different users.",
+    "why": "A longer lifetime cannot help when each prefix differs from the last, since a cache entry that is never matched is never reused."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Prompt caching needs a stable, identical prefix. Anything that changes per request, such as timestamps or IDs, belongs after the cached content. A near-zero hit rate on steady traffic usually means dynamic content too early.",
+  "decider": "Stable prefix first. A second breakpoint after the documents would also be valid placement, but it caches nothing while the first line changes on every request.",
+  "verify": true,
+  "source": "P guide P4.6"
+ },
+ {
+  "id": "P4.6-02",
+  "track": "P",
+  "task": "P4.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A customer-service agent's spend is broken down by component below. Answers need only four fields of each order record, and the team has set a quality floor of 95% accuracy on its eval. Which change reduces cost most without violating the floor?",
+  "artifact": {
+   "lang": "text",
+   "title": "spend-breakdown.txt",
+   "code": "Spend by component (30 days, 1.2M conversations)\nComponent                         Share of spend\nSystem prompt (cached)            12%\nUser messages                      3%\nTool output (get_order, 38 fields,\n  avg 5,400 tokens per call)      61%\nModel output                      24%\n\nFields used in final answers: order_id, status,\n  ship_date, total   (4 of 38)"
   },
-  {
-    "id": "P4.5-01",
-    "track": "P",
-    "task": "P4.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "An HR assistant answers a part-time employee's leave question incorrectly. The trace is shown. The model's answer is faithful to the passages it was given. What is the root cause and corrective action?",
-    "artifact": {
-      "lang": "text",
-      "title": "trace-leave-query.txt",
-      "code": "user: \"Can I carry over unused leave to next year if I'm part-time?\"\nretrieve(top_k=3):\n  1 leave-policy-full-time.md#s2   score 0.82\n  2 leave-faq-general.md#s1        score 0.79\n  3 parental-leave.md#s4           score 0.77\n[not retrieved] leave-policy-part-time.md#s3  rank 14, score 0.61\n   -> \"Part-time staff may carry over pro-rata leave up to 2 days.\"\n\nmodel: \"Unused leave carries over, up to 5 days.\"\n  (matches leave-policy-full-time.md#s2)"
-    },
-    "options": [
-      {
-        "t": "Retrieval failure: the part-time policy ranked 14th and never reached the model. Improve retrieval with hybrid search and reranking.",
-        "why": "The right document was never in context, so the model faithfully answered from the wrong policy. The fix belongs in the retrieval step, and it should be checked by a retrieval-level metric such as recall at k."
-      },
-      {
-        "t": "Hallucination: add an instruction telling the model to answer only from the passages that it is provided with, and to say so when they do not cover the question.",
-        "why": "The answer did match the passages it saw. Nothing was invented, so a grounding rule would change nothing here."
-      },
-      {
-        "t": "Model mismatch: move to a larger tier that reasons better about part-time versus full-time leave rules.",
-        "why": "A stronger model cannot use a document it never received. Reasoning ability was not the limiting factor."
-      },
-      {
-        "t": "Prompt failure: add \"consider whether the employee is part-time\" to the system prompt, with a worked example of a part-time leave calculation.",
-        "why": "The instruction cannot help when the part-time rules are absent from context. It risks a confident guess instead."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Check what reached the model before blaming it. If the answer-bearing document is missing from the retrieved context, the failure is retrieval, and the fix is upstream of the model.",
-    "verify": false,
-    "source": "P guide P4.5"
+  "options": [
+   {
+    "t": "Cache the get_order tool results so repeated lookups of the same order are reused.",
+    "why": "Caching can help repeats, but nothing shows conversations repeat the same order, and each fetched record still carries 38 fields the answers never use."
+   },
+   {
+    "t": "Cap max_tokens at 100 to shrink the 24% output cost.",
+    "why": "Truncated answers risk incomplete or cut-off responses and may breach the quality floor, for a smaller saving than the tool output."
+   },
+   {
+    "t": "Have the order tool return only the four needed fields, cutting tool-output tokens.",
+    "why": "The largest cost is verbose tool output the model barely uses. Trimming it removes most of that spend and the information the answers rely on is unchanged."
+   },
+   {
+    "t": "Switch every call to the smallest tier to reduce the price of all components.",
+    "why": "A blanket downgrade is untargeted and untested against the floor. It is better to remove waste before trading away quality."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Find where spend is concentrated before choosing a fix. Here the model is paying to read tokens it does not need, so trimming the input is cheaper and safer than touching the tier or the output.",
+  "decider": "Biggest spend, quality untouched. Switching to the smallest tier would also cut every component, but it was never tested against the 95% floor.",
+  "verify": false,
+  "source": "P guide P4.6"
+ },
+ {
+  "id": "P4.6-03",
+  "track": "P",
+  "task": "P4.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A bank's assistant runs every request on the large tier. Traffic mix and measured accuracy by tier are shown. The quality floor is 95% per intent, and the team wants a routing rule it can verify against that floor rather than one that relies on the model's own judgement. Which routing is most appropriate?",
+  "artifact": {
+   "lang": "text",
+   "title": "routing-table.txt",
+   "code": "Quality floor: 95% per intent\n\nIntent               Share   Small tier   Large tier\nOrder status          46%      98%          99%\nAddress change        22%      97%          98%\nDispute resolution     9%      81%          94%\nOther                 23%      88%          96%\n\nCost per request: small $0.004, large $0.021"
   },
-  {
-    "id": "P4.5-02",
-    "track": "P",
-    "task": "P4.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A contracts assistant is asked about the notice period. The retrieval step returned the right clause, but the answer is wrong. Evidence is shown. What is the root cause and best corrective action?",
-    "artifact": {
-      "lang": "text",
-      "title": "trace-notice-period.txt",
-      "code": "user: \"What notice period applies if the supplier terminates?\"\nretrieve(top_k=3):\n  1 msa-2024.pdf#clause-14.2  score 0.91\n     \"Either party may terminate on thirty (30) days written notice.\"\n  2 msa-2024.pdf#clause-14.1  score 0.74\n  3 msa-2024.pdf#clause-9.3   score 0.52\n\nmodel: \"The supplier must give sixty (60) days written notice\n        under clause 14.2.\"\ntool errors: none"
-    },
-    "options": [
-      {
-        "t": "Retrieval failure: increase top_k from 3 to 10 so that more clauses from the agreement reach the model.",
-        "why": "The relevant clause was already first in the results, so retrieving more adds noise without addressing the contradiction."
-      },
-      {
-        "t": "Hallucination: the answer contradicts the clause. Require quoted support and add a groundedness check.",
-        "why": "The correct passage was in context and the model stated a different number. Forcing a quote and checking claims against the source catches this class of failure."
-      },
-      {
-        "t": "Tool error: add a retry to the retrieval call in case it returned stale content from an old index.",
-        "why": "The call succeeded and returned the correct clause, as the trace shows. Nothing was stale."
-      },
-      {
-        "t": "Model mismatch: the tier is too weak to read a short clause, so move up a tier and re-run the case.",
-        "why": "A single clear sentence is within any tier's reach. Try grounding controls first, and test a larger tier only if they fail."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "When the right context is present and the answer contradicts it, that is hallucination. Fix it by tying each claim to a quotation, and detect it with a groundedness metric.",
-    "verify": false,
-    "source": "P guide P4.5"
+  "options": [
+   {
+    "t": "Route everything to the small tier because it meets the floor on the two highest-volume intents, which together carry most of the traffic.",
+    "why": "Dispute resolution scores 81% and other 88% on the small tier, both below the 95% floor. Volume does not excuse a missed floor."
+   },
+   {
+    "t": "Send everything to the small tier first and escalate to the large tier whenever the small model reports low confidence in its own answer, retrying once there.",
+    "why": "Self-reported confidence is not a reliable trigger, and the failing intents would still pass through the weaker tier first."
+   },
+   {
+    "t": "Route only dispute resolution to the large tier and everything else to the small tier, since disputes are the costly failure.",
+    "why": "This fixes the worst gap but leaves other at 88% on the small tier, still below the floor on 23% of traffic."
+   },
+   {
+    "t": "Route order status and address change to the small tier; keep dispute resolution and other on the large tier, and re-check accuracy per intent.",
+    "why": "Small meets the floor on the two easy intents, which are 68% of traffic. The other two fall below it on the small tier, so they stay on the large tier."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Route easy traffic to the cheaper tier where the measured quality meets the floor, and keep harder traffic on the stronger tier. Decide by per-segment eval results, not by volume or surface features.",
+  "decider": "Meet the floor per intent. Routing only disputes to the large tier would also save money, but other at 88% would still miss the floor.",
+  "verify": false,
+  "source": "P guide P4.6"
+ },
+ {
+  "id": "P4.6-04",
+  "track": "P",
+  "task": "P4.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A support agent takes about 7.6 s to answer a billing question, and the service level is set on total time to the completed answer. The latency timeline is shown. The three data lookups need only the customer ID given in the request and do not depend on each other. Which change cuts latency the most?",
+  "artifact": {
+   "lang": "text",
+   "title": "latency-timeline.txt",
+   "code": "t=0.0s  request received (customer_id=40213)\nt=0.4s  model decides to call get_customer\nt=1.5s  get_customer returned  (1.1 s)\nt=1.8s  model decides to call get_orders\nt=3.1s  get_orders returned    (1.3 s)\nt=3.4s  model decides to call get_tickets\nt=4.6s  get_tickets returned   (1.2 s)\nt=4.9s  model begins final answer\nt=7.6s  answer complete\n\nEach lookup takes only customer_id from the request."
   },
-  {
-    "id": "P4.5-03",
-    "track": "P",
-    "task": "P4.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A research coordinator tells users a customer has no previous orders, but the customer has 14. The trace is shown. What is the root cause and the most effective correction?",
-    "artifact": {
-      "lang": "text",
-      "title": "trace-multi-agent.txt",
-      "code": "[coordinator] -> subagent customer_history: \"orders for cust 40213\"\n[customer_history] tool search_crm(cust=40213)\n    -> HTTP 503 (timeout after 10s)\n[customer_history] -> coordinator:\n    \"No matching customer records found.\"\n[coordinator] -> user:\n    \"This customer has no previous orders.\"\n\n(ground truth: 14 orders in CRM)"
-    },
-    "options": [
-      {
-        "t": "Hallucination: add a prompt rule telling the coordinator never to state facts that are not in subagent output.",
-        "why": "The coordinator reported exactly what the subagent told it. The error was introduced one level down, where a failure was hidden."
-      },
-      {
-        "t": "Prompt failure: tell the coordinator to double-check any \"no results\" answer with a second subagent call.",
-        "why": "A second query hitting the same unavailable service would hit the same fault. The real fix is to stop the failure turning into a false negative."
-      },
-      {
-        "t": "Subagent error swallowed: return a structured error (category, retryable) so the coordinator can retry or flag the gap.",
-        "why": "The subagent turned a failure into a false fact. Passing the error up in structured form lets the coordinator retry or state that the data could not be retrieved."
-      },
-      {
-        "t": "Model mismatch: replace the subagent's model with a larger tier so that it handles the CRM tool better.",
-        "why": "The model correctly relayed what the tool returned. Capability was not the issue."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Silent failures are the dangerous ones. A subagent must distinguish \"I found nothing\" from \"I could not look\", and pass failures upward with enough structure for the caller to respond.",
-    "verify": false,
-    "source": "P guide P4.5"
+  "options": [
+   {
+    "t": "Stream the final answer token by token to the user as soon as the model starts to produce it.",
+    "why": "Streaming improves perceived responsiveness for the answer but does not shorten the 3.8 s spent waiting on tools before it starts."
+   },
+   {
+    "t": "Switch to the smallest model tier to speed up the final synthesis step of the answer.",
+    "why": "Synthesis is 2.0 s of 7.6 s and the lookups dominate. A smaller tier saves little and puts quality at risk."
+   },
+   {
+    "t": "Cache the system prompt with a breakpoint to avoid recomputing the instructions on every request and cut the time to first token.",
+    "why": "Caching lowers cost and time to first token a little, but the timeline shows most of the time is in the serial tool calls."
+   },
+   {
+    "t": "Run the three independent lookups in parallel in one turn, so the wait is the slowest call, not the sum.",
+    "why": "The calls do not depend on each other, so running them together cuts roughly 2.5 s of waiting. The saving comes from removing sequential waiting."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Look at the timeline for sequential steps that do not depend on one another. Running independent calls in parallel reduces latency without touching quality.",
+  "decider": "Total time to completed answer. Streaming would also help perceived speed, but it does not shorten the 3.8 s of serial tool waiting before the answer starts.",
+  "verify": false,
+  "source": "P guide P4.6"
+ },
+ {
+  "id": "P4.6-05",
+  "track": "P",
+  "task": "P4.6",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Decide which workloads suit the Message Batches API (latency-tolerant, cheaper) and which need real-time calls.",
+  "buckets": [
+   "Batch",
+   "Real-time"
+  ],
+  "items": [
+   {
+    "t": "Nightly summarisation of 50,000 support tickets for a morning dashboard",
+    "b": 0,
+    "why": "The result is needed hours later, so waiting for batch completion is fine and the cost is lower."
+   },
+   {
+    "t": "Weekly re-run of the full eval suite across candidate prompts",
+    "b": 0,
+    "why": "No one is waiting on the answer, which makes it a good batch candidate."
+   },
+   {
+    "t": "Backfilling classification labels for a historical archive",
+    "b": 0,
+    "why": "A one-off bulk job with no latency target suits batch processing."
+   },
+   {
+    "t": "A live chat assistant answering a customer",
+    "b": 1,
+    "why": "A person is waiting, and batch results can take up to hours."
+   },
+   {
+    "t": "A fraud check that must return before a card payment completes",
+    "b": 1,
+    "why": "A blocking step in a transaction cannot wait for batch turnaround."
+   },
+   {
+    "t": "A coding assistant suggestion in an editor as the developer types",
+    "b": 1,
+    "why": "Interactive use needs an immediate response."
+   }
+  ],
+  "explain": "Batch suits work with no one waiting and a loose deadline, trading latency for lower cost. Anything blocking a user or a transaction needs a real-time call.",
+  "verify": false,
+  "source": "P guide P4.6"
+ },
+ {
+  "id": "P4.7-01",
+  "track": "P",
+  "task": "P4.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team's current model version retires on 31 March 2027 (it is now 30 November 2026). Regression results for the candidate version, using unchanged prompts, are shown. All differences fall within the run-to-run spread measured on the current version. What is the best response within the timeline?",
+  "artifact": {
+   "lang": "text",
+   "title": "migration-readiness.txt",
+   "code": "Deprecation: current version retires 2027-03-31\nToday:       2026-11-30  (17 weeks remaining)\n\nRegression (400 cases, 5 trials each, prompts unchanged)\nMetric               Current   Candidate   Run-to-run spread (current)\nTask accuracy        92.1%     92.4%       +/- 1.2\nSchema validity      99.8%     99.7%       +/- 0.3\nSafety suite         100%      100%        0\nTone rubric (1-5)    4.4       4.3         +/- 0.2\np95 latency          3.1 s     2.8 s       +/- 0.4 s"
   },
-  {
-    "id": "P4.5-04",
-    "track": "P",
-    "task": "P4.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "An invoice-reconciliation agent on a small, fast model tier compares invoices with purchase orders against tolerance rules. Failure data by invoice size is shown. Retrieval returns the right documents, the prompt is clear and unambiguous, and tool results are correct. What is the root cause and corrective action?",
-    "artifact": {
-      "lang": "text",
-      "title": "failure-by-size.txt",
-      "code": "Invoice reconciliation, small tier, 600 cases\nLines per invoice    Cases   Pass rate\n1-9                  310     97%\n10-24                190     81%\n25+                  100     52%\n\nChecked per failing case:\n  PO documents retrieved complete     yes\n  Tool results correct                yes\n  Prompt followed (steps listed)      yes\n  Typical error: line 23+ arithmetic wrong or line skipped"
-    },
-    "options": [
-      {
-        "t": "Retrieval failure: raise top_k so more purchase-order lines reach the model on each reconciliation.",
-        "why": "The trace shows the right documents arrive complete. More retrieval adds length, which this task already struggles with."
-      },
-      {
-        "t": "Prompt failure: rewrite the instructions with more rules about how to handle tolerance cases.",
-        "why": "The instructions are clear and short invoices succeed at 97% with them. Adding rules to a prompt that works will not fix long-invoice arithmetic."
-      },
-      {
-        "t": "Tool error: add retries to the purchase-order lookup tool, since its results may be intermittently wrong.",
-        "why": "The tool returns correct data on every call. Retrying a correct call changes nothing."
-      },
-      {
-        "t": "Model mismatch: test a larger tier on the long-invoice slice, or move the arithmetic into code.",
-        "why": "Accuracy collapses as the number of steps grows while every other layer is sound. That points to capability for the task, so test a stronger tier or take the calculation out of the model."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Isolate the layer by elimination. When retrieval, prompt and tools are fine and failures grow with task difficulty, suspect model mismatch, and verify by re-running the failing slice on a stronger tier or using code for the hard sub-step.",
-    "verify": false,
-    "source": "P guide P4.5"
+  "options": [
+   {
+    "t": "Pin the current version and defer migration to the quarter after the retirement date has passed.",
+    "why": "A pin cannot outlast the retirement date, and deferring past it leaves requests failing with no fallback."
+   },
+   {
+    "t": "Re-tune the prompts for the candidate anyway, since new versions can always behave differently in some way.",
+    "why": "With no measured regression, changes are unmotivated and risk introducing problems. Tune only where the evals show drift."
+   },
+   {
+    "t": "Run a further 2,000-case regression with 10 trials before deciding anything about the candidate.",
+    "why": "More evidence is cheap, but 400 cases with 5 trials already show every metric inside noise. It adds delay without changing the decision."
+   },
+   {
+    "t": "Migrate: re-baseline the evals on the candidate, canary a share of traffic, and cut over before retirement.",
+    "why": "There is no measurable regression, so prompt rework would be unnecessary churn. Re-baselining records the candidate's own scores as the new reference."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Let the regression evidence choose the response. No drift beyond noise means migrate, re-baseline and roll out in stages inside the timeline. Tuning is for measured regressions.",
+  "decider": "No regression beyond noise, so migrate. A larger regression run would also add confidence, but the results already sit inside noise and it burns the 17 weeks.",
+  "verify": true,
+  "source": "P guide P4.7"
+ },
+ {
+  "id": "P4.7-02",
+  "track": "P",
+  "task": "P4.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "The same retirement notice applies (31 March 2027, 17 weeks away), but the candidate version's results are different: extraction accuracy on contract clauses drops from 94% to 71% with the unchanged prompt, well outside run-to-run variation. Other metrics are stable, and the extraction workload has a fixed per-document cost ceiling. Which plan manages the risk within the timeline?",
+  "options": [
+   {
+    "t": "Migrate now and move extraction to a larger tier on the candidate to recover the lost accuracy.",
+    "why": "A bigger tier might recover accuracy, but it is untested and breaks the fixed per-document cost ceiling. A prompt fix on the current tier costs nothing extra."
+   },
+   {
+    "t": "Pin to the current version permanently and cancel the migration project, since the candidate regresses.",
+    "why": "Retirement means the pinned version stops working on the date. The pin delays the problem but cannot solve it."
+   },
+   {
+    "t": "Stay on the current version for now, re-tune the extraction prompt, and set a cut-over date before retirement.",
+    "why": "A pin buys time only until the retirement date. The severe regression is localised and 17 weeks leaves room to re-tune and re-verify before the deadline."
+   },
+   {
+    "t": "Defer all work until the deadline is closer so the prompt can be tuned once on the final candidate.",
+    "why": "Waiting removes the slack that tuning needs and leaves no time to find out the prompt cannot recover the loss."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Pin, re-tune, re-baseline and defer are not rivals. Pinning is a short bridge, severe regressions need prompt work and re-verification, and the available time determines how much of that you can do before the retirement date.",
+  "decider": "Fix a localised regression inside the cost ceiling. A larger tier might also recover accuracy, but it is untested and breaks the per-document cost ceiling.",
+  "verify": false,
+  "source": "P guide P4.7"
+ },
+ {
+  "id": "P4.7-03",
+  "track": "P",
+  "task": "P4.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "The current model version retires on 21 December 2026, three weeks from now, and Anthropic has not offered an extension. Evals on the candidate show one slice, multi-currency invoices (12% of traffic), falling from 95% to 86% accuracy. All other slices are within noise. What is the most appropriate response?",
+  "artifact": {
+   "lang": "text",
+   "title": "deprecation-notice.txt",
+   "code": "Model: current-version, retires 2026-12-21\nToday: 2026-11-30\n\nRegression by slice (candidate, prompts unchanged)\nSlice                    Share   Current   Candidate\nStandard invoices         71%     96%       96%\nPurchase-order matches    17%     93%       92%\nMulti-currency invoices   12%     95%       86%\nSafety suite              all     100%      100%"
   },
-  {
-    "id": "P4.5-05",
-    "track": "P",
-    "task": "P4.5",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "Classify each observed symptom by its most likely root cause.",
-    "buckets": [
-      "Retrieval failure",
-      "Prompt failure",
-      "Hallucination",
-      "Tool or subagent error"
-    ],
-    "items": [
-      {
-        "t": "The top five chunks contain nothing on the topic although the document exists in the index",
-        "b": 0,
-        "why": "The answer-bearing content never reached the model, so the failure is in retrieval."
-      },
-      {
-        "t": "The system prompt says both \"answer in one sentence\" and \"list every exception\"; outputs flip between the two",
-        "b": 1,
-        "why": "Conflicting instructions are a prompt defect. Reconcile them."
-      },
-      {
-        "t": "The answer gives a refund window that contradicts the passage in context",
-        "b": 2,
-        "why": "The correct source was present and the output disagrees with it."
-      },
-      {
-        "t": "The order lookup returns HTTP 500 and the agent replies that the order does not exist",
-        "b": 3,
-        "why": "A failed call was reported as a negative finding, so error handling is the fault."
-      },
-      {
-        "t": "The prompt never says what to do for customers outside the service region, and the agent improvises",
-        "b": 1,
-        "why": "A gap in the instructions leaves behaviour undefined, so it is a prompt problem."
-      },
-      {
-        "t": "A subagent times out and the coordinator's report omits that section without comment",
-        "b": 3,
-        "why": "The subagent failure was not surfaced to the caller."
-      }
-    ],
-    "explain": "Diagnose by asking which layer failed: was the right content retrieved, were the instructions clear, did the output match the context, and did every tool and subagent report honestly? The corrective action follows the layer.",
-    "verify": false,
-    "source": "P guide P4.5"
+  "options": [
+   {
+    "t": "Re-tune the multi-currency prompt and re-run that slice, add interim human review, and cut over by the deadline.",
+    "why": "The timeline cannot be extended, so work targets the one failing slice, with human review as a temporary safeguard. The rest of the traffic can migrate."
+   },
+   {
+    "t": "Ask for an extension to the retirement date and stay pinned until the multi-currency slice is fixed.",
+    "why": "The date is stated as fixed with no extension on offer, so planning around one is a bet. A pin ends on 21 December whatever the team decides."
+   },
+   {
+    "t": "Rebuild the whole eval suite from scratch before changing anything in the prompts or the routing.",
+    "why": "The suite already found the regression, and rebuilding it consumes most of the three weeks without helping the failing slice."
+   },
+   {
+    "t": "Migrate everything unchanged and add production monitoring on the multi-currency slice, fixing the prompt if alerts fire.",
+    "why": "Monitoring is useful, but it ships a known 9 point drop on a costly slice to customers first. A temporary control should be in place before cut-over, not after."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "With a fixed, short deadline, focus effort on the measured regression, add a temporary control (such as human review) for that slice, and migrate the rest. Do not rebuild what works or rely on pinning past the retirement date.",
+  "decider": "Fixed deadline, one failing slice. Migrating with monitoring would also keep the date, but it exposes customers to a known 9-point drop before any control exists.",
+  "verify": true,
+  "source": "P guide P4.7"
+ },
+ {
+  "id": "P4.7-04",
+  "track": "P",
+  "task": "P4.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "After switching to a candidate version, the regression suite pass rate falls from 94% to 61%. Human reviewers rate the outputs as equal in quality. The failing checks are shown. The team wants checks that survive the next version upgrade without edits. Which response is most appropriate?",
+  "artifact": {
+   "lang": "text",
+   "title": "failing-checks.txt",
+   "code": "Check type                      Before   After\nExact string: \"Your refund has\n  been processed\" present       97%      12%\nRefund ID present (regex)       100%     100%\nAmount correct (code)           99%      99%\nHuman review (n=80, blind)      4.5/5    4.5/5\n\nNew version example reply:\n  \"We've issued your refund (R-7712) for $42.10.\""
   },
-  {
-    "id": "P4.6-01",
-    "track": "P",
-    "task": "P4.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A support agent's requests share a 7,400 token prefix of instructions and tool definitions, plus about 3,000 tokens of documents and a short user message. Telemetry shows a cache hit rate near 2% although traffic is steady at 40 requests a minute. The prompt layout is shown. What is the most effective optimisation?",
-    "artifact": {
-      "lang": "text",
-      "title": "prompt-layout.txt",
-      "code": "Request layout (in order)\n 1 \"Current time: {{now}} | Session: {{session_id}}\"   ~30 tokens\n 2 System instructions                                 ~6,200\n 3 Tool definitions                                    ~1,200\n 4 Retrieved documents                                 ~3,000\n 5 User message                                          ~150\n\nTelemetry (last 24h, 57,600 requests)\n  cache_read_input_tokens  avg 140 / request\n  cache_creation_input_tokens avg 7,400 / request\n  hit rate ~2%"
-    },
-    "options": [
-      {
-        "t": "Move the timestamp and session ID after the stable content, and set the cache breakpoint after the tool definitions.",
-        "why": "Caching matches an identical prefix. A changing value at the very start makes every prefix unique, so nothing is ever reused. Stable content first, dynamic content last, lets the 7,400 tokens be read from cache."
-      },
-      {
-        "t": "Shorten the system prompt by 30% to reduce the tokens that are processed on each request.",
-        "why": "Trimming helps a little but each request still pays full price for every token, and the cache miss remains the main cause of the spend."
-      },
-      {
-        "t": "Move the whole workload to a smaller model tier to reduce the price per token for the traffic.",
-        "why": "A cheaper tier lowers the unit cost and may break the quality floor. The prefix would still be recomputed on every call."
-      },
-      {
-        "t": "Increase the cache lifetime so entries last longer between requests arriving from different users.",
-        "why": "A longer lifetime cannot help when each prefix differs from the last, since a cache entry that is never matched is never reused."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Prompt caching needs a stable, identical prefix. Anything that changes per request, such as timestamps or IDs, belongs after the cached content. A near-zero hit rate on steady traffic usually means dynamic content too early.",
-    "verify": true,
-    "source": "P guide P4.6"
-  },
-  {
-    "id": "P4.6-02",
-    "track": "P",
-    "task": "P4.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A customer-service agent's spend is broken down by component below. Answers need only four fields of each order record, and the team has set a quality floor of 95% accuracy on its eval. Which change reduces cost most without violating the floor?",
-    "artifact": {
-      "lang": "text",
-      "title": "spend-breakdown.txt",
-      "code": "Spend by component (30 days, 1.2M conversations)\nComponent                         Share of spend\nSystem prompt (cached)            12%\nUser messages                      3%\nTool output (get_order, 38 fields,\n  avg 5,400 tokens per call)      61%\nModel output                      24%\n\nFields used in final answers: order_id, status,\n  ship_date, total   (4 of 38)"
-    },
-    "options": [
-      {
-        "t": "Compress the system prompt, which currently costs 12% of spend.",
-        "why": "This targets a minor, already-cached component. The best case saves a small fraction of the total."
-      },
-      {
-        "t": "Cap max_tokens at 100 to shrink the 24% output cost.",
-        "why": "Truncated answers risk incomplete or cut-off responses and may breach the quality floor, for a smaller saving than the tool output."
-      },
-      {
-        "t": "Have the order tool return only the four needed fields, cutting tool-output tokens.",
-        "why": "The largest cost is verbose tool output the model barely uses. Trimming it removes most of that spend and the information the answers rely on is unchanged."
-      },
-      {
-        "t": "Switch every call to the smallest tier to reduce the price of all components.",
-        "why": "A blanket downgrade is untargeted and untested against the floor. It is better to remove waste before trading away quality."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Find where spend is concentrated before choosing a fix. Here the model is paying to read tokens it does not need, so trimming the input is cheaper and safer than touching the tier or the output.",
-    "verify": false,
-    "source": "P guide P4.6"
-  },
-  {
-    "id": "P4.6-03",
-    "track": "P",
-    "task": "P4.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A bank's assistant runs every request on the large tier. Traffic mix and measured accuracy by tier are shown. The quality floor is 95% per intent. Which routing is most appropriate?",
-    "artifact": {
-      "lang": "text",
-      "title": "routing-table.txt",
-      "code": "Quality floor: 95% per intent\n\nIntent               Share   Small tier   Large tier\nOrder status          46%      98%          99%\nAddress change        22%      97%          98%\nDispute resolution     9%      81%          94%\nOther                 23%      88%          96%\n\nCost per request: small $0.004, large $0.021"
-    },
-    "options": [
-      {
-        "t": "Route everything to the small tier because it meets the floor on the two highest-volume intents, which together carry most of the traffic.",
-        "why": "Dispute resolution scores 81% and other 88% on the small tier, both below the 95% floor. Volume does not excuse a missed floor."
-      },
-      {
-        "t": "Route order status and address change to the small tier; keep dispute resolution and other on the large tier, and re-check accuracy per intent.",
-        "why": "Small meets the floor on the two easy intents, which are 68% of traffic. The other two fall below it on the small tier, so they stay on the large tier."
-      },
-      {
-        "t": "Send everything to the small tier first and escalate to the large tier whenever the small model reports low confidence in its own answer, retrying once there.",
-        "why": "Self-reported confidence is not a reliable trigger, and the failing intents would still pass through the weaker tier first."
-      },
-      {
-        "t": "Route by message length: short messages go to the small tier, long ones to the large tier.",
-        "why": "Length is a poor proxy for difficulty. A short dispute can be hard, and the floor is defined per intent, not per length."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Route easy traffic to the cheaper tier where the measured quality meets the floor, and keep harder traffic on the stronger tier. Decide by per-segment eval results, not by volume or surface features.",
-    "verify": false,
-    "source": "P guide P4.6"
-  },
-  {
-    "id": "P4.6-04",
-    "track": "P",
-    "task": "P4.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A support agent takes about 7.6 s to answer a billing question. The latency timeline is shown. The three data lookups need only the customer ID given in the request and do not depend on each other. Which change cuts latency the most?",
-    "artifact": {
-      "lang": "text",
-      "title": "latency-timeline.txt",
-      "code": "t=0.0s  request received (customer_id=40213)\nt=0.4s  model decides to call get_customer\nt=1.5s  get_customer returned  (1.1 s)\nt=1.8s  model decides to call get_orders\nt=3.1s  get_orders returned    (1.3 s)\nt=3.4s  model decides to call get_tickets\nt=4.6s  get_tickets returned   (1.2 s)\nt=4.9s  model begins final answer\nt=7.6s  answer complete\n\nEach lookup takes only customer_id from the request."
-    },
-    "options": [
-      {
-        "t": "Stream the final answer token by token to the user as soon as the model starts to produce it.",
-        "why": "Streaming improves perceived responsiveness for the answer but does not shorten the 3.8 s spent waiting on tools before it starts."
-      },
-      {
-        "t": "Switch to the smallest model tier to speed up the final synthesis step of the answer.",
-        "why": "Synthesis is 2.0 s of 7.6 s and the lookups dominate. A smaller tier saves little and puts quality at risk."
-      },
-      {
-        "t": "Cache the system prompt with a breakpoint to avoid recomputing the instructions on every request and cut the time to first token.",
-        "why": "Caching lowers cost and time to first token a little, but the timeline shows most of the time is in the serial tool calls."
-      },
-      {
-        "t": "Run the three independent lookups in parallel in one turn, so the wait is the slowest call, not the sum.",
-        "why": "The calls do not depend on each other, so running them together cuts roughly 2.5 s of waiting. The saving comes from removing sequential waiting."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Look at the timeline for sequential steps that do not depend on one another. Running independent calls in parallel reduces latency without touching quality.",
-    "verify": false,
-    "source": "P guide P4.6"
-  },
-  {
-    "id": "P4.6-05",
-    "track": "P",
-    "task": "P4.6",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "Decide which workloads suit the Message Batches API (latency-tolerant, cheaper) and which need real-time calls.",
-    "buckets": [
-      "Batch",
-      "Real-time"
-    ],
-    "items": [
-      {
-        "t": "Nightly summarisation of 50,000 support tickets for a morning dashboard",
-        "b": 0,
-        "why": "The result is needed hours later, so waiting for batch completion is fine and the cost is lower."
-      },
-      {
-        "t": "Weekly re-run of the full eval suite across candidate prompts",
-        "b": 0,
-        "why": "No one is waiting on the answer, which makes it a good batch candidate."
-      },
-      {
-        "t": "Backfilling classification labels for a historical archive",
-        "b": 0,
-        "why": "A one-off bulk job with no latency target suits batch processing."
-      },
-      {
-        "t": "A live chat assistant answering a customer",
-        "b": 1,
-        "why": "A person is waiting, and batch results can take up to hours."
-      },
-      {
-        "t": "A fraud check that must return before a card payment completes",
-        "b": 1,
-        "why": "A blocking step in a transaction cannot wait for batch turnaround."
-      },
-      {
-        "t": "A coding assistant suggestion in an editor as the developer types",
-        "b": 1,
-        "why": "Interactive use needs an immediate response."
-      }
-    ],
-    "explain": "Batch suits work with no one waiting and a loose deadline, trading latency for lower cost. Anything blocking a user or a transaction needs a real-time call.",
-    "verify": false,
-    "source": "P guide P4.6"
-  },
-  {
-    "id": "P4.7-01",
-    "track": "P",
-    "task": "P4.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A team's current model version retires on 31 March 2027 (it is now 30 November 2026). Regression results for the candidate version, using unchanged prompts, are shown. All differences fall within the run-to-run spread measured on the current version. What is the best response?",
-    "artifact": {
-      "lang": "text",
-      "title": "migration-readiness.txt",
-      "code": "Deprecation: current version retires 2027-03-31\nToday:       2026-11-30  (17 weeks remaining)\n\nRegression (400 cases, 5 trials each, prompts unchanged)\nMetric               Current   Candidate   Run-to-run spread (current)\nTask accuracy        92.1%     92.4%       +/- 1.2\nSchema validity      99.8%     99.7%       +/- 0.3\nSafety suite         100%      100%        0\nTone rubric (1-5)    4.4       4.3         +/- 0.2\np95 latency          3.1 s     2.8 s       +/- 0.4 s"
-    },
-    "options": [
-      {
-        "t": "Pin the current version and defer migration to the quarter after the retirement date has passed.",
-        "why": "A pin cannot outlast the retirement date, and deferring past it leaves requests failing with no fallback."
-      },
-      {
-        "t": "Migrate: re-baseline the evals on the candidate, canary a share of traffic, and cut over before retirement.",
-        "why": "There is no measurable regression, so prompt rework would be unnecessary churn. Re-baselining records the candidate's own scores as the new reference."
-      },
-      {
-        "t": "Re-tune the prompts for the candidate anyway, since new versions can always behave differently in some way.",
-        "why": "With no measured regression, changes are unmotivated and risk introducing problems. Tune only where the evals show drift."
-      },
-      {
-        "t": "Skip a canary because the offline eval is clean and the retirement date is still a long way away.",
-        "why": "Offline evals cover the test set, not the full production distribution. A staged rollout is a cheap safeguard even with clean results."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Let the regression evidence choose the response. No drift beyond noise means migrate, re-baseline and roll out in stages inside the timeline. Tuning is for measured regressions.",
-    "verify": true,
-    "source": "P guide P4.7"
-  },
-  {
-    "id": "P4.7-02",
-    "track": "P",
-    "task": "P4.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "The same retirement notice applies (31 March 2027, 17 weeks away), but the candidate version's results are different: extraction accuracy on contract clauses drops from 94% to 71% with the unchanged prompt, well outside run-to-run variation. Other metrics are stable. Which plan manages the risk within the timeline?",
-    "options": [
-      {
-        "t": "Migrate immediately and accept the accuracy loss, since the version is going away on the retirement date.",
-        "why": "A 23 point loss on a core task is a severe regression. Time remains to fix it, and shipping it knowingly is poor risk management."
-      },
-      {
-        "t": "Pin to the current version permanently and cancel the migration project, since the candidate regresses.",
-        "why": "Retirement means the pinned version stops working on the date. The pin delays the problem but cannot solve it."
-      },
-      {
-        "t": "Stay on the current version for now, re-tune the extraction prompt, and set a cut-over date before retirement.",
-        "why": "A pin buys time only until the retirement date. The severe regression is localised and 17 weeks leaves room to re-tune and re-verify before the deadline."
-      },
-      {
-        "t": "Defer all work until the deadline is closer so the prompt can be tuned once on the final candidate.",
-        "why": "Waiting removes the slack that tuning needs and leaves no time to find out the prompt cannot recover the loss."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Pin, re-tune, re-baseline and defer are not rivals. Pinning is a short bridge, severe regressions need prompt work and re-verification, and the available time determines how much of that you can do before the retirement date.",
-    "verify": false,
-    "source": "P guide P4.7"
-  },
-  {
-    "id": "P4.7-03",
-    "track": "P",
-    "task": "P4.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "The current model version retires on 21 December 2026, three weeks from now. Evals on the candidate show one slice, multi-currency invoices (12% of traffic), falling from 95% to 86% accuracy. All other slices are within noise. What is the most appropriate response?",
-    "artifact": {
-      "lang": "text",
-      "title": "deprecation-notice.txt",
-      "code": "Model: current-version, retires 2026-12-21\nToday: 2026-11-30\n\nRegression by slice (candidate, prompts unchanged)\nSlice                    Share   Current   Candidate\nStandard invoices         71%     96%       96%\nPurchase-order matches    17%     93%       92%\nMulti-currency invoices   12%     95%       86%\nSafety suite              all     100%      100%"
-    },
-    "options": [
-      {
-        "t": "Re-tune the multi-currency prompt and re-run that slice, add interim human review, and cut over by the deadline.",
-        "why": "The timeline cannot be extended, so work targets the one failing slice, with human review as a temporary safeguard. The rest of the traffic can migrate."
-      },
-      {
-        "t": "Pin the current version and wait for the next model release before migrating the invoice workload at all.",
-        "why": "Pinning ends on 21 December, and a future release cannot be assumed to arrive or to fix the slice."
-      },
-      {
-        "t": "Rebuild the whole eval suite from scratch before changing anything in the prompts or the routing.",
-        "why": "The suite already found the regression, and rebuilding it consumes most of the three weeks without helping the failing slice."
-      },
-      {
-        "t": "Migrate everything unchanged and rely on customers to report any multi-currency errors that they notice.",
-        "why": "A known 9 point drop on a costly slice should be fixed or mitigated before cut-over, not discovered by customers."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "With a fixed, short deadline, focus effort on the measured regression, add a temporary control (such as human review) for that slice, and migrate the rest. Do not rebuild what works or rely on pinning past the retirement date.",
-    "verify": true,
-    "source": "P guide P4.7"
-  },
-  {
-    "id": "P4.7-04",
-    "track": "P",
-    "task": "P4.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "After switching to a candidate version, the regression suite pass rate falls from 94% to 61%. Human reviewers rate the outputs as equal in quality. The failing checks are shown. Which response is most appropriate?",
-    "artifact": {
-      "lang": "text",
-      "title": "failing-checks.txt",
-      "code": "Check type                      Before   After\nExact string: \"Your refund has\n  been processed\" present       97%      12%\nRefund ID present (regex)       100%     100%\nAmount correct (code)           99%      99%\nHuman review (n=80, blind)      4.5/5    4.5/5\n\nNew version example reply:\n  \"We've issued your refund (R-7712) for $42.10.\""
-    },
-    "options": [
-      {
-        "t": "Re-tune the prompts until the outputs reproduce the old version's wording in the replies it writes.",
-        "why": "This chases wording that does not matter, risking worse output for the sake of passing brittle checks."
-      },
-      {
-        "t": "Pin the old version indefinitely, because a 33 point drop shows the new version is worse for the task.",
-        "why": "Humans rate quality as equal, so the drop is a measurement artefact, and a pin cannot outlast the retirement date anyway."
-      },
-      {
-        "t": "Defer migration until the exact-match checks pass at their old rate without any change to the checks.",
-        "why": "Waiting does not change the version's phrasing. It only burns time against the deprecation deadline."
-      },
-      {
-        "t": "Re-baseline: replace exact-string checks with checks on structured fields and semantic criteria.",
-        "why": "The new version phrases answers differently and the checks are testing wording. Re-baselining measures what matters and gives a trustworthy reference for the new version."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "A pass-rate drop is only a regression if the thing measured matters. If humans see equal quality, the checks are too brittle, so repair and re-baseline the evals rather than bending the prompts or delaying the migration.",
-    "verify": false,
-    "source": "P guide P4.7"
-  },
-  {
-    "id": "P4.7-05",
-    "track": "P",
-    "task": "P4.7",
-    "scenario": null,
-    "type": "order",
-    "difficulty": 2,
-    "stem": "Put the steps for a model version migration in a sensible order.",
-    "items": [
-      "Read the deprecation notice and note the retirement date",
-      "Run the existing eval suite on the candidate version with unchanged prompts",
-      "Analyse regressions by slice against the run-to-run spread",
-      "Re-tune prompts for slices with real regressions and re-run, then re-baseline the evals",
-      "Canary a share of traffic and cut over before the retirement date"
-    ],
-    "explain": "Start from the deadline, measure before changing anything, change only where evidence shows drift, re-baseline so future changes are compared with the new version, and roll out in stages ahead of the retirement date.",
-    "verify": false,
-    "source": "P guide P4.7"
-  }
+  "options": [
+   {
+    "t": "Re-tune the prompts until the outputs reproduce the old version's wording in the replies it writes.",
+    "why": "This chases wording that does not matter, risking worse output for the sake of passing brittle checks."
+   },
+   {
+    "t": "Pin the old version indefinitely, because a 33 point drop shows the new version is worse for the task.",
+    "why": "Humans rate quality as equal, so the drop is a measurement artefact, and a pin cannot outlast the retirement date anyway."
+   },
+   {
+    "t": "Add the new phrasing as a second accepted exact string and keep the exact-match check.",
+    "why": "This restores the pass rate quickly, but the next version will phrase replies differently again and the check will fail again."
+   },
+   {
+    "t": "Re-baseline: replace exact-string checks with checks on structured fields and semantic criteria.",
+    "why": "The new version phrases answers differently and the checks are testing wording. Re-baselining measures what matters and gives a trustworthy reference for the new version."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "A pass-rate drop is only a regression if the thing measured matters. If humans see equal quality, the checks are too brittle, so repair and re-baseline the evals rather than bending the prompts or delaying the migration.",
+  "decider": "Checks must survive rewording. Adding the new phrase as an accepted string would also restore the pass rate, but it breaks again at the next version.",
+  "verify": false,
+  "source": "P guide P4.7"
+ },
+ {
+  "id": "P4.7-05",
+  "track": "P",
+  "task": "P4.7",
+  "scenario": null,
+  "type": "order",
+  "difficulty": 2,
+  "stem": "Put the steps for a model version migration in a sensible order.",
+  "items": [
+   "Read the deprecation notice and note the retirement date",
+   "Run the existing eval suite on the candidate version with unchanged prompts",
+   "Analyse regressions by slice against the run-to-run spread",
+   "Re-tune prompts for slices with real regressions and re-run, then re-baseline the evals",
+   "Canary a share of traffic and cut over before the retirement date"
+  ],
+  "explain": "Start from the deadline, measure before changing anything, change only where evidence shows drift, re-baseline so future changes are compared with the new version, and roll out in stages ahead of the retirement date.",
+  "verify": false,
+  "source": "P guide P4.7"
+ }
 ]

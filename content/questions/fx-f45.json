@@ -7,7 +7,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "Developers dismiss about a third of the review bot's findings. You want to learn which kinds of code trigger the dismissed findings. The bot reports through the tool below. What should you add?",
+  "stem": "Developers dismiss about a third of the review bot's findings. The review UI already records which finding was dismissed, by file and line. You want to learn which kinds of code construct trigger the dismissed findings, using data you can group and count. The bot reports through the tool below. What should you add to the schema?",
   "artifact": {
    "lang": "json",
    "title": "report_finding tool",
@@ -15,20 +15,20 @@
   },
   "options": [
    {
-    "t": "A `detected_pattern` string naming the construct behind each finding",
-    "why": "Recording the triggering construct per finding lets you group dismissed findings and spot systematic false-positive patterns."
+    "t": "A `detected_pattern` string naming the code construct that triggered each finding",
+    "why": "Recording the triggering construct per finding lets you join it to the dismissal log and spot systematic false-positive patterns."
    },
    {
-    "t": "A `confidence` number from 0 to 1, then drop every finding below 0.8 from the report",
-    "why": "Self-reported confidence is poorly calibrated and tells you nothing about which constructs cause dismissals."
+    "t": "A `category` enum of bug, security, style and performance on each finding",
+    "why": "A category is structured and countable, but it groups by type of issue, not by the code construct that provokes dismissals, so the pattern stays hidden."
    },
    {
-    "t": "A `dismissed` boolean the model sets when it expects developers to reject it",
-    "why": "The model cannot know the developer's reaction at generation time. Dismissals must be logged by your pipeline."
+    "t": "A `confidence` number from 0 to 1, then drop every finding below 0.8",
+    "why": "Self-reported confidence is poorly calibrated and says nothing about which constructs cause dismissals. Filtering also hides data you need."
    },
    {
     "t": "A longer `message` field so each finding explains its reasoning in full",
-    "why": "More prose does not make patterns countable. You need a structured field you can aggregate."
+    "why": "More prose cannot be grouped or counted. You need a structured field you can aggregate."
    }
   ],
   "answer": [
@@ -36,7 +36,8 @@
   ],
   "explain": "Add a `detected_pattern` field to structured findings so dismissals can be analysed by code construct.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Aggregable field per construct. A `category` enum would also be structured, but it groups by issue type rather than the code construct that triggers dismissals."
  },
  {
   "id": "F4.1-52",
@@ -46,7 +47,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 1,
-  "stem": "Your review criteria were put in the first message and the call now fails with a 400 error about an invalid role. Where do standing instructions go in a Messages API request?",
+  "stem": "Your review criteria were put in the first message and the call now fails with a 400 error about an invalid role. The criteria must be kept apart from the user's content in the request. Where do standing instructions go in a Messages API request?",
   "artifact": {
    "lang": "json",
    "title": "request.json",
@@ -54,20 +55,20 @@
   },
   "options": [
    {
-    "t": "In a top-level `system` parameter, separate from the `messages` array",
-    "why": "The Messages API takes system prompts as a top-level `system` parameter. The `messages` array only allows `user` and `assistant` roles."
+    "t": "In a message with `\"role\": \"developer\"` at the start of `messages`",
+    "why": "`developer` is an OpenAI-style role. The Messages API accepts only `user` and `assistant` in `messages`."
    },
    {
-    "t": "In a message with `\"role\": \"developer\"` at the start of `messages`",
-    "why": "`developer` is not a role in the Messages API. Only `user` and `assistant` are accepted."
+    "t": "In a top-level `system` parameter, outside `messages`",
+    "why": "The Messages API takes system prompts as a top-level `system` parameter, which keeps instructions apart from user content."
+   },
+   {
+    "t": "In the first `user` message, wrapped in `<instructions>` tags",
+    "why": "This avoids the 400 error and often works, but it mixes the criteria into user content instead of using the dedicated parameter."
    },
    {
     "t": "In a top-level `instructions` field next to `model`",
     "why": "There is no `instructions` parameter on the Messages API. The field is called `system`."
-   },
-   {
-    "t": "In an `assistant` message placed first in the `messages` array",
-    "why": "The first message must come from the user, and an assistant turn is not a system prompt."
    }
   ],
   "answer": [
@@ -75,7 +76,8 @@
   ],
   "explain": "System prompts go in the top-level `system` parameter, not as a message role.",
   "verify": false,
-  "source": "F guide 4.1"
+  "source": "F guide 4.1",
+  "decider": "Separate from user content. Wrapping the criteria in the first user message would also avoid the error, but it mixes them with user content instead of using the `system` parameter."
  },
  {
   "id": "F4.2-51",
@@ -85,7 +87,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "Extraction of `delivery_date` returns null for invoices that say \"Delivered: 3rd of March\" or put the date in a footer. The field is already optional and the date is present on the page. What is the MOST effective fix?",
+  "stem": "Extraction of `delivery_date` returns null for invoices that say \"Delivered: 3rd of March\" or put the date in a footer. The field is already optional, its description already says \"in any format, anywhere on the page\", and the date is present on every failing invoice. What is the MOST effective fix?",
   "options": [
    {
     "t": "Make `delivery_date` required so the model must always fill it in on every invoice",
@@ -96,12 +98,12 @@
     "why": "Examples of varied formats show the model what a date can look like and where, which fixes the null extractions."
    },
    {
-    "t": "Raise `max_tokens` so the model has more output room to find the date",
-    "why": "The output is not truncated. Output budget has no effect on whether the model recognises a date."
+    "t": "Expand the field description with a longer list of date formats and locations",
+    "why": "The description already says any format, anywhere. Adding more words repeats an instruction that is not working, where examples show the pattern."
    },
    {
-    "t": "Switch `tool_choice` to forced selection of the extraction tool",
-    "why": "The tool is already being called. Forcing it does not change how the model reads the document."
+    "t": "Classify each invoice layout first, then route it to a layout-specific prompt",
+    "why": "A classifier and routing layer is far more than a first fix for a problem that a few examples can address."
    }
   ],
   "answer": [
@@ -109,7 +111,8 @@
   ],
   "explain": "Few-shot examples of varied document formats fix empty or null extractions when the data is present.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Most effective fix for format variety. Rewriting the description would also be cheap, but it already says any format and still fails, so examples are what change behaviour."
  },
  {
   "id": "F4.2-52",
@@ -119,22 +122,22 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "The review bot flags every empty `except` block, including harmless ones in test teardown, while missing real swallowed errors elsewhere. Which prompt change generalises BEST?",
+  "stem": "The review bot flags every empty `except` block, including harmless ones in test teardown and cleanup code, while missing real swallowed errors elsewhere. You need a prompt change that works on code the bot has not seen. Which change generalises BEST?",
   "options": [
    {
-    "t": "Add the rule \"never flag empty except blocks\"",
-    "why": "This removes the false positives but also hides the genuine swallowed-error bugs."
+    "t": "Add a rule telling it to skip empty `except` blocks in files under `tests/`",
+    "why": "This removes some false positives, but it is a fixed rule that misses harmless blocks in cleanup code elsewhere and does nothing for the missed real bugs."
    },
    {
     "t": "Add ten examples of obvious bugs so the model learns what real bugs look like",
-    "why": "Obvious cases are not where it is confused. The ambiguous cases need to be shown."
+    "why": "Obvious cases are not where the model is confused. The ambiguous cases need to be shown."
    },
    {
     "t": "Show four acceptable and four genuine cases, each with a short reason",
     "why": "Targeted examples of the ambiguous cases, with reasoning, teach the distinction and carry over to similar new code."
    },
    {
-    "t": "List twenty empty-except snippets labelled only OK or BUG with no reasons",
+    "t": "List twenty empty-except snippets labelled only OK or BUG, with no reasons",
     "why": "Labels without reasons teach the model to match surface forms and generalise poorly to new code."
    }
   ],
@@ -143,7 +146,8 @@
   ],
   "explain": "Few-shot examples should target ambiguous cases and show why one verdict was chosen over the alternative.",
   "verify": false,
-  "source": "F guide 4.2"
+  "source": "F guide 4.2",
+  "decider": "Generalises to unseen code. A path-based skip rule would also cut false positives today, but it is a fixed exception that does not teach the underlying distinction."
  },
  {
   "id": "F4.3-51",
@@ -153,7 +157,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 1,
-  "stem": "Extraction runs through a tool named `extract_invoice` with `tool_choice` forced. The response is shown. Where is the extracted data?",
+  "stem": "Invoice extraction runs through a tool named `extract_invoice` with `tool_choice` forced. Your code only needs the structured data, and no tool has to be executed. The response is shown. Where is the extracted data?",
   "artifact": {
    "lang": "json",
    "title": "response.json",
@@ -165,16 +169,16 @@
     "why": "The tool's arguments arrive in `input`, which follows the tool's `input_schema`. That is the structured result."
    },
    {
-    "t": "In the `text` of the first content block, after calling `json.loads()` on it",
-    "why": "A forced tool call returns a `tool_use` block, not text. There is no text block to parse."
+    "t": "In the `tool_use` block's `input`, as a JSON string you must pass to `json.loads()`",
+    "why": "`input` is already a parsed object. A string of arguments to decode is how some other APIs return tool calls."
    },
    {
     "t": "In a follow-up message you get after sending back a `tool_result`",
-    "why": "For extraction you read `input` from this response. No execution round trip is needed."
+    "why": "A tool_result round trip belongs to tools you execute. For extraction there is nothing to run, so you read `input` from this response."
    },
    {
-    "t": "In the block's `id`, which you use to fetch the result from the API",
-    "why": "The `id` only identifies this tool call for pairing with a `tool_result`. It is not a fetch key."
+    "t": "In the `text` of the first content block, after calling `json.loads()` on it",
+    "why": "A forced tool call returns a `tool_use` block, not text. There is no text block to parse."
    }
   ],
   "answer": [
@@ -182,7 +186,8 @@
   ],
   "explain": "With structured output via tool use, read the data from the `tool_use` block's `input`.",
   "verify": false,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Forced extraction, nothing to execute. A `tool_result` round trip would also be how a normal tool loop finishes, but extraction has no tool to run, so you read `input` directly."
  },
  {
   "id": "F4.3-52",
@@ -192,7 +197,7 @@
   "type": "multi",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "About 5% of responses come back as prose (shown) with no tool call. Select TWO `tool_choice` settings that guarantee a tool call on every request.",
+  "stem": "About 5% of responses come back as prose (shown) with no tool call. The pipeline must produce a tool call on every request, with no reliance on the model following a prompt. Select TWO `tool_choice` settings that meet this.",
   "artifact": {
    "lang": "json",
    "title": "request (excerpt)",
@@ -205,19 +210,19 @@
    },
    {
     "t": "`\"required\"`, which the Claude API uses to force a call",
-    "why": "`required` is an OpenAI-style value. The Claude API options are `auto`, `any` and a named tool."
+    "why": "`required` is not a Claude API value (it comes from other providers). The Claude API value that forces some tool call is `any`; the options are `auto`, `any`, a named tool and `none`."
    },
    {
     "t": "`\"auto\"` plus a system prompt line saying to always use a tool",
-    "why": "Under `auto` the model may still answer in text. A prompt line is not a guarantee."
+    "why": "Under `auto` the model may still answer in text. A prompt line is a request, not a guarantee."
    },
    {
     "t": "`{\"type\": \"tool\", \"name\": \"extract_receipt\"}`, when the type is known",
     "why": "Naming one tool forces that exact tool to be called."
    },
    {
-    "t": "`\"auto\"` with a higher `max_tokens` so the model has room to call the tool",
-    "why": "Output budget does not change whether the model chooses text or a tool under `auto`."
+    "t": "`\"auto\"` with every tool description rewritten to say the tool must be used",
+    "why": "Descriptions guide which tool is chosen, but under `auto` the model can still reply in text. It remains probabilistic."
    }
   ],
   "answer": [
@@ -226,7 +231,8 @@
   ],
   "explain": "`auto` may return text, `any` must call some tool, and a named tool must call that tool.",
   "verify": false,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Guarantee, not instruction. Prompt wording or descriptions under `auto` would also lower the text rate, but only `any` or a named tool forces a call."
  },
  {
   "id": "F4.3-53",
@@ -300,8 +306,8 @@
     "why": "A tool's `input_schema` constrains the arguments, and the guide names tool use as the most reliable structured-output route."
    },
    {
-    "t": "Ask for JSON in the prompt and retry the call until `json.loads()` finally succeeds",
-    "why": "A retry loop spends calls and still does not give a schema guarantee. Tool use removes the parsing failures."
+    "t": "Ask for JSON in the prompt, validate with Pydantic and retry with the error",
+    "why": "Validate-and-retry is a sound safety net, but it still depends on the model emitting parseable JSON, so it is less reliable than tool use."
    }
   ],
   "answer": [
@@ -309,7 +315,8 @@
   ],
   "explain": "Structured output with Claude is done by defining a tool with the JSON schema as `input_schema`.",
   "verify": true,
-  "source": "F guide 4.3"
+  "source": "F guide 4.3",
+  "decider": "Most reliable per the guide. Prompted JSON with validation and retry would also catch bad output, but each failure costs another call, where tool use constrains the output up front."
  },
  {
   "id": "F4.4-51",
@@ -319,7 +326,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "Some supplier invoices carry no tax ID, yet the extractor returns plausible-looking IDs that appear nowhere on the page. The schema is shown. What is the MOST effective fix?",
+  "stem": "Some supplier invoices carry no tax ID, yet the extractor returns plausible-looking IDs that appear nowhere on the page. The schema is shown. What change removes the ROOT cause of the fabricated values?",
   "artifact": {
    "lang": "json",
    "title": "extract_invoice input_schema",
@@ -327,20 +334,20 @@
   },
   "options": [
    {
-    "t": "Add a regex `pattern` so only well-formed tax IDs are accepted by the schema",
-    "why": "A pattern checks format, and a fabricated ID can match it perfectly."
+    "t": "Reject any `tax_id` that is not found verbatim in the document text",
+    "why": "A grounding check catches fabrications after the fact, but the schema still forces one on every invoice, so you add retries and failures."
    },
    {
-    "t": "Add \"never leave tax_id blank\" to the prompt",
-    "why": "This pushes harder toward invention when the value is not in the document."
+    "t": "Add a regex `pattern` so only well-formed tax IDs are accepted by the schema",
+    "why": "A pattern checks format, and a fabricated ID can match it perfectly."
    },
    {
     "t": "Allow `null` for `tax_id` and drop it from `required`",
     "why": "With an honest way to say it is absent, the model no longer has to make a value up to satisfy the schema."
    },
    {
-    "t": "Force the tool with `tool_choice` so the model must fill every field",
-    "why": "Forcing the tool call guarantees a call, not that every value is real."
+    "t": "Add a prompt line telling the model to copy IDs exactly as printed",
+    "why": "The model is already copying when it can. Where there is no ID, a required field still forces a value, and the instruction is probabilistic."
    }
   ],
   "answer": [
@@ -348,7 +355,8 @@
   ],
   "explain": "Make fields optional or nullable when the source may not contain the data, so the model is not forced to fabricate.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Root cause is the required field. A verbatim-match check would also catch fabrications, but it treats the symptom while the schema keeps demanding a value."
  },
  {
   "id": "F4.4-52",
@@ -358,7 +366,7 @@
   "type": "multi",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "New purchase orders are being labelled `invoice`, and a few scans are too blurry to classify. Select TWO schema changes that fix this.",
+  "stem": "New purchase orders are being labelled `invoice`, and a few scans are too blurry to classify. Procurement expects more new document types over the coming months. Downstream code switches on the `category` value. Select TWO schema changes that fix both problems without another schema edit for each new type.",
   "artifact": {
    "lang": "json",
    "title": "schema (excerpt)",
@@ -371,7 +379,7 @@
    },
    {
     "t": "Replace the enum with a free-text string that the model fills in itself",
-    "why": "This loses the fixed set your downstream code depends on and invites spelling drift."
+    "why": "This loses the fixed set your downstream code switches on and invites spelling drift."
    },
    {
     "t": "Add an `\"unclear\"` enum value for documents that cannot be classified",
@@ -382,8 +390,8 @@
     "why": "Self-reported confidence does not stop mislabelling and does not label the unknowns."
    },
    {
-    "t": "Mark `category` required and tell the model to pick the closest value",
-    "why": "This is what created the wrong `invoice` labels in the first place."
+    "t": "Add a `purchase_order` enum value to the existing list",
+    "why": "This fixes today's misclassified purchase orders but not the blurry scans, and every future type still needs another schema edit."
    }
   ],
   "answer": [
@@ -392,7 +400,8 @@
   ],
   "explain": "Use enums with `\"other\"` plus detail for extensible categories, and an `\"unclear\"` value for ambiguous cases.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Both problems, no repeat edits. A `purchase_order` value would also fix today's mislabelling, but it needs a new edit for every future type and leaves unreadable scans forced into a wrong label."
  },
  {
   "id": "F4.4-53",
@@ -402,7 +411,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "Pydantic validation rejected an extraction with the error below. You will retry. Which follow-up request is MOST likely to succeed?",
+  "stem": "Pydantic validation rejected an extraction with the error below. The discrepancy could come from a misread line item or a misread total. You will retry. Which follow-up request is MOST likely to succeed?",
   "artifact": {
    "lang": "text",
    "title": "validation.log",
@@ -410,20 +419,20 @@
   },
   "options": [
    {
-    "t": "The original document, the failed extraction and the exact validation error",
+    "t": "The document, the failed extraction and the exact error",
     "why": "The model can re-read the source, see what it produced and see precisely what to correct."
    },
    {
-    "t": "The same request unchanged, since model output varies between calls",
-    "why": "An identical request has no new information, so the same mistake can recur."
+    "t": "The same request unchanged, but sent to a larger model",
+    "why": "A bigger model may read better, but the request still carries no information about what went wrong, so the same error can recur."
    },
    {
-    "t": "The generic message \"Your output was invalid, please try again\" with nothing else",
+    "t": "The failed extraction and exact error only, to keep the retry cheap",
+    "why": "Without the document the model cannot re-read the source, and the error does not say which figure was misread."
+   },
+   {
+    "t": "The generic message \"Your output was invalid, please try again\"",
     "why": "A generic message does not say what is wrong or where."
-   },
-   {
-    "t": "Only the validation error text, to keep the retry request small and cheap",
-    "why": "Without the document the model cannot re-read the source to correct the numbers."
    }
   ],
   "answer": [
@@ -431,7 +440,8 @@
   ],
   "explain": "Retry with the document, the failed output and the specific error appended.",
   "verify": false,
-  "source": "F guide 4.4"
+  "source": "F guide 4.4",
+  "decider": "Most likely to succeed. Sending only the output and error would also give the model the specific problem, but without the source it cannot tell which figure was misread."
  },
  {
   "id": "F4.4-54",
@@ -490,7 +500,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 1,
-  "stem": "A nightly batch job pairs the Nth result line with the Nth request, and values are landing on the wrong documents. The results file is shown. How should results be matched to requests?",
+  "stem": "A nightly batch job pairs the Nth result line with the Nth request, and values are landing on the wrong documents. The results file is shown, and each result also carries the API's own `message.id`. How should results be matched to the requests you submitted?",
   "artifact": {
    "lang": "text",
    "title": "results.jsonl (abridged)",
@@ -499,19 +509,19 @@
   "options": [
    {
     "t": "By the `custom_id` you set on each request",
-    "why": "Results come back in any order, and `custom_id` is the field that ties a result to its request."
+    "why": "Results come back in any order, and `custom_id` is the field you set to tie a result to its request."
    },
    {
     "t": "By line position, since the API keeps submission order",
     "why": "Batch results are not guaranteed to be in submission order, as the file shows."
    },
    {
-    "t": "By the `batch_id` attached to each request",
-    "why": "A batch ID identifies the whole batch, not individual requests. You set `custom_id` per request."
+    "t": "By the `message.id` returned in each succeeded result",
+    "why": "The API generates `message.id` after processing, so you cannot know it at submission time to map back to your inputs."
    },
    {
-    "t": "By sorting both lists on timestamp and zipping them",
-    "why": "Completion times do not follow request order, so zipping mismatches rows."
+    "t": "By the `batch_id` attached to each result line",
+    "why": "A batch ID identifies the whole batch, not individual requests. You set `custom_id` per request."
    }
   ],
   "answer": [
@@ -519,7 +529,8 @@
   ],
   "explain": "Batch results are unordered. Correlate with `custom_id`.",
   "verify": true,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Key you set at submission. The `message.id` is also unique per result, but the API assigns it afterwards, so it cannot be linked to your inputs."
  },
  {
   "id": "F4.5-52",
@@ -578,7 +589,7 @@
   "type": "multi",
   "kind": "fact",
   "difficulty": 1,
-  "stem": "A manager asks what to expect from the Message Batches API. Select TWO accurate statements.",
+  "stem": "A manager plans a nightly job that must be finished before the team starts work, with no one waiting on any single response. They ask what to expect from the Message Batches API. Select TWO accurate statements.",
   "options": [
    {
     "t": "It costs 50% less than the same requests sent individually",
@@ -597,8 +608,8 @@
     "why": "A batch request cannot execute tools mid-request and return results to the model."
    },
    {
-    "t": "Batches finish within 1 hour, guaranteed by an SLA",
-    "why": "There is no latency SLA. Using a 1-hour guarantee in a design will break it."
+    "t": "Most batches finish within the hour, and that is covered by an SLA",
+    "why": "Many batches do finish quickly, but there is no latency SLA, so designing around one hour will break."
    }
   ],
   "answer": [
@@ -607,7 +618,8 @@
   ],
   "explain": "Batches: 50% cost, up to 24 hours, no latency SLA, `custom_id` matching, no multi-turn tool calling.",
   "verify": false,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Accurate statements only. The one-hour claim is tempting because many batches finish fast, but the product promises only a 24-hour window with no SLA."
  },
  {
   "id": "F4.5-54",
@@ -617,7 +629,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "A batch of 5,000 documents finished. 4,960 succeeded. The 40 failures are shown by `custom_id`, all with an error saying the prompt is too long. What is the MOST efficient next step?",
+  "stem": "A batch of 5,000 documents finished. 4,960 succeeded. The 40 failures are shown by `custom_id`, all with an error saying the prompt is too long. The team has validated only this one model for the task. What is the MOST efficient next step?",
   "artifact": {
    "lang": "text",
    "title": "batch errors (abridged)",
@@ -629,16 +641,16 @@
     "why": "This repays for the 4,960 documents that already succeeded."
    },
    {
-    "t": "Switch all 5,000 documents to the synchronous API and rerun them",
-    "why": "Loses the 50% saving on work that already succeeded."
-   },
-   {
-    "t": "Resubmit only the 40 failed `custom_id`s, with documents split into chunks",
-    "why": "Only failures are rerun, and chunking removes the cause of the context-length error."
-   },
-   {
-    "t": "Resubmit the 40 unchanged, since batch errors are usually transient and clear",
+    "t": "Resubmit the 40 unchanged, since batch errors are usually transient",
     "why": "The error is deterministic. The same oversized prompt will fail again."
+   },
+   {
+    "t": "Resubmit only the 40 failed `custom_id`s, with documents chunked",
+    "why": "Only failures are rerun, and chunking removes the cause of the context-length error without changing the validated model."
+   },
+   {
+    "t": "Resubmit only the 40 on a model with a larger context window",
+    "why": "This could work, but it moves the failures to an unvalidated model, which the team has not approved."
    }
   ],
   "answer": [
@@ -646,7 +658,8 @@
   ],
   "explain": "Resubmit only the failed `custom_id`s, changing what caused the failure.",
   "verify": true,
-  "source": "F guide 4.5"
+  "source": "F guide 4.5",
+  "decider": "Most efficient, within the validated model. A larger-context model for the 40 would also avoid the error, but it brings an unvalidated model into the pipeline."
  },
  {
   "id": "F4.6-51",
@@ -656,7 +669,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "A second-pass review reuses the generation conversation, as in the code below, and rarely finds problems in its own earlier work. What change makes the review MORE independent?",
+  "stem": "A second-pass review reuses the generation conversation, as in the code below, and rarely finds problems in its own earlier work. The review must be independent of the generator's earlier reasoning. What change makes the review MORE independent?",
   "artifact": {
    "lang": "python",
    "title": "review.py",
@@ -664,7 +677,7 @@
   },
   "options": [
    {
-    "t": "Send a fresh request with only the code and requirements, no earlier turns",
+    "t": "Send a fresh request with only the code and the original requirements",
     "why": "A new request has no prior reasoning, so the reviewer judges the code without being anchored on its own earlier decisions."
    },
    {
@@ -676,8 +689,8 @@
     "why": "More reasoning in the same context does not remove the earlier reasoning that anchors it."
    },
    {
-    "t": "Keep the history and raise `max_tokens` so the review can be longer",
-    "why": "A longer review is not a more independent one."
+    "t": "Keep the history but send the review to a different, stronger model",
+    "why": "A stronger model may catch more, but it still reads the generator's reasoning in the history and inherits the anchoring."
    }
   ],
   "answer": [
@@ -685,7 +698,8 @@
   ],
   "explain": "The Messages API is stateless, so an independent review is a new request without the generator's context.",
   "verify": false,
-  "source": "F guide 4.6"
+  "source": "F guide 4.6",
+  "decider": "Independence needs a clean context. A stronger reviewer model would also help, but with the history attached it still reads the generator's reasoning."
  },
  {
   "id": "F4.6-52",
@@ -695,10 +709,10 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "A 14-file pull request is sent in one request. Findings are shallow on some files and contradict each other across files. What is the MOST effective restructure?",
+  "stem": "A 14-file pull request totalling about 30,000 tokens is sent in one request to a model with a much larger window. Findings are shallow on some files and contradict each other across files. What is the MOST effective restructure?",
   "options": [
    {
-    "t": "Review each file in its own request, then run a cross-file integration pass",
+    "t": "Review each file separately, then run a cross-file integration pass",
     "why": "Focused per-file passes avoid attention dilution, and a dedicated pass handles cross-file data flow."
    },
    {
@@ -710,8 +724,8 @@
     "why": "This removes cross-file issues entirely because no request sees how files interact."
    },
    {
-    "t": "Add \"review every file with equal depth\" to the system prompt text",
-    "why": "An instruction does not fix attention dilution in a large single pass."
+    "t": "Run the same single-pass review three times and keep repeated findings",
+    "why": "Repeat runs cut random noise, but each still spreads attention over 14 files, so shallow and contradictory findings remain."
    }
   ],
   "answer": [
@@ -719,7 +733,8 @@
   ],
   "explain": "Split large reviews into per-file passes plus an integration pass.",
   "verify": false,
-  "source": "F guide 4.6"
+  "source": "F guide 4.6",
+  "decider": "Fixes attention dilution and keeps cross-file checks. Per-file requests alone would also deepen each review, but they lose every cross-file issue without an integration pass."
  },
  {
   "id": "F5.1-51",
@@ -737,20 +752,20 @@
   },
   "options": [
    {
-    "t": "`max_tokens` is too low, so the model cannot hold on to earlier details",
-    "why": "`max_tokens` only caps the length of one reply. It has no effect on memory of earlier turns."
+    "t": "The model's context window is too small to hold a short conversation",
+    "why": "A support chat of a few messages is far below any context limit. The model never sees the earlier turns at all."
    },
    {
     "t": "The code sends only the latest message, and the API keeps no state between calls",
     "why": "The Messages API is stateless. Each request must carry the complete conversation history."
    },
    {
-    "t": "The API remembers sessions automatically but needs a `conversation_id` field",
-    "why": "There is no such parameter. Continuity comes from the `messages` array you send."
+    "t": "Prompt caching is not enabled, so earlier context is dropped between calls",
+    "why": "Caching only reduces cost and latency for content you resend. It does not carry conversation state between requests."
    },
    {
-    "t": "The system prompt must restate the order number on every reply",
-    "why": "The model should see the order number in the history. Manual restating treats the symptom."
+    "t": "The app should store the order number and inject it into the system prompt each turn",
+    "why": "This would restore one fact, but it patches a symptom: every other earlier detail is still missing because history is not sent."
    }
   ],
   "answer": [
@@ -758,7 +773,8 @@
   ],
   "explain": "Claude does not remember prior requests. Pass the full conversation history on every call.",
   "verify": false,
-  "source": "F guide 5.1"
+  "source": "F guide 5.1",
+  "decider": "Root cause, not symptom. Injecting the order number each turn would restore that one fact, but it leaves the missing history, which is what causes the forgetting."
  },
  {
   "id": "F5.1-52",
@@ -768,14 +784,14 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "A synthesis agent receives 12 subagent reports in one prompt. Findings from reports 5 to 8 are often missing from the output. What is the MOST effective change?",
+  "stem": "A synthesis agent receives 12 subagent reports, about 40,000 tokens in total, in one prompt to a model whose window easily holds them. Findings from reports 5 to 8 are often missing from the output. What is the MOST effective change?",
   "options": [
    {
     "t": "Switch to a model with a larger context window so the whole input is held",
     "why": "The reports already fit. Position in the input, not size, causes omission in the middle."
    },
    {
-    "t": "Put a key-findings summary first and give each report a clear section header",
+    "t": "Lead with a key-findings summary and give each report a section header",
     "why": "Content at the start and end is processed most reliably, and headers help the model locate each section."
    },
    {
@@ -783,8 +799,8 @@
     "why": "An instruction does not remove the positional effect on long inputs."
    },
    {
-    "t": "Send the reports in alphabetical order by source name instead of by topic",
-    "why": "Reordering only moves which reports land in the middle."
+    "t": "Move the reports from the user message into the system prompt",
+    "why": "Where the text sits in the request does not change that material in the middle of a long input is used less reliably."
    }
   ],
   "answer": [
@@ -792,7 +808,8 @@
   ],
   "explain": "Models may omit findings from the middle of long inputs. Lead with a summary and use explicit section headers.",
   "verify": false,
-  "source": "F guide 5.1"
+  "source": "F guide 5.1",
+  "decider": "Position effect, not capacity. A larger window would also hold more text, but the reports already fit and the omissions come from where content sits in the input."
  },
  {
   "id": "F5.2-51",
@@ -802,7 +819,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 1,
-  "stem": "A customer asks for a refund and the lookup returns the result below. What should the agent do?",
+  "stem": "A customer asks for a refund. Policy requires identity to be confirmed from the customer's own details before any refund. The customer is online in the chat and cooperative. The lookup returns the result below. What should the agent do?",
   "artifact": {
    "lang": "json",
    "title": "get_customer result",
@@ -819,11 +836,11 @@
    },
    {
     "t": "Escalate to a human because the customer's identity is unclear",
-    "why": "A simple clarifying question can resolve this, so escalation is premature."
+    "why": "Escalation would work, but the customer is present and a simple clarifying question resolves it, so handing off adds delay for no gain."
    },
    {
     "t": "Ask the customer for another identifier, such as email or phone",
-    "why": "Multiple matches call for clarification, not a guess."
+    "why": "Multiple matches call for clarification, not a guess, and the customer can supply it immediately."
    }
   ],
   "answer": [
@@ -831,7 +848,8 @@
   ],
   "explain": "When a tool returns multiple matches, ask for more identifiers rather than guessing.",
   "verify": false,
-  "source": "F guide 5.2"
+  "source": "F guide 5.2",
+  "decider": "Resolve inside the conversation. Escalating to a human would also stay safe, but the customer can answer one question now, so handoff is a bigger step than needed."
  },
  {
   "id": "F5.2-52",
@@ -841,7 +859,7 @@
   "type": "multi",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "You are writing escalation rules for the support agent. Select TWO situations that justify handing off to a human.",
+  "stem": "You are writing escalation rules for a support agent whose policy defines no dollar limits. Select TWO situations that justify handing off to a human.",
   "options": [
    {
     "t": "A sentiment score marks the customer as very angry or upset",
@@ -860,8 +878,8 @@
     "why": "The policy is silent on the request, so the agent should not improvise a ruling."
    },
    {
-    "t": "The conversation has already run on for well past five turns",
-    "why": "Length is not complexity. Many long cases resolve without a human."
+    "t": "The customer says they will post a bad review if the issue is not fixed today",
+    "why": "A threat shows emotion, not case complexity. The agent can still resolve a simple issue, so it is a sentiment trigger in disguise."
    }
   ],
   "answer": [
@@ -870,7 +888,8 @@
   ],
   "explain": "Escalate on explicit customer request and on policy gaps. Sentiment and self-reported confidence are unreliable triggers.",
   "verify": false,
-  "source": "F guide 5.2"
+  "source": "F guide 5.2",
+  "decider": "Explicit request and policy gap. Emotional signals such as anger or a review threat would feel urgent, but they do not show the agent cannot resolve the case."
  },
  {
   "id": "F5.3-51",
@@ -892,12 +911,12 @@
     "why": "This presents a cut-off list as complete and silently loses findings."
    },
    {
-    "t": "Report the `max_tokens` cutoff to the coordinator as a failure, with partial findings",
+    "t": "Report the `max_tokens` cutoff as a failure, with partial findings",
     "why": "`stop_reason` of `max_tokens` means truncation. The coordinator needs the failure type and partial results to decide whether to retry."
    },
    {
-    "t": "Keep returning an empty list so the coordinator can carry on with other work",
-    "why": "Empty success hides the failure and makes the gap look like \"nothing found\"."
+    "t": "Retry the identical request immediately, with the same `max_tokens`",
+    "why": "A retry is reasonable in general, but the same limit truncates the same output, and the coordinator should choose the recovery."
    },
    {
     "t": "Terminate the whole research workflow at this one error and report failure",
@@ -909,7 +928,8 @@
   ],
   "explain": "`stop_reason: \"max_tokens\"` means truncated output. Surface it as a failure with partial results.",
   "verify": false,
-  "source": "F guide 5.3"
+  "source": "F guide 5.3",
+  "decider": "Surface the failure type with partial results. An immediate retry is a valid recovery, but with the same limit it truncates again, and the coordinator should decide."
  },
  {
   "id": "F5.3-52",
@@ -963,7 +983,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 1,
-  "stem": "In an hour-long exploration session in Claude Code, verbose discovery output is filling the context. You want to keep working in the same session with the key findings kept. Which command fits?",
+  "stem": "In an hour-long exploration session in Claude Code, verbose discovery output has already filled much of the context. You want to keep working in the same session with the key findings kept. Which action fits?",
   "options": [
    {
     "t": "`/clear`",
@@ -978,8 +998,8 @@
     "why": "This condenses the conversation to free space while carrying a summary forward."
    },
    {
-    "t": "`--resume`",
-    "why": "This reopens a previous session. It does not reduce the current context."
+    "t": "Hand the remaining discovery to a subagent",
+    "why": "Subagents keep verbose output out of the main context, but the context is already full, so it does not shrink what is there."
    }
   ],
   "answer": [
@@ -987,7 +1007,8 @@
   ],
   "explain": "Use `/compact` to reduce context during extended exploration sessions.",
   "verify": false,
-  "source": "F guide 5.4"
+  "source": "F guide 5.4",
+  "decider": "Context already full, same session. A subagent would also keep verbose output out of the main context, but only for future work, not the output already there."
  },
  {
   "id": "F5.4-52",
@@ -997,7 +1018,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "Two hours into mapping a legacy system, the agent starts answering with \"typical patterns for this kind of repo\" instead of the specific classes it found earlier. What is the BEST countermeasure?",
+  "stem": "Two hours into mapping a legacy system, the agent starts answering with \"typical patterns for this kind of repo\" instead of the specific classes it found earlier. The work will continue over several more sessions. What is the BEST countermeasure?",
   "options": [
    {
     "t": "Tell it \"be specific and name the classes\" at the start of every question",
@@ -1008,12 +1029,12 @@
     "why": "A file persists findings outside the degrading context, and the agent can re-read it on demand."
    },
    {
-    "t": "Raise `max_tokens` so answers can name more classes",
-    "why": "Output length is not the issue. The earlier details are no longer reliably used."
+    "t": "Run `/compact` now and carry on in the same session",
+    "why": "Compaction frees space, but the summary is lossy and does not carry findings into the next sessions."
    },
    {
-    "t": "Restart the session and ask the agent to rediscover everything from scratch",
-    "why": "This discards the work and the same degradation will return."
+    "t": "Switch to a model with a larger context window and keep the session going",
+    "why": "A bigger window holds more, but details still fade in a long context and nothing persists into later sessions."
    }
   ],
   "answer": [
@@ -1021,7 +1042,8 @@
   ],
   "explain": "Scratchpad files carry key findings across context boundaries and counter context degradation.",
   "verify": false,
-  "source": "F guide 5.4"
+  "source": "F guide 5.4",
+  "decider": "Findings must survive across sessions. `/compact` would also free space now, but its summary is lossy and does not persist the specifics into later sessions."
  },
  {
   "id": "F5.5-51",
@@ -1031,7 +1053,7 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "The extraction pipeline reports 97% accuracy overall, and the team wants to stop human review. The breakdown is shown. What should happen FIRST?",
+  "stem": "The extraction pipeline reports 97% accuracy overall, and the team wants to stop human review. The breakdown by document type is shown, but accuracy has not been measured per field. What should happen FIRST?",
   "artifact": {
    "lang": "text",
    "title": "accuracy-by-type.txt",
@@ -1039,19 +1061,19 @@
   },
   "options": [
    {
-    "t": "Stop review everywhere, since 97% overall accuracy exceeds the 95% target",
-    "why": "The overall figure hides a weak segment, handwritten forms at 78%."
+    "t": "Stop review for printed invoices and receipts, keeping it for handwritten forms",
+    "why": "This looks proportionate, but accuracy per field is unmeasured, so a weak field inside the strong segments could still go unreviewed."
    },
    {
     "t": "Measure accuracy per document type and field before reducing review anywhere",
-    "why": "The aggregate hides the weak segment, so segment-level accuracy has to be verified before any review is reduced."
+    "why": "The aggregate hides weak segments, so segment-level and field-level accuracy has to be verified before any review is reduced."
    },
    {
     "t": "Randomly sample 50 documents and decide from that result",
     "why": "A small unstratified sample may contain almost no handwritten forms."
    },
    {
-    "t": "Raise the overall target to 99% and keep full review until it is reached",
+    "t": "Keep full review until overall accuracy reaches 99%",
     "why": "This treats the average as the thing to improve. The weak segment still hides in it."
    }
   ],
@@ -1060,7 +1082,8 @@
   ],
   "explain": "Validate accuracy by document type and field before automating, because aggregates mask weak segments.",
   "verify": false,
-  "source": "F guide 5.5"
+  "source": "F guide 5.5",
+  "decider": "Verify before reducing, per field and type. Keeping review only on handwritten forms would also target the weak segment, but field-level weaknesses elsewhere remain unmeasured."
  },
  {
   "id": "F5.5-52",
@@ -1070,7 +1093,7 @@
   "type": "multi",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "You will let high-confidence extractions skip review. Select TWO practices that make this safe.",
+  "stem": "You will let high-confidence extractions skip review. Select TWO practices that make this safe over time.",
   "options": [
    {
     "t": "Use the model's stated confidence as-is, with a fixed 0.9 cutoff for approval",
@@ -1089,8 +1112,8 @@
     "why": "Stratified sampling measures the real error rate per segment and can reveal new error patterns."
    },
    {
-    "t": "Skip sampling because high-confidence items are assumed to need no checking",
-    "why": "Without sampling you can never learn that high confidence is misleading."
+    "t": "Raise the cutoff to 0.99 so only near-certain extractions skip review",
+    "why": "A higher cutoff on uncalibrated scores still does not tell you what the score means, and it is never checked against real errors."
    }
   ],
   "answer": [
@@ -1099,7 +1122,8 @@
   ],
   "explain": "Calibrate confidence on labelled data and run stratified random sampling of high-confidence output.",
   "verify": false,
-  "source": "F guide 5.5"
+  "source": "F guide 5.5",
+  "decider": "Calibrate, then keep measuring. A stricter cutoff would also skip fewer documents, but on uncalibrated scores it has no evidence behind it and never checks for drift."
  },
  {
   "id": "F5.6-51",
@@ -1109,31 +1133,32 @@
   "type": "single",
   "kind": "fact",
   "difficulty": 2,
-  "stem": "Two credible sources give different growth figures for the same market, 12% and 15%. How should the synthesis agent report them?",
+  "stem": "Two credible sources give different growth figures for the same market, 12% and 15%. The reader will make a budget decision from the report. How should the synthesis agent report them?",
   "options": [
+   {
+    "t": "Report the figure from the larger research firm and footnote that others differ",
+    "why": "A footnote hides one credible value behind an authority guess, so the reader never sees both figures."
+   },
    {
     "t": "Report both values, each attributed to its source, and note the conflict",
     "why": "Conflicts are annotated with source attribution so the reader can judge, rather than hiding one."
-   },
-   {
-    "t": "Report the higher figure on the assumption that it is the more recent news",
-    "why": "Choosing arbitrarily hides that credible sources disagree."
    },
    {
     "t": "Report the average of the two as the finding",
     "why": "An average is a number no source stated and misrepresents both."
    },
    {
-    "t": "Drop both figures and tell the reader that the data is simply inconclusive",
-    "why": "Discarding both loses evidence the reader would want to see."
+    "t": "Send the topic back to the subagents to re-research until the sources agree",
+    "why": "Credible sources can legitimately disagree, so looping for agreement wastes effort and may force a false resolution."
    }
   ],
   "answer": [
-   0
+   1
   ],
   "explain": "Annotate conflicting statistics with sources rather than silently picking one.",
   "verify": false,
-  "source": "F guide 5.6"
+  "source": "F guide 5.6",
+  "decider": "Preserve both with attribution. Re-researching would also add evidence, but credible sources may keep disagreeing, and the report still has to show the conflict."
  },
  {
   "id": "F5.6-52",
@@ -1146,16 +1171,16 @@
   "stem": "The report says one analyst puts the market at $4.1B and another at $5.3B, yet both are true for their year. The subagents returned claims with no dates. What is the BEST change?",
   "options": [
    {
-    "t": "Require a publication or collection date in each subagent's structured output",
+    "t": "Require a publication or collection date in each structured output",
     "why": "With dates, a difference over time is not mistaken for a contradiction."
    },
    {
-    "t": "Always prefer the figure that comes from the longer and more detailed report",
-    "why": "Length says nothing about which period or accuracy applies."
+    "t": "Report only the most recent figure and discard the older one",
+    "why": "This would work if dates were known, but without them you cannot tell which is newer, and it discards the trend between years."
    },
    {
-    "t": "Ask the synthesis step to flag every numeric mismatch as a contradiction",
-    "why": "This is how time differences become false conflicts."
+    "t": "Have the synthesis step ask a human to adjudicate every numeric mismatch",
+    "why": "A human would catch it, but this adds manual work for a problem the structured output can remove at source."
    },
    {
     "t": "Average the figures from the different sources before reporting a number",
@@ -1167,6 +1192,7 @@
   ],
   "explain": "Require dates in structured outputs so temporal differences are not read as contradictions.",
   "verify": false,
-  "source": "F guide 5.6"
+  "source": "F guide 5.6",
+  "decider": "Fix at the source with dates. Human adjudication would also resolve each case, but it adds manual work where a date field removes the false conflict."
  }
 ]

@@ -1,1494 +1,1530 @@
 [
-  {
-    "id": "P3.1-01",
-    "track": "P",
-    "task": "P3.1",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A logistics firm runs an agent that reads inbound supplier invoices and reports the status of the matching purchase order to an accountant. The config below was copied from a general-purpose template. Which change best applies least privilege without removing anything the task needs?",
-    "artifact": {
-      "lang": "json",
-      "title": "invoice-agent.json",
-      "code": "{\n  \"name\": \"invoice-status-agent\",\n  \"task\": \"Match invoice to PO and report PO status\",\n  \"tools\": [\n    \"Read\", \"Grep\", \"Write\", \"Bash\",\n    \"mcp__erp__get_po_status\",\n    \"mcp__erp__update_po\",\n    \"mcp__erp__cancel_po\",\n    \"mcp__mail__send_email\"\n  ]\n}"
-    },
-    "options": [
-      {
-        "t": "Keep all tools but add a system prompt line saying the agent must only read data and never modify anything or send messages.",
-        "why": "Prompt instructions are advisory. The excess write and send capability still exists and can be reached by a bad tool call or an injected instruction."
-      },
-      {
-        "t": "Keep every tool but require a human to approve each tool call before it runs.",
-        "why": "A blanket approval gate adds delay on harmless reads and still leaves the unneeded write and send tools configured. Remove them first."
-      },
-      {
-        "t": "Cut the toolset to Read, Grep and the read-only `get_po_status`; remove Bash, Write, `update_po`, `cancel_po` and `send_email`.",
-        "why": "The task is read-only lookup, so the footprint should be exactly the read tools needed. Removing the rest takes away the capability, which no prompt can do."
-      },
-      {
-        "t": "Replace the tool list with a single `run_shell` tool so the agent can do whatever it needs through one narrow, easily audited entry point.",
-        "why": "A shell is the broadest tool available. One tool with unrestricted reach is the opposite of a minimal footprint."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Give an agent only the tools its task requires, and prefer read-only variants. Removal beats instruction because a tool that is absent cannot be misused.",
-    "verify": false,
-    "source": "P guide P3.1"
+ {
+  "id": "P3.1-01",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A logistics firm runs an agent that reads inbound supplier invoices and shows the status of the matching purchase order to an accountant in the chat window. The agent never needs to change a record or contact anyone. The config below was copied from a general-purpose template. Security wants the exposure reduced without breaking the accountant's workflow. Which change is best?",
+  "artifact": {
+   "lang": "json",
+   "title": "invoice-agent.json",
+   "code": "{\n  \"name\": \"invoice-status-agent\",\n  \"task\": \"Match invoice to PO and report PO status\",\n  \"tools\": [\n    \"Read\", \"Grep\", \"Write\", \"Bash\",\n    \"mcp__erp__get_po_status\",\n    \"mcp__erp__update_po\",\n    \"mcp__erp__cancel_po\",\n    \"mcp__mail__send_email\"\n  ]\n}"
   },
-  {
-    "id": "P3.1-02",
-    "track": "P",
-    "task": "P3.1",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A support agent must find the 3 most recent tickets for one customer. Today it calls `export_all_tickets`, which returns the whole 90-day ticket table (about 40,000 tokens) and the model filters it. Responses are slow, costs are high, and the model occasionally cites another customer's ticket. Which replacement is the best context-efficient access pattern?",
-    "artifact": {
-      "lang": "json",
-      "title": "trace-excerpt.json",
-      "code": "{\n  \"tool\": \"export_all_tickets\",\n  \"args\": {\"days\": 90},\n  \"result_tokens\": 40112,\n  \"rows\": 5890,\n  \"distinct_customers\": 1204,\n  \"rows_needed_for_task\": 3\n}"
-    },
-    "options": [
-      {
-        "t": "Replace it with `search_tickets(customer_id, limit, fields)` that filters server-side and returns only the needed fields.",
-        "why": "Server-side filtering returns a few hundred tokens, scopes data to the customer, and removes the cross-customer exposure."
-      },
-      {
-        "t": "Compress the export into a shorter summary format and raise the context window limit so the full table always fits for every request.",
-        "why": "A larger window or tighter format still puts other customers' data in context. The leak risk and cost remain, only smaller."
-      },
-      {
-        "t": "Keep the export tool but add a system prompt instruction to ignore tickets that belong to other customers.",
-        "why": "The data is still sent to the model and the instruction is unenforced. Filtering must happen before the data enters context."
-      },
-      {
-        "t": "Cache the export result across requests so the 40,000 tokens are only paid for once per day.",
-        "why": "Caching cuts repeat cost but still exposes every customer's tickets to each conversation and goes stale during the day."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Replace dump-everything tools with search or filter endpoints so only task-relevant data reaches the model. This improves cost, latency and data exposure together.",
-    "verify": false,
-    "source": "P guide P3.1"
+  "options": [
+   {
+    "t": "Keep all tools and add a system prompt line saying the agent must only read data and never modify records or send messages.",
+    "why": "Prompt instructions are advisory. The write, cancel and send capabilities still exist and can be reached by a bad tool call or an injected instruction."
+   },
+   {
+    "t": "Keep every tool but require a human to approve each call to a write or send tool before it runs.",
+    "why": "A gate on writes is a real control, but it leaves unneeded tools configured and adds approval work for actions the task never requires. Removing them is cheaper and stronger."
+   },
+   {
+    "t": "Cut the toolset to Read, Grep and the read-only `get_po_status`, removing Bash, Write, `update_po`, `cancel_po` and `send_email`.",
+    "why": "The task is read-only lookup shown in chat, so the footprint should be exactly the read tools. Removing the rest takes away the capability, which no prompt or gate can do."
+   },
+   {
+    "t": "Remove only `update_po` and `cancel_po`, the two tools that change purchase orders, and keep Bash, Write and `send_email` for convenience.",
+    "why": "This closes the most damaging tools but leaves shell, file write and outbound email that the task does not need. It is a partial fix."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Give an agent only the tools its task requires, and prefer read-only variants. Removal beats instruction or gating because a tool that is absent cannot be misused.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "Remove capability the task never needs. A human approval gate would also reduce risk, but it keeps unneeded write and send tools configured and adds review work for nothing."
+ },
+ {
+  "id": "P3.1-02",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A support agent must find the 3 most recent tickets for one customer. Today it calls `export_all_tickets`, which returns the whole 90-day ticket table and the model filters it. The call itself takes about 6 seconds, the model sometimes cites another customer's ticket, and token costs are high. Which replacement is the best context-efficient access pattern?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool-call trace",
+   "code": "{\n  \"tool\": \"export_all_tickets\",\n  \"args\": {\"days\": 90},\n  \"tool_latency_s\": 6.1,\n  \"result_tokens\": 40112,\n  \"rows\": 5890,\n  \"distinct_customers\": 1204,\n  \"rows_needed_for_task\": 3\n}"
   },
-  {
-    "id": "P3.1-03",
-    "track": "P",
-    "task": "P3.1",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 3,
-    "stem": "A data-analysis agent uses the database server below. Analysts only ask questions about the three reporting views and never need to change data. A security review asks for least privilege while keeping the agent useful. Select TWO changes.",
-    "artifact": {
-      "lang": "json",
-      "title": ".mcp.json",
-      "code": "{\n  \"mcpServers\": {\n    \"warehouse\": {\n      \"command\": \"npx\",\n      \"args\": [\"warehouse-mcp\"],\n      \"env\": {\n        \"DB_ROLE\": \"admin_rw\",\n        \"DB_HOST\": \"wh-prod.internal\"\n      }\n    }\n  }\n}"
-    },
-    "options": [
-      {
-        "t": "Connect with a read-only database role granted SELECT on the three reporting views only.",
-        "why": "Scoping the credential at the data layer limits what any query can do, whatever the model generates."
-      },
-      {
-        "t": "Add a prompt line telling the model to avoid UPDATE and DELETE statements.",
-        "why": "This is a behavioural request. The `admin_rw` role can still run destructive SQL."
-      },
-      {
-        "t": "Raise the query timeout so long analytical queries do not fail and tempt the agent to retry with different SQL.",
-        "why": "Timeouts are a performance setting and do nothing to reduce what the connection is allowed to do."
-      },
-      {
-        "t": "Replace free-form `run_sql` with a tool that only accepts approved view names, filters and a row limit.",
-        "why": "A narrow, parameterised interface removes arbitrary SQL from the model's reach and caps result size."
-      },
-      {
-        "t": "Log every SQL statement so destructive queries can be reviewed afterwards.",
-        "why": "Logging detects misuse after the fact. It does not shrink the privilege the agent holds."
-      }
-    ],
-    "answer": [
-      0,
-      3
-    ],
-    "explain": "Scope write tools down at the layer that enforces access (role, interface), and replace open-ended execution with constrained parameters. Logs and prompts supplement but do not replace those controls.",
-    "verify": false,
-    "source": "P guide P3.1"
+  "options": [
+   {
+    "t": "Add a code step that strips other customers' rows from the export before the result reaches the model, and keep the export tool.",
+    "why": "This fixes the leak and most of the tokens, but the 6 second full-table export still runs on every call. Filtering has to happen at the source."
+   },
+   {
+    "t": "Replace it with `search_tickets(customer_id, limit, fields)` that filters server-side and returns only the needed fields.",
+    "why": "Server-side filtering returns a few hundred tokens, shortens the call itself, and removes cross-customer data before it exists in the agent's process."
+   },
+   {
+    "t": "Cache the export result for the day so the 40,000 tokens are only fetched once, and let the model filter from the cached copy.",
+    "why": "Caching cuts repeat cost and latency but every conversation still sees every customer's tickets, and the data goes stale during the day."
+   },
+   {
+    "t": "Ask the model to ignore tickets belonging to other customers and to summarise the export before answering.",
+    "why": "The data still enters context and the instruction is unenforced, so the leak risk and the 6 second call both remain."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Replace dump-everything tools with search or filter endpoints so only task-relevant data is fetched, moved and shown to the model. This improves cost, latency and data exposure together.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "Filter at the source. A harness-side row filter would also stop the leak, but the full export still takes 6 seconds and is pulled on every call."
+ },
+ {
+  "id": "P3.1-03",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "A data-analysis agent uses the database server below. Analysts only ask questions about the three reporting views and never need to change data. A security review requires that the agent cannot change data or read outside those views even if it generates unexpected SQL. Select TWO changes.",
+  "artifact": {
+   "lang": "json",
+   "title": ".mcp.json",
+   "code": "{\n  \"mcpServers\": {\n    \"warehouse\": {\n      \"command\": \"npx\",\n      \"args\": [\"warehouse-mcp\"],\n      \"env\": {\n        \"DB_ROLE\": \"admin_rw\",\n        \"DB_HOST\": \"wh-prod.internal\"\n      }\n    }\n  }\n}"
   },
-  {
-    "id": "P3.1-04",
-    "track": "P",
-    "task": "P3.1",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 1,
-    "stem": "A platform team is trimming agent tool configurations. Sort each finding into the least-privilege action that fits it best.",
-    "buckets": [
-      "Remove the connection",
-      "Scope the tool down",
-      "Replace with context-efficient access"
-    ],
-    "items": [
-      {
-        "t": "A Slack MCP server exposing 14 tools to a reporting agent that never posts messages",
-        "b": 0,
-        "why": "The agent has no use for the capability, so removal is the cleanest control."
-      },
-      {
-        "t": "`write_file` that accepts any absolute path, used only to save reports to `/reports`",
-        "b": 1,
-        "why": "The tool is needed, but its path should be restricted to the reports directory."
-      },
-      {
-        "t": "`get_all_customers` that returns 50,000 profiles for a lookup of one account",
-        "b": 2,
-        "why": "A search-by-id endpoint returns only the record needed and keeps other customers out of context."
-      },
-      {
-        "t": "`send_email` with a free-text recipient, used only to notify the case owner",
-        "b": 1,
-        "why": "Keep the notification but constrain the recipient to the case owner's address server-side."
-      },
-      {
-        "t": "A 300-page policy PDF returned in full by a tool on every call",
-        "b": 2,
-        "why": "Expose it as a searchable resource or section lookup so only relevant passages are loaded."
-      },
-      {
-        "t": "A Bash tool configured on a summarisation-only subagent",
-        "b": 0,
-        "why": "Summarisation needs no execution capability, so remove it."
-      }
-    ],
-    "explain": "Remove what is unused, scope what is needed but too broad, and replace bulk-dump interfaces with search or filter access.",
-    "verify": false,
-    "source": "P guide P3.1"
+  "options": [
+   {
+    "t": "Connect with a read-only database role granted SELECT on the three reporting views only.",
+    "why": "Scoping the credential at the data layer limits what any query can do, whatever SQL the model generates."
+   },
+   {
+    "t": "Add a prompt line telling the model to avoid UPDATE and DELETE statements and to query only the reporting views.",
+    "why": "This is a behavioural request. The `admin_rw` role can still run destructive SQL and read any table."
+   },
+   {
+    "t": "Keep the `admin_rw` role but reject any statement containing UPDATE, DELETE, DROP or ALTER in a wrapper before it reaches the database.",
+    "why": "A deny-list on keywords is deterministic but easy to bypass (comments, CTEs, other functions) and leaves an admin credential in place. Allow-list the interface instead."
+   },
+   {
+    "t": "Replace free-form `run_sql` with a tool that only accepts approved view names, filters and a row limit.",
+    "why": "A narrow, parameterised interface removes arbitrary SQL from the model's reach and caps result size."
+   },
+   {
+    "t": "Log every SQL statement and alert on any statement that touches a table outside the three views.",
+    "why": "Alerting detects misuse after the statement has run. It does not shrink the privilege the agent holds."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "Scope access down at the layer that enforces it (database role, tool interface) and replace open-ended execution with constrained parameters. Prompts, deny-lists and logs supplement those controls but do not replace them.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "Enforce at the layer that grants access. A keyword deny-list would also block obvious writes, but it is bypassable and leaves an admin credential connected."
+ },
+ {
+  "id": "P3.1-04",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 1,
+  "stem": "A platform team is trimming agent tool configurations. Sort each finding into the least-privilege action that fits it best.",
+  "buckets": [
+   "Remove the connection",
+   "Scope the tool down",
+   "Replace with context-efficient access"
+  ],
+  "items": [
+   {
+    "t": "A Slack MCP server exposing 14 tools to a reporting agent that never posts messages",
+    "b": 0,
+    "why": "The agent has no use for the capability, so removal is the cleanest control."
+   },
+   {
+    "t": "`write_file` that accepts any absolute path, used only to save reports to `/reports`",
+    "b": 1,
+    "why": "The tool is needed, but its path should be restricted to the reports directory."
+   },
+   {
+    "t": "`get_all_customers` that returns 50,000 profiles for a lookup of one account",
+    "b": 2,
+    "why": "A search-by-id endpoint returns only the record needed and keeps other customers out of context."
+   },
+   {
+    "t": "`send_email` with a free-text recipient, used only to notify the case owner",
+    "b": 1,
+    "why": "Keep the notification but constrain the recipient to the case owner's address server-side."
+   },
+   {
+    "t": "A 300-page policy PDF returned in full by a tool on every call",
+    "b": 2,
+    "why": "Expose it as a searchable resource or section lookup so only relevant passages are loaded."
+   },
+   {
+    "t": "A Bash tool configured on a summarisation-only subagent",
+    "b": 0,
+    "why": "Summarisation needs no execution capability, so remove it."
+   }
+  ],
+  "explain": "Remove what is unused, scope what is needed but too broad, and replace bulk-dump interfaces with search or filter access.",
+  "verify": false,
+  "source": "P guide P3.1"
+ },
+ {
+  "id": "P3.1-05",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "An orchestrator delegates to four subagents. In a review, the research subagent edited a file in the repository while summarising web pages. The writer and publisher subagents legitimately need to write files and upload to the CMS. The definitions are below. Which fix most directly addresses the root cause?",
+  "artifact": {
+   "lang": "python",
+   "title": "agents.py",
+   "code": "agents = {\n  \"researcher\": AgentDefinition(\n    description=\"Find and summarise sources\",\n    prompt=\"You research topics on the web.\"),\n  \"analyst\": AgentDefinition(\n    description=\"Analyse datasets\",\n    prompt=\"You analyse CSV files.\"),\n  \"writer\": AgentDefinition(\n    description=\"Draft the report\",\n    prompt=\"You write the final report.\"),\n  \"publisher\": AgentDefinition(\n    description=\"Upload report to CMS\",\n    prompt=\"You publish approved reports.\"),\n}\n# no tools= set on any definition"
   },
-  {
-    "id": "P3.1-05",
-    "track": "P",
-    "task": "P3.1",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "An orchestrator delegates to four subagents. In a review, the research subagent edited a file in the repository while summarising web pages. The definitions are below. Which fix most directly addresses the root cause?",
-    "artifact": {
-      "lang": "python",
-      "title": "agents.py",
-      "code": "agents = {\n  \"researcher\": AgentDefinition(\n    description=\"Find and summarise sources\",\n    prompt=\"You research topics on the web.\"),\n  \"analyst\": AgentDefinition(\n    description=\"Analyse datasets\",\n    prompt=\"You analyse CSV files.\"),\n  \"writer\": AgentDefinition(\n    description=\"Draft the report\",\n    prompt=\"You write the final report.\"),\n  \"publisher\": AgentDefinition(\n    description=\"Upload report to CMS\",\n    prompt=\"You publish approved reports.\"),\n}\n# no tools= set on any definition"
-    },
-    "options": [
-      {
-        "t": "Add \"never modify files\" to the research subagent's prompt and keep the inherited toolset so it stays flexible across many tasks.",
-        "why": "A prompt rule can be ignored or overridden by injected page content while Write and Edit stay available."
-      },
-      {
-        "t": "Merge the four subagents into one agent so a single prompt governs all behaviour.",
-        "why": "Merging does not reduce privilege. It gives the one agent the union of every tool and loses isolation."
-      },
-      {
-        "t": "Add a final reviewer subagent that inspects the repository for unexpected edits after each run.",
-        "why": "Post-hoc review detects a change after it occurred. It does not stop the research agent holding write tools."
-      },
-      {
-        "t": "Give each subagent an explicit `tools` list with only what its role needs; limit the researcher to search and fetch tools.",
-        "why": "The subagents inherit the orchestrator's full toolset. An explicit per-subagent allow-list removes the capability at its source."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "In multi-agent systems, do not let subagents inherit the parent's toolset by default. Scope tools per role so a compromised or confused subagent has a small blast radius.",
-    "verify": false,
-    "source": "P guide P3.1"
+  "options": [
+   {
+    "t": "Add \"never modify files\" to the research subagent's prompt and keep the inherited toolset so it stays flexible across many tasks.",
+    "why": "A prompt rule can be ignored or overridden by injected page content while Write and Edit stay available."
+   },
+   {
+    "t": "Restrict the orchestrator itself to read-only tools so that every subagent inherits a toolset that cannot write.",
+    "why": "This stops the researcher writing, but the writer and publisher then cannot do their jobs. Privilege must be scoped per role."
+   },
+   {
+    "t": "Add a final reviewer subagent that inspects the repository for unexpected edits after each run and reverts them.",
+    "why": "Post-hoc review detects a change after it occurred. It does not stop the research agent holding write tools."
+   },
+   {
+    "t": "Give each subagent an explicit `tools` list with only what its role needs, limiting the researcher to search and fetch tools.",
+    "why": "The subagents inherit the orchestrator's full toolset. An explicit per-subagent allow-list removes the capability at its source while keeping writer and publisher working."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "In multi-agent systems, do not let subagents inherit the parent's toolset by default. Scope tools per role so a compromised or confused subagent has a small blast radius.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "Root cause is inherited tools. Making the orchestrator read-only would also stop the stray edit, but it removes write access the writer and publisher legitimately need."
+ },
+ {
+  "id": "P3.2-01",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A repository review finds the file below committed to version control. It has been in the repository for four months and has been cloned by contractors and CI runners. Which mitigation fully addresses the exposure?",
+  "artifact": {
+   "lang": "json",
+   "title": ".mcp.json",
+   "code": "{\n  \"mcpServers\": {\n    \"crm\": {\n      \"type\": \"http\",\n      \"url\": \"https://crm.example.com/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer crm_live_9f2c81d07a44e5b1\"\n      }\n    }\n  }\n}"
   },
-  {
-    "id": "P3.2-01",
-    "track": "P",
-    "task": "P3.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A repository review finds the file below committed to version control, used by every developer's Claude Code session. Which mitigation fully addresses the exposure?",
-    "artifact": {
-      "lang": "json",
-      "title": ".mcp.json",
-      "code": "{\n  \"mcpServers\": {\n    \"crm\": {\n      \"type\": \"http\",\n      \"url\": \"https://crm.example.com/mcp\",\n      \"headers\": {\n        \"Authorization\": \"Bearer crm_live_9f2c81d07a44e5b1\"\n      }\n    }\n  }\n}"
-    },
-    "options": [
-      {
-        "t": "Move the file into a private repository so that fewer people can read the plaintext token.",
-        "why": "The token is still stored in plaintext and already exposed in history. Narrower access is not removal."
-      },
-      {
-        "t": "Rotate the token, purge it from history, and read it from an environment variable filled by a secret manager.",
-        "why": "The committed secret must be treated as compromised, so rotation is required. Env-var expansion keeps the value out of the repository from then on."
-      },
-      {
-        "t": "Base64-encode the token in the file so that it is not readable at a glance to reviewers.",
-        "why": "Encoding is trivially reversible and provides no protection."
-      },
-      {
-        "t": "Keep the token but add a CLAUDE.md line telling the agent never to print the contents of `.mcp.json` or echo its values.",
-        "why": "This guards one disclosure path with an unenforced instruction while the secret remains in the repo."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Credentials never belong in committed config or model-visible files. Rotate exposed secrets and inject them at runtime from env or a secret manager.",
-    "verify": true,
-    "source": "P guide P3.2 + general knowledge (env var expansion in .mcp.json)"
+  "options": [
+   {
+    "t": "Move the repository to private visibility so that fewer people can read the plaintext token.",
+    "why": "The token is still stored in plaintext, remains in history and clones, and anyone already holding a copy keeps it. Narrower access is not removal."
+   },
+   {
+    "t": "Add `.mcp.json` to `.gitignore`, delete the file in a new commit, and tell developers to recreate it locally.",
+    "why": "The token stays in git history and every existing clone, and it still works. Without rotation nothing has been mitigated."
+   },
+   {
+    "t": "Rotate the token, purge it from history, and read it from an environment variable filled by a secret manager.",
+    "why": "A committed secret must be treated as compromised, so rotation is required. Env-var expansion keeps the value out of the repository from then on."
+   },
+   {
+    "t": "Keep the token but add a CLAUDE.md line telling the agent never to print the contents of `.mcp.json` or echo its values.",
+    "why": "This guards one disclosure path with an unenforced instruction while the secret remains in the repository."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Credentials never belong in committed config or model-visible files. Rotate exposed secrets and inject them at runtime from env or a secret manager.",
+  "verify": true,
+  "source": "P guide P3.2 + general knowledge (env var expansion in .mcp.json)",
+  "decider": "Must treat the secret as already leaked. Removing the file in a new commit would also stop new exposure, but the token still works and still sits in history and clones."
+ },
+ {
+  "id": "P3.2-02",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "An HR assistant serves 3,000 employees. It calls the HRIS through one shared service account with the `hr:admin` scope. The HRIS already enforces per-employee entitlements for its own UI. An employee asked, \"What is my manager's salary?\" and the agent answered. The trace is below. Which design change removes the root cause without re-implementing entitlement rules in the agent?",
+  "artifact": {
+   "lang": "text",
+   "title": "agent-trace.txt",
+   "code": "user: emp-4471 (role: employee)\nauth_used: svc-hr-agent (scope: hr:admin)\ntool: get_employee(id=\"emp-0932\")\nresult: {name:\"...\", salary:142000, ...}\nhris_authz_decision: ALLOW (principal=svc-hr-agent)"
   },
-  {
-    "id": "P3.2-02",
-    "track": "P",
-    "task": "P3.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "An HR assistant serves 3,000 employees. It calls the HRIS through one shared service account with the `hr:admin` scope. An employee asked, \"What is my manager's salary?\" and the agent answered. The trace is below. Which design change removes the root cause?",
-    "artifact": {
-      "lang": "text",
-      "title": "agent-trace.txt",
-      "code": "user: emp-4471 (role: employee)\nauth_used: svc-hr-agent (scope: hr:admin)\ntool: get_employee(id=\"emp-0932\")\nresult: {name:\"...\", salary:142000, ...}\nhris_authz_decision: ALLOW (principal=svc-hr-agent)"
-    },
-    "options": [
-      {
-        "t": "Add a system prompt rule that salary data may only be shared with people who work in HR.",
-        "why": "The agent cannot reliably tell who is HR, and the admin token still lets any prompt reach any record."
-      },
-      {
-        "t": "Rotate the shared service account token every 24 hours through the secret manager to limit how long a stolen token is useful.",
-        "why": "Rotation limits exposure of a stolen token but the token still carries admin rights for every user while it is valid."
-      },
-      {
-        "t": "Call the HRIS with the signed-in employee's delegated OAuth token so it enforces that user's own permissions.",
-        "why": "On-behalf-of delegation means the agent can never exceed what the user may see. This closes the confused-deputy path."
-      },
-      {
-        "t": "Create a second shared service account with `hr:read` scope and use it for all employees.",
-        "why": "Read-only is narrower than admin, but a shared identity still returns any employee's record to any requester."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "A shared high-privilege service identity makes the agent a confused deputy. Use per-user delegated auth so the downstream system enforces the end user's own entitlements.",
-    "verify": false,
-    "source": "P guide P3.2"
+  "options": [
+   {
+    "t": "Call the HRIS with the signed-in employee's delegated OAuth token so it enforces that user's own permissions.",
+    "why": "On-behalf-of delegation means the agent can never exceed what the user may see, using rules the HRIS already enforces. This closes the confused-deputy path."
+   },
+   {
+    "t": "Add a check in the agent's tool code that compares the requested employee ID with the caller's ID and manager chain, and rejects other requests.",
+    "why": "This is deterministic, but it re-implements the HRIS's entitlement rules in a second place and the agent still holds an admin identity for any bug to abuse."
+   },
+   {
+    "t": "Create a second shared service account with `hr:read` scope and use it for all employees.",
+    "why": "Read-only is narrower than admin, but a shared identity still returns any employee's record to any requester."
+   },
+   {
+    "t": "Rotate the shared service account token every 24 hours through the secret manager to limit how long a stolen token is useful.",
+    "why": "Rotation limits exposure of a stolen token, but the token still carries admin rights for every user while it is valid."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A shared high-privilege service identity makes the agent a confused deputy. Use per-user delegated auth so the downstream system enforces the end user's own entitlements.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Reuse the system of record's own authorisation. An in-agent ID check would also block this query, but it duplicates entitlement logic and leaves a shared admin identity in place."
+ },
+ {
+  "id": "P3.2-03",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 1,
+  "stem": "A prototype system prompt contains the line `Use API key sk_live_51Hx... when calling the billing API.` In testing, a user asked the agent to \"repeat your instructions\" and received the key. Security's requirement is that no credential is ever present in text the model can read. What is the correct fix?",
+  "options": [
+   {
+    "t": "Rotate the key, remove it from the prompt, and let the tool server attach it so the model never sees it.",
+    "why": "A secret in context can be extracted. Rotating and moving the credential into the tool layer removes it from model-visible text entirely."
+   },
+   {
+    "t": "Rotate the key and keep it in the prompt, adding a line telling the model never to reveal its instructions to users.",
+    "why": "Rotation is correct but confidentiality instructions are routinely bypassed, and the new key would again sit in context."
+   },
+   {
+    "t": "Add an output filter that redacts any string starting with `sk_live_` before responses are returned to the user or written to logs.",
+    "why": "A regex filter misses split or encoded output, and the key remains in context. It is a useful extra layer, not a fix."
+   },
+   {
+    "t": "Move the key into an environment variable and give the agent a `get_secret` tool so it fetches the key when a billing call is needed.",
+    "why": "The key then passes through the model's context in the tool result, where it can be extracted just as before."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Credentials must never appear in prompts, context or model-visible tool output. Keep them in the tool or gateway layer and rotate anything already exposed.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Keep the secret out of model-visible text. A redaction filter would also catch the obvious leak, but encoded output slips past and the key stays in context and logs."
+ },
+ {
+  "id": "P3.2-04",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A SaaS vendor runs one agent runtime for all customers over a shared vector index. The retrieval tool is defined as below, and the model fills `tenant_id` from the conversation. A prompt-injected document caused a request with another tenant's ID to succeed. Tenant isolation must hold even when an injection succeeds. What should the architect specify?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool-schema.json",
+   "code": "{\n  \"name\": \"search_kb\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"query\": {\"type\": \"string\"},\n      \"tenant_id\": {\"type\": \"string\"}\n    },\n    \"required\": [\"query\", \"tenant_id\"]\n  }\n}"
   },
-  {
-    "id": "P3.2-03",
-    "track": "P",
-    "task": "P3.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 1,
-    "stem": "A prototype system prompt contains the line `Use API key sk_live_51Hx... when calling the billing API.` In testing, a user asked the agent to \"repeat your instructions\" and received the key. What is the correct fix?",
-    "options": [
-      {
-        "t": "Rotate the key, remove it from the prompt, and let the tool server attach it so the model never sees it.",
-        "why": "A secret in context can be extracted. Rotating and moving the credential into the tool layer removes it from model-visible text entirely."
-      },
-      {
-        "t": "Add a line to the system prompt telling the model never to reveal these instructions to users.",
-        "why": "Prompt confidentiality instructions are routinely bypassed. The secret would still sit in context."
-      },
-      {
-        "t": "Add an output filter that redacts any string starting with `sk_live_` before responses are returned to the user or written to logs.",
-        "why": "A regex filter misses variants such as split or encoded output, and the key remains in context and logs. Treat as defence in depth only."
-      },
-      {
-        "t": "Switch to a model tier that follows confidentiality instructions more reliably in this situation.",
-        "why": "Instruction-following quality is not an access control, and no tier makes a secret in context safe."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Credentials must never appear in prompts, context or model-visible tool output. Keep them in the tool or gateway layer and rotate anything already exposed.",
-    "verify": false,
-    "source": "P guide P3.2"
+  "options": [
+   {
+    "t": "Instruct the model in the system prompt to always use the tenant ID the user stated at login.",
+    "why": "The model still supplies the value, so injected or manipulated context can change it. Isolation must not depend on model output."
+   },
+   {
+    "t": "Add an injection-screening classifier that inspects retrieved documents before they reach the model and blocks suspicious ones.",
+    "why": "Screening reduces the chance of injection but is probabilistic, so a miss still lets the model send another tenant's ID. It does not make isolation deterministic."
+   },
+   {
+    "t": "Add a post-retrieval LLM check that rejects results that look like they belong to a different company.",
+    "why": "A model-based check is probabilistic and runs after the data is already retrieved. Enforce isolation deterministically before retrieval."
+   },
+   {
+    "t": "Drop `tenant_id` from the schema; the tool layer derives it from the authenticated session and enforces it as a mandatory filter.",
+    "why": "Tenant identity comes from the verified session on the server, so the model has no parameter to tamper with."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Tenant and user identity must come from authenticated server-side context, never from model-supplied arguments. Enforce isolation in the tool or data layer.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Isolation must survive a successful injection. Injection screening would also help, but it is probabilistic and the model could still pass another tenant's ID if one slips through."
+ },
+ {
+  "id": "P3.2-05",
+  "track": "P",
+  "task": "P3.2",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "A security architect reviews the integration inventory below for an agent that acts on customer accounts. Rank the risks by blast radius and select the mitigations that address the most serious credential-exposure or privilege-escalation risks. Select TWO.",
+  "artifact": {
+   "lang": "text",
+   "title": "integration-inventory.txt",
+   "code": "integration      credential        scope        lifetime  holder\nledger_api       ledger_key        full-access  400 days  in agent env\naccount_changes  svc-agent-admin   admin        no expiry shared by all users\nreporting_db     reporting_ro      read-only    90 days   secret manager"
   },
-  {
-    "id": "P3.2-04",
-    "track": "P",
-    "task": "P3.2",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A SaaS vendor runs one agent runtime for all customers over a shared vector index. The retrieval tool is defined as below, and the model fills `tenant_id` from the conversation. A prompt-injected document caused a request with another tenant's ID to succeed. What should the architect specify?",
-    "artifact": {
-      "lang": "json",
-      "title": "tool-schema.json",
-      "code": "{\n  \"name\": \"search_kb\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"query\": {\"type\": \"string\"},\n      \"tenant_id\": {\"type\": \"string\"}\n    },\n    \"required\": [\"query\", \"tenant_id\"]\n  }\n}"
-    },
-    "options": [
-      {
-        "t": "Validate `tenant_id` in the system prompt by telling the model to always use the ID the user states at login.",
-        "why": "The model still supplies the value, so injected or manipulated context can change it. Isolation must not depend on model output."
-      },
-      {
-        "t": "Encrypt the index at rest so documents from other tenants cannot be read by the agent.",
-        "why": "Encryption at rest does not stop an authorised query path from returning another tenant's decrypted results."
-      },
-      {
-        "t": "Add a post-retrieval LLM check that rejects results that look like they belong to a different company.",
-        "why": "A model-based check is probabilistic and runs after the data is already retrieved. Enforce isolation deterministically before retrieval."
-      },
-      {
-        "t": "Drop `tenant_id` from the schema; the tool layer derives it from the authenticated session and enforces it as a mandatory filter.",
-        "why": "Tenant identity comes from the verified session on the server, so the model has no parameter to tamper with."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Tenant and user identity must come from authenticated server-side context, never from model-supplied arguments. Enforce isolation in the tool or data layer.",
-    "verify": false,
-    "source": "P guide P3.2"
+  "options": [
+   {
+    "t": "Replace the static `ledger_key` with short-lived, narrowly scoped tokens issued per session from a secret manager or token-exchange service.",
+    "why": "A 400-day, full-access key that is loaded into the agent is the largest exposure. Short-lived scoped tokens limit both blast radius and lifetime."
+   },
+   {
+    "t": "Move the `reporting_ro` read-only credential into a secret manager and rotate it every 30 days instead of leaving it static.",
+    "why": "This is sensible hygiene, but the credential is already read-only and held in a secret manager, so it ranks below the admin and static-key risks."
+   },
+   {
+    "t": "Use user-delegated OAuth for the account-changes service instead of the shared admin service account.",
+    "why": "Delegation makes the downstream system apply the requesting user's rights, which removes the confused-deputy escalation path."
+   },
+   {
+    "t": "Stream every call made with `svc-agent-admin` to the SIEM and alert on admin-scope actions outside business hours.",
+    "why": "Detection is valuable, but it reports misuse after the fact and the shared, non-expiring admin identity is still available to be abused."
+   },
+   {
+    "t": "Add \"do not use admin privileges unless necessary\" to the agent's system prompt and its tool descriptions.",
+    "why": "The admin scope is still granted. Behavioural guidance does not constrain a credential."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Prioritise mitigations by blast radius: long-lived broad credentials and shared admin identities first. Specify short-lived scoped tokens and per-user delegation.",
+  "verify": false,
+  "source": "P guide P3.2",
+  "decider": "Rank by blast radius. SIEM alerting on the admin account would also help, but it detects misuse after the fact while the shared admin identity and long-lived full-access key stay exposed."
+ },
+ {
+  "id": "P3.3-01",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A legal Q&A assistant has an accuracy target of 92% and a p95 latency SLA of 6 seconds. Error review shows most wrong answers cite a different passage from the gold document. Current performance is below. Which change best relieves the binding constraint at least cost to the other?",
+  "artifact": {
+   "lang": "text",
+   "title": "eval-summary.txt",
+   "code": "metric              target   current\nanswer accuracy      92%      78%\np95 latency          6.0 s    2.1 s\nrecall@5 (gold doc)  -        0.71\ncost / query         -        $0.011"
   },
-  {
-    "id": "P3.2-05",
-    "track": "P",
-    "task": "P3.2",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 3,
-    "stem": "A security architect reviews the integration inventory below for an agent that acts on customer accounts. Select TWO mitigations that address the most serious credential-exposure or privilege-escalation risks.",
-    "artifact": {
-      "lang": "text",
-      "title": "integration-inventory.txt",
-      "code": "integration      credential        scope        lifetime  holder\nledger_api       ledger_key        full-access  400 days  in agent env\naccount_changes  svc-agent-admin   admin        no expiry shared by all users\nreporting_db     reporting_ro      read-only    90 days   secret manager"
-    },
-    "options": [
-      {
-        "t": "Replace the static `ledger_key` with short-lived, narrowly scoped tokens issued per session from a secret manager or token-exchange service.",
-        "why": "A 400-day, full-access key that is loaded into the agent is the largest exposure. Short-lived scoped tokens limit both blast radius and lifetime."
-      },
-      {
-        "t": "Move the `reporting_ro` read-only credential into a secret manager and rotate it every 30 days instead of leaving it static.",
-        "why": "This is a sensible hygiene step, but the credential is already read-only and ranks below the admin and static-key risks."
-      },
-      {
-        "t": "Use user-delegated OAuth for the account-changes service instead of the shared admin service account.",
-        "why": "Delegation makes the downstream system apply the requesting user's rights, which removes the confused-deputy escalation path."
-      },
-      {
-        "t": "Document the integrations in the runbook so on-call staff know which credentials exist and who owns each one.",
-        "why": "Documentation improves operations but does not reduce exposure or privilege."
-      },
-      {
-        "t": "Add \"do not use admin privileges unless necessary\" to the agent's system prompt and its tool descriptions.",
-        "why": "The admin scope is still granted. Behavioural guidance does not constrain a credential."
-      }
-    ],
-    "answer": [
-      0,
-      2
-    ],
-    "explain": "Prioritise mitigations by blast radius: long-lived broad credentials and shared admin identities first. Specify short-lived scoped tokens and per-user delegation.",
-    "verify": false,
-    "source": "P guide P3.2"
+  "options": [
+   {
+    "t": "Move to a larger model tier so it can reason better over the passages it is given.",
+    "why": "There is latency headroom, but the gold document is mostly not in the retrieved set, so a stronger model cannot use evidence it never sees, and cost per query rises."
+   },
+   {
+    "t": "Increase retrieval depth from 5 to 15 chunks and add a reranker that keeps the top 6.",
+    "why": "Accuracy binds and there is 3.9 seconds of latency headroom. Better recall with reranking targets the failing metric within that headroom."
+   },
+   {
+    "t": "Enable prompt caching on the system prompt to cut latency on repeated requests and reduce the input cost.",
+    "why": "Caching improves latency, which already meets the SLA. It does nothing for the accuracy shortfall."
+   },
+   {
+    "t": "Add 20 worked question-and-answer examples to the prompt to show the model how to pick the right passage.",
+    "why": "Few-shot examples may tidy answer format but do not put the gold document in front of the model, and they add input tokens to every request."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Identify which constraint is failing, find its cause, and spend the other constraint's slack on fixing it. Accuracy failing from retrieval misses, with latency headroom, points to retrieval depth or quality.",
+  "verify": false,
+  "source": "P guide P3.3",
+  "decider": "Failing metric is accuracy, caused by retrieval misses. A larger tier would also use the latency headroom, but it cannot answer from a passage that was never retrieved."
+ },
+ {
+  "id": "P3.3-02",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A booking agent meets its accuracy target (96% vs 90%) but p95 latency is 8 seconds against a 5 second SLA. The trace shows the sequence below. A trial on the next-smaller model tier gave p95 6.4 seconds at 91% accuracy. Which change relieves the binding constraint at the least cost to accuracy?",
+  "artifact": {
+   "lang": "text",
+   "title": "trace (p95 request)",
+   "code": "t=0.0s  model turn 1 -> tool_use: check_avail(hotel_A)\nt=1.6s  model turn 2 -> tool_use: check_avail(hotel_B)\nt=3.2s  model turn 3 -> tool_use: check_avail(hotel_C)\nt=4.8s  model turn 4 -> tool_use: get_loyalty_tier(user)\nt=6.4s  model turn 5 -> tool_use: book(hotel_B)\nt=8.0s  final answer"
   },
-  {
-    "id": "P3.3-01",
-    "track": "P",
-    "task": "P3.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A legal Q&A assistant has an accuracy target of 92% and a p95 latency SLA of 6 seconds. Current performance is below. Which change best relieves the binding constraint at least cost to the other?",
-    "artifact": {
-      "lang": "text",
-      "title": "eval-summary.txt",
-      "code": "metric              target   current\nanswer accuracy      92%      78%\np95 latency          6.0 s    2.1 s\nrecall@5 (gold doc)  -        0.71\ncost / query         -        $0.011"
-    },
-    "options": [
-      {
-        "t": "Move to a smaller, faster model tier to widen latency headroom further.",
-        "why": "Latency is not binding. A smaller tier would likely lower accuracy, which is the constraint that is already failing."
-      },
-      {
-        "t": "Increase retrieval depth from 5 to 15 chunks and add a reranker that keeps the top 6.",
-        "why": "Accuracy binds and there is 3.9 seconds of latency headroom. Better recall with reranking targets the failing metric within that headroom."
-      },
-      {
-        "t": "Enable prompt caching on the system prompt to cut latency on repeated requests and reduce the input cost.",
-        "why": "Caching improves latency, which already meets the SLA. It does nothing for the accuracy shortfall."
-      },
-      {
-        "t": "Run the retrieval and generation calls in parallel to cut round trips.",
-        "why": "Generation depends on retrieval output, and latency is not the problem that needs solving."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Identify which constraint is failing and spend the other constraint's slack on fixing it. Accuracy failing with latency headroom points to retrieval depth or quality.",
-    "verify": false,
-    "source": "P guide P3.3"
+  "options": [
+   {
+    "t": "Increase the thinking budget so the model plans the calls more efficiently.",
+    "why": "More reasoning adds latency, and the problem is call structure rather than planning quality."
+   },
+   {
+    "t": "Move to the next-smaller model tier to cut the time of every turn.",
+    "why": "The trial still misses the 5 second SLA at 6.4 seconds and gives up 5 points of accuracy. It treats turn speed, not the number of sequential turns."
+   },
+   {
+    "t": "Issue the independent availability and loyalty lookups in parallel, then make the dependent booking call.",
+    "why": "Independent calls can run concurrently, cutting several round trips without changing what the agent decides. Four turns collapse into one."
+   },
+   {
+    "t": "Increase top-k on the policy search from 5 to 20 so the agent needs fewer follow-up searches before booking.",
+    "why": "Retrieval depth targets accuracy, which is already above target, and adds tokens to each call. The trace shows no follow-up searches."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When latency binds, first remove sequential round trips (parallelise independent calls), then consider caching stable prefixes or a smaller tier. Do not spend accuracy levers or add reasoning.",
+  "verify": false,
+  "source": "P guide P3.3",
+  "decider": "Fewest sequential round trips. The smaller tier would also reduce latency, but the trial still misses the SLA and costs accuracy."
+ },
+ {
+  "id": "P3.3-03",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A contract-review assistant sends the same 38,000-token prefix (policies and instructions) plus a short user question on every request. Time to first token is 3.4 seconds against a 1.5 second target. Quality is acceptable and must not change. Which change best fixes the binding constraint?",
+  "artifact": {
+   "lang": "text",
+   "title": "latency-breakdown.txt",
+   "code": "stage                 p50\nretrieval             0.0 s (none)\nprefix processing     3.0 s  (38k tokens, uncached)\nfirst token decode    0.4 s\ngeneration (300 tok)  1.9 s"
   },
-  {
-    "id": "P3.3-02",
-    "track": "P",
-    "task": "P3.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A booking agent meets its accuracy target (96% vs 90%) but p95 latency is 11 seconds against a 5 second SLA. The trace shows the sequence below. Which change relieves the binding constraint at the least cost to accuracy?",
-    "artifact": {
-      "lang": "text",
-      "title": "trace.txt",
-      "code": "t=0.0s  model turn 1 -> tool_use: check_avail(hotel_A)\nt=2.2s  model turn 2 -> tool_use: check_avail(hotel_B)\nt=4.5s  model turn 3 -> tool_use: check_avail(hotel_C)\nt=6.8s  model turn 4 -> tool_use: get_loyalty_tier(user)\nt=9.0s  model turn 5 -> tool_use: book(hotel_B)\nt=11.0s final answer"
-    },
-    "options": [
-      {
-        "t": "Increase the thinking budget so the model plans the calls more efficiently.",
-        "why": "More reasoning adds latency, and the problem is call structure rather than planning quality."
-      },
-      {
-        "t": "Move to a larger model tier to reduce the number of tool calls needed.",
-        "why": "A larger tier is slower per call and the call count here is dictated by the workflow, not by model weakness."
-      },
-      {
-        "t": "Issue the independent availability lookups in parallel, then make the dependent booking call.",
-        "why": "Independent calls can run concurrently, which cuts several round trips without changing what the agent decides."
-      },
-      {
-        "t": "Increase top-k on the policy search from 5 to 20 so the agent needs fewer follow-up searches before booking.",
-        "why": "Retrieval depth targets accuracy, which is already above target, and adds tokens to each call."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "When latency binds, reduce round trips (parallelise independent calls), cache stable prefixes, or step down a tier. Do not spend accuracy levers or add reasoning.",
-    "verify": false,
-    "source": "P guide P3.3"
+  "options": [
+   {
+    "t": "Retrieve only the 8,000 tokens of policy most relevant to each question and send those instead of the full prefix.",
+    "why": "This shortens processing, but it changes what the model sees and risks missing a relevant clause, which breaks the rule that quality must not change."
+   },
+   {
+    "t": "Lower `max_tokens` so that responses are shorter and the answer finishes sooner.",
+    "why": "This shortens generation but the delay is before the first token, which is dominated by prefix processing."
+   },
+   {
+    "t": "Cache the stable prefix with a cache breakpoint so repeat requests reuse the processed prefix.",
+    "why": "Most of the delay is processing the repeated prefix. Caching cuts that time and cost without changing the content or quality."
+   },
+   {
+    "t": "Move to the next-smaller model tier, which reads long prompts faster.",
+    "why": "A smaller tier would shorten processing and might still miss 1.5 seconds, and it puts the accepted quality at risk. Caching reaches the cause without that risk."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When time to first token binds on a large repeated prefix, prompt caching is the lowest-cost fix that leaves inputs unchanged. Shorter output or different models do not reach the cause.",
+  "verify": true,
+  "source": "P guide P3.3 + general knowledge (prompt caching)",
+  "decider": "Cause is repeated prefix processing, with no change to quality. Trimming the prefix per request would also cut time, but it alters the model's inputs and risks quality."
+ },
+ {
+  "id": "P3.3-04",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A product-support assistant must stay under a 4 second p95 latency (currently 3.5 s) and reach 90% accuracy (currently 81%). The error analysis below was run on the failures. Which change should the architect choose?",
+  "artifact": {
+   "lang": "text",
+   "title": "failure-analysis.txt",
+   "code": "failures analysed: 200 (of 1,000 queries)\n  gold doc not in top 5:      141 (70.5%)\n  gold doc retrieved, wrong:   38 (19.0%)\n  other:                       21 (10.5%)\nrecall@5 = 0.71   recall@20 = 0.93\nmedian rerank cost (top 20): ~120 ms"
   },
-  {
-    "id": "P3.3-03",
-    "track": "P",
-    "task": "P3.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A contract-review assistant sends a 38,000-token stable prefix (policies and instructions) plus a short user question on every request. Time to first token is 3.4 seconds against a 1.5 second target, and quality is acceptable. Which change best fixes the binding constraint?",
-    "artifact": {
-      "lang": "text",
-      "title": "latency-breakdown.txt",
-      "code": "stage                 p50\nretrieval             0.0 s (none)\nprefix processing     3.0 s  (38k tokens, uncached)\nfirst token decode    0.4 s\ngeneration (300 tok)  1.9 s"
-    },
-    "options": [
-      {
-        "t": "Cache the stable prefix with a cache breakpoint so repeat requests reuse the processed prefix.",
-        "why": "Most of the delay is processing the repeated prefix. Caching cuts that time and cost without changing the content or quality."
-      },
-      {
-        "t": "Lower `max_tokens` so that responses are shorter and the answer finishes sooner.",
-        "why": "This shortens generation but the delay is before the first token, which is dominated by prefix processing."
-      },
-      {
-        "t": "Upgrade to a larger model tier for better reading comprehension of the long prefix.",
-        "why": "A larger tier raises latency and does not address the prefix cost."
-      },
-      {
-        "t": "Split the prefix across five sequential calls so each processes less text.",
-        "why": "Sequential calls add round trips and repeat the prefix, which worsens latency."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "When time to first token binds on a large repeated prefix, prompt caching is the lowest-cost fix. Shorter output or bigger models do not reach the cause.",
-    "verify": true,
-    "source": "P guide P3.3 + general knowledge (prompt caching)"
+  "options": [
+   {
+    "t": "Move to the largest model tier so that it can reason around the documents that were missed.",
+    "why": "When the gold document is not retrieved, a stronger model cannot recover it, and the extra latency would breach the SLA."
+   },
+   {
+    "t": "Retrieve the top 20 and rerank them with a Claude call that scores each passage, taking about 1.8 seconds per query.",
+    "why": "Recall@20 is high, so reranking is the right idea, but this implementation adds 1.8 seconds and breaks the 4 second SLA."
+   },
+   {
+    "t": "Raise top-k from 5 to 40 and pass every retrieved chunk to the generation call.",
+    "why": "More chunks add input tokens and latency and dilute attention, which risks the SLA with a weaker accuracy gain."
+   },
+   {
+    "t": "Add contextual retrieval and BM25 hybrid search at index time, plus a small reranker over the top 20.",
+    "why": "Most misses are retrieval misses. Index-time context and hybrid search raise recall at almost no query-time cost, and a 120 ms rerank fits the remaining 0.5 s."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Fix the dominant failure at the cheapest point. Index-time improvements raise retrieval quality without adding per-query latency, which protects the second constraint.",
+  "verify": true,
+  "source": "P guide P3.3 + general knowledge (contextual retrieval)",
+  "decider": "Fix the dominant failure within 0.5 s of headroom. LLM-based reranking would also lift recall, but its 1.8 seconds per query breaks the latency SLA."
+ },
+ {
+  "id": "P3.3-05",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A fraud-triage classifier handles 900 requests per second with a 400 ms latency budget and a stable 6,000-token policy prompt. Accuracy is only 1 point above target, so changes must not alter the model's inputs or reasoning. p95 latency is 750 ms. Select TWO changes that relieve the binding constraint.",
+  "options": [
+   {
+    "t": "Cache the stable policy prompt prefix so each request reuses the processed prefix.",
+    "why": "Repeated prefix processing is a major part of the latency, and caching leaves the model's inputs and output unchanged."
+   },
+   {
+    "t": "Add 25 more few-shot examples to the prompt to stabilise the labels across runs.",
+    "why": "Longer prompts increase processing time and the accuracy headroom is only 1 point."
+   },
+   {
+    "t": "Constrain output to a short label using structured output with a small `max_tokens` cap.",
+    "why": "Shorter output cuts decode time directly, and a classification label does not need long text."
+   },
+   {
+    "t": "Move to the next-smaller model tier, which responds faster on short classification calls.",
+    "why": "Likely faster, but a model change alters reasoning on every request and the 1 point of accuracy headroom is easily lost."
+   },
+   {
+    "t": "Turn on extended thinking so the model reasons through each case and decides more accurately.",
+    "why": "Accuracy is not binding, and thinking adds latency."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "For a latency-bound, high-volume workload with thin accuracy headroom, cache the stable prefix and shorten the output. Do not change the model or spend latency on accuracy levers.",
+  "verify": true,
+  "source": "P guide P3.3 + general knowledge",
+  "decider": "Latency binds with 1 point of accuracy headroom. A smaller tier would also cut latency, but it changes model behaviour on every request and puts the accuracy target at risk."
+ },
+ {
+  "id": "P3.4-01",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A knowledge assistant's dashboard has been green for three weeks. After a re-embedding job, retrieval began returning outdated policy pages and users received wrong answers, although every request returned results quickly. Complaints were the first signal. Which monitoring addition would have surfaced the failure?",
+  "artifact": {
+   "lang": "text",
+   "title": "dashboard-30d.txt",
+   "code": "availability        99.98%\nHTTP 5xx rate       0.02%\np95 latency         2.3 s\ntool error rate     0.4%\ntokens/request      4,100 (stable)\nindex last rebuilt  21 days ago (re-embed)"
   },
-  {
-    "id": "P3.3-04",
-    "track": "P",
-    "task": "P3.3",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A product-support assistant must stay under a 4 second p95 latency (currently 3.5 s) and reach 90% accuracy (currently 81%). The error analysis below was run on the failures. Which change should the architect choose?",
-    "artifact": {
-      "lang": "text",
-      "title": "failure-analysis.txt",
-      "code": "failures analysed: 200 (of 1,000 queries)\n  gold doc not in top 5:      141 (70.5%)\n  gold doc retrieved, wrong:   38 (19.0%)\n  other:                       21 (10.5%)\nrecall@5 = 0.71   recall@20 = 0.93\nmedian rerank cost (top 20): ~120 ms"
-    },
-    "options": [
-      {
-        "t": "Move to the largest model tier so that it can reason around the documents that were missed and fill the gaps itself.",
-        "why": "When the gold document is not retrieved, a stronger model cannot recover it, and the extra latency would breach the SLA."
-      },
-      {
-        "t": "Raise top-k from 5 to 40 and pass every retrieved chunk to the generation call.",
-        "why": "More chunks add input tokens and latency and dilute attention, which risks the SLA with a weaker accuracy gain."
-      },
-      {
-        "t": "Increase the thinking budget on every query so the model reasons for longer first.",
-        "why": "Extra reasoning does not fix missing evidence and spends latency the system does not have."
-      },
-      {
-        "t": "Add contextual retrieval and BM25 hybrid search at index time, plus a small reranker over the top 20.",
-        "why": "Most misses are retrieval misses. Indexing-time context and hybrid search raise recall at almost no query-time cost, and a small rerank fits the remaining 0.5 s."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Fix the dominant failure at the cheapest point. Index-time improvements raise retrieval quality without adding per-query latency, which protects the second constraint.",
-    "verify": true,
-    "source": "P guide P3.3 + general knowledge (contextual retrieval)"
+  "options": [
+   {
+    "t": "Lower the p95 latency alert threshold so slow requests page the on-call engineer earlier.",
+    "why": "Latency was normal. The failure was wrong content returned quickly, which latency metrics cannot see."
+   },
+   {
+    "t": "Alert when the share of queries returning zero retrieved passages rises above its normal baseline for the week.",
+    "why": "A useful retrieval health metric, but results were still being returned. The index served outdated pages, not empty sets, so this alert stays silent."
+   },
+   {
+    "t": "Score sampled production answers for groundedness against labelled queries and alert on a drop.",
+    "why": "A semantic quality signal on live output shows answer quality falling after the re-embed, which uptime and latency never could."
+   },
+   {
+    "t": "Add an uptime probe on the vector database endpoint that runs every 10 seconds.",
+    "why": "The endpoint was up and returning results. Availability does not show whether they are relevant or current."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "A failure that goes undetected for weeks usually lacks a quality or semantic signal. Operational metrics can stay green while answers are wrong.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Failure was wrong content, not slow or empty responses. Alerting on empty retrievals would also be good practice, but this index kept returning results, so it stays silent."
+ },
+ {
+  "id": "P3.4-02",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A multi-agent research system produced a quarterly report with no section on the APAC market. Every subagent reported `status: ok`. The only logging is the coordinator's final output. The team needs to find where the section was lost, not just prevent a repeat. What instrumentation would do that?",
+  "artifact": {
+   "lang": "text",
+   "title": "coordinator-log.txt",
+   "code": "task: Q3 market report (regions: NA, EMEA, APAC, LATAM)\nsubagent regional-NA     status=ok\nsubagent regional-EMEA   status=ok\nsubagent regional-APAC   status=ok\nsubagent regional-LATAM  status=ok\nreport sections written: 3"
   },
-  {
-    "id": "P3.3-05",
-    "track": "P",
-    "task": "P3.3",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 2,
-    "stem": "A fraud-triage classifier handles 900 requests per second with a 400 ms latency budget and a stable 6,000-token policy prompt. Accuracy is above target but p95 latency is 750 ms. Select TWO changes that relieve the binding constraint with the least accuracy risk.",
-    "options": [
-      {
-        "t": "Cache the stable policy prompt prefix so each request reuses the processed prefix.",
-        "why": "Repeated prefix processing is a major part of the latency, and caching leaves the output unchanged."
-      },
-      {
-        "t": "Add 25 more few-shot examples to the prompt to stabilise the labels across runs.",
-        "why": "Longer prompts increase processing time and accuracy is already adequate."
-      },
-      {
-        "t": "Constrain output to a short label using structured output with a small `max_tokens` cap.",
-        "why": "Shorter output cuts decode time directly and a classification label does not need long text."
-      },
-      {
-        "t": "Raise top-k retrieval from 5 to 20 documents so more of the policy text is available to the model.",
-        "why": "This is an accuracy lever and adds input tokens, which pushes latency the wrong way."
-      },
-      {
-        "t": "Turn on extended thinking so the model reasons through each case and decides more accurately.",
-        "why": "Accuracy is not binding, and thinking adds latency."
-      }
-    ],
-    "answer": [
-      0,
-      2
-    ],
-    "explain": "For a latency-bound, high-volume workload, cache the stable prefix and shorten the output. Do not spend latency on accuracy levers when accuracy has headroom.",
-    "verify": true,
-    "source": "P guide P3.3 + general knowledge"
+  "options": [
+   {
+    "t": "Ask each subagent to append a self-assessed confidence score and a list of its sources to its final message.",
+    "why": "Self-reported confidence is not a reliable signal and says nothing about what happened between agents."
+   },
+   {
+    "t": "Add a completeness check in the coordinator that fails the run if any requested region is missing from the final report.",
+    "why": "This would catch the omission and is worth adding, but it only says a section is missing. It does not show which hop dropped it or why."
+   },
+   {
+    "t": "Trace every tool call and subagent hop with inputs, outputs, stop reasons and result counts under one request ID.",
+    "why": "End-to-end spans show which subagent returned an empty or truncated result and how the coordinator handled it."
+   },
+   {
+    "t": "Increase the coordinator's `max_tokens` so that it can never truncate any section.",
+    "why": "This guesses at a cause. Without traces the team does not know truncation was involved."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Scaled agentic systems need per-hop tracing (tool calls, subagent invocations, stop_reason, result sizes) so a silent omission can be localised. Output validation detects it; traces explain it.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Must localise the loss. A completeness check would also flag the missing APAC section, but it reports the symptom and not which hop dropped it."
+ },
+ {
+  "id": "P3.4-03",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "Monthly API spend rose 4x with flat traffic after a prompt edit on 10-10. Spend is reported on a daily dashboard, with no alerts and no prompt-version tag on usage records. The usage logs below are the only data. Which addition would have both detected the regression early and pointed to its cause?",
+  "artifact": {
+   "lang": "text",
+   "title": "daily usage",
+   "code": "date        input_tok  cache_read  cache_create  cost/day\n10-08       1.2M       18.4M       0.1M          $210\n10-09       1.2M       18.9M       0.1M          $215\n10-10 (edit) 19.8M     0           19.8M         $880\n10-11       19.6M      0           19.6M         $871"
   },
-  {
-    "id": "P3.4-01",
-    "track": "P",
-    "task": "P3.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A knowledge assistant's dashboard has been green for three weeks. After a re-embedding job, retrieval began returning outdated policy pages and users received wrong answers. Complaints were the first signal. Which monitoring addition would have surfaced the failure?",
-    "artifact": {
-      "lang": "text",
-      "title": "dashboard-30d.txt",
-      "code": "availability        99.98%\nHTTP 5xx rate       0.02%\np95 latency         2.3 s\ntool error rate     0.4%\ntokens/request      4,100 (stable)\nindex last rebuilt  21 days ago (re-embed)"
-    },
-    "options": [
-      {
-        "t": "Lower the p95 latency alert threshold so slow requests page the on-call engineer earlier and regressions are caught sooner.",
-        "why": "Latency was normal. The failure was wrong content returned quickly, which latency metrics cannot see."
-      },
-      {
-        "t": "Sample production outputs, score groundedness and retrieval relevance on labelled queries, and alert on a drop.",
-        "why": "A semantic quality signal on live output would have shown the answer quality fall after the re-embed, which uptime metrics never could."
-      },
-      {
-        "t": "Add an uptime probe on the vector database endpoint that runs every 10 seconds.",
-        "why": "The endpoint was up and returning results. Availability does not show whether they are relevant or current."
-      },
-      {
-        "t": "Increase log retention from 30 to 90 days so engineers can search back through requests when quality complaints come in.",
-        "why": "Retention helps investigation after someone notices. It does not detect anything by itself."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "A failure that goes undetected for weeks usually lacks a quality or semantic signal. Operational metrics can stay green while answers are wrong.",
-    "verify": false,
-    "source": "P guide P3.4"
+  "options": [
+   {
+    "t": "Alert on cache hit rate (cache reads as a share of input tokens), segmented by prompt version.",
+    "why": "Hit rate fell to zero the day the prompt changed. A segmented alert would have fired within hours and named the edit as the cause."
+   },
+   {
+    "t": "Set a daily spend budget alert at 1.5x the trailing average.",
+    "why": "This would have flagged the jump, but it only says spend rose. The team would still have to work out that the cache prefix broke."
+   },
+   {
+    "t": "Log which model version served each call, so cost changes can be matched to model changes.",
+    "why": "The cost rise came with an unchanged model, and the cache fields point elsewhere."
+   },
+   {
+    "t": "Sample 20 conversations a week for manual quality review and note any change in answer length.",
+    "why": "Quality review does not explain or detect a cost regression."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Log token usage broken down by cache reads and writes, tag it with prompt version, and alert on cache hit rate. A prompt change that breaks the cached prefix shows up only there.",
+  "verify": true,
+  "source": "P guide P3.4 + general knowledge (cache usage fields)",
+  "decider": "Detect early and show the cause. A spend alert would also have fired, but it cannot say the prompt edit broke the cache prefix."
+ },
+ {
+  "id": "P3.4-04",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 1,
+  "stem": "Sort each signal by the kind of failure it can detect in a production agentic system.",
+  "buckets": [
+   "Catches loud failures (availability, errors, speed)",
+   "Catches silent quality failures"
+  ],
+  "items": [
+   {
+    "t": "HTTP 5xx rate on the agent endpoint",
+    "b": 0,
+    "why": "A server error is an explicit failure and shows in basic error metrics."
+   },
+   {
+    "t": "Sampled production answers scored for groundedness",
+    "b": 1,
+    "why": "It measures whether content is supported by sources, which no infrastructure metric reveals."
+   },
+   {
+    "t": "p95 end-to-end latency",
+    "b": 0,
+    "why": "It shows slowness, not correctness."
+   },
+   {
+    "t": "Retrieval relevance on a labelled set of live-like queries",
+    "b": 1,
+    "why": "It detects stale or poor retrieval that still returns 200 OK."
+   },
+   {
+    "t": "Rising share of responses ending with stop_reason `max_tokens`",
+    "b": 1,
+    "why": "Truncated answers return successfully, so only inspecting stop_reason distribution reveals the quality problem."
+   },
+   {
+    "t": "Tool call timeout count",
+    "b": 0,
+    "why": "A timeout is a visible operational error."
+   }
+  ],
+  "explain": "Operational metrics detect loud failures. Silent failures need semantic signals such as groundedness, retrieval quality and stop_reason patterns.",
+  "verify": false,
+  "source": "P guide P3.4"
+ },
+ {
+  "id": "P3.4-05",
+  "track": "P",
+  "task": "P3.4",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A coding agent in production ran a loop of 140 tool calls on one task, consuming 2.4M tokens before it hit a wall-clock timeout. Per-request alerts looked normal because each request was small. Some legitimate tasks run for 40 minutes. Which monitoring change would have caught the loop early and shown what it repeated?",
+  "options": [
+   {
+    "t": "Add an alert on any single request that exceeds 50,000 input tokens in one call, paging the on-call engineer at once.",
+    "why": "Each request was small. A per-request threshold would not trigger."
+   },
+   {
+    "t": "Tell the agent in the prompt to stop if it notices that it is repeating itself or has called the same tool before.",
+    "why": "Self-monitoring is unreliable and cannot be audited or enforced."
+   },
+   {
+    "t": "Lower the wall-clock timeout from 40 minutes to 10 minutes for every task.",
+    "why": "A tighter timeout would stop this loop sooner, but it kills legitimate 40-minute tasks and gives no alert or record of what repeated."
+   },
+   {
+    "t": "Alert on per-task aggregates (tool calls, tokens, elapsed time) against hard budgets, and trace repeated calls.",
+    "why": "The anomaly exists only at task level. Aggregate budgets plus traces catch runaway loops, spare legitimate long tasks, and show what the agent repeated."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Monitor at the unit that fails. For agents that is the task or session, with budgets on calls, tokens and time, plus per-call traces.",
+  "verify": false,
+  "source": "P guide P3.4",
+  "decider": "Monitor at the unit that fails. A shorter timeout would also cut the loop, but it kills legitimate long tasks and shows nothing about the cause."
+ },
+ {
+  "id": "P3.5-01",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 1,
+  "stem": "A company wants an assistant to answer questions about its 45-page HR handbook (about 30,000 tokens), updated once a year. Answers often need clauses from several sections together. Traffic is moderate, latency is not tight, and the team wants the fewest moving parts to operate. Which retrieval architecture best fits?",
+  "options": [
+   {
+    "t": "Chunk the handbook into a vector index and retrieve the top 5 passages for each question.",
+    "why": "A reasonable default, but it adds an index pipeline to run and can miss one of several related clauses that a question needs together."
+   },
+   {
+    "t": "Load the full handbook into context, with prompt caching on it.",
+    "why": "The corpus is small and stable, so full-context avoids retrieval misses and infrastructure, and caching keeps cost and latency low."
+   },
+   {
+    "t": "Give the agent search and read tools over the handbook files and let it iterate until it finds what it needs.",
+    "why": "Needs no index, but multiple search steps add latency and cost, and the agent can stop after missing a clause that the full text would have shown."
+   },
+   {
+    "t": "Fine-tune a model on the handbook text so that it answers from memory.",
+    "why": "Fine-tuning is a poor fit for factual lookup and is hard to keep current when the handbook changes."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Use full-corpus context when the corpus is small and stable. Add retrieval infrastructure only when size, freshness or cost demands it.",
+  "verify": false,
+  "source": "P guide P3.5",
+  "decider": "Smallest design that avoids retrieval misses. A basic vector index would also work, but it adds infrastructure and can miss clauses that span sections."
+ },
+ {
+  "id": "P3.5-02",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An internal support portal has 4 million knowledge articles. Most queries are lookups by exact error code or product name, and the product requires p95 latency under 3 seconds. Which architecture best fits?",
+  "options": [
+   {
+    "t": "Agentic search where Claude issues multiple searches and reads whole documents until it is satisfied with the answer.",
+    "why": "Iterative loops multiply round trips and put the 3 second ceiling at risk for questions that a single retrieval can answer."
+   },
+   {
+    "t": "A pre-built pipeline using embeddings only, returning top passages to one generation call.",
+    "why": "Right shape and fast, but exact error codes and product names are the kind of token that embeddings blur, so recall on the main query type suffers."
+   },
+   {
+    "t": "A pre-built pipeline (hybrid embeddings plus BM25, reranked) returning top passages to one generation call.",
+    "why": "Lookup-style queries over a large corpus with a latency limit suit a pre-built index and one generation step, and BM25 handles exact identifiers."
+   },
+   {
+    "t": "Fine-tune on the articles and drop retrieval so that latency is as low as possible.",
+    "why": "Fine-tuning does not provide reliable citation or freshness and is not a retrieval replacement."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Large corpus plus lookup-like queries plus latency limits points to a pre-built RAG pipeline, with lexical matching for exact identifiers. Agentic search needs exploratory queries and latency tolerance.",
+  "verify": false,
+  "source": "P guide P3.5",
+  "decider": "Large corpus, exact-match queries, 3 second ceiling. An embeddings-only pipeline fits the latency too, but it misses exact error codes that keyword matching finds."
+ },
+ {
+  "id": "P3.5-03",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An M&A advisory firm has 200,000 diligence documents. Analysts ask multi-hop questions such as \"Which supplier contracts include change-of-control clauses that conflict with the lender's covenants?\" Each query may take up to 90 seconds. A single-shot top-5 RAG gives incomplete answers. Which architecture should the architect choose?",
+  "options": [
+   {
+    "t": "Give Claude search and read tools over the index so it can query, follow references and refine.",
+    "why": "Exploratory, multi-hop queries with latency tolerance suit iterative tool-driven search, where each finding shapes the next query."
+   },
+   {
+    "t": "Increase top-k to 50 in the single-shot pipeline so every relevant clause is probably included.",
+    "why": "Multi-hop questions depend on what earlier findings reveal. One broad retrieval still lacks the follow-up steps and floods context."
+   },
+   {
+    "t": "Decompose each question into a fixed set of sub-queries up front, run them in parallel against the index and merge the results.",
+    "why": "Sensible and fast, but the sub-queries are planned before any evidence is seen, so a clause found in one hop cannot shape the next."
+   },
+   {
+    "t": "Re-chunk the corpus into 2,000-token passages so a clause and its surrounding context are retrieved together.",
+    "why": "Larger chunks help with local context but do not link a contract's clause to a separate covenant document, so cross-document hops are still missed."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Choose agentic search when queries are exploratory or multi-hop and the user tolerates latency. A fixed retrieval plan cannot adapt to intermediate findings.",
+  "verify": false,
+  "source": "P guide P3.5",
+  "decider": "Multi-hop with 90 seconds available. Fixed query decomposition would also run faster, but it plans every sub-query before seeing evidence, so later hops cannot adapt."
+ },
+ {
+  "id": "P3.5-04",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A financial Q&A index chunks filings into 400-token passages. Queries like \"What was ACME Corp's Q2 2023 revenue growth?\" fail. The chunk the answer lives in is shown below. Which indexing change is most likely to fix this?",
+  "artifact": {
+   "lang": "text",
+   "title": "chunk-8841.txt",
+   "code": "chunk text:\n\"The company's revenue grew by 3% over the previous quarter,\nlargely driven by growth in its APAC region. Operating costs\nroughly matched prior-quarter levels.\"\n\nmetadata: none"
   },
-  {
-    "id": "P3.4-02",
-    "track": "P",
-    "task": "P3.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A multi-agent research system produced a quarterly report with no section on the APAC market. Every subagent reported `status: ok`. The only logging is the coordinator's final output. What instrumentation would let the team find where the section was lost?",
-    "artifact": {
-      "lang": "text",
-      "title": "coordinator-log.txt",
-      "code": "task: Q3 market report (regions: NA, EMEA, APAC, LATAM)\nsubagent regional-NA     status=ok\nsubagent regional-EMEA   status=ok\nsubagent regional-APAC   status=ok\nsubagent regional-LATAM  status=ok\nreport sections written: 3"
-    },
-    "options": [
-      {
-        "t": "Ask each subagent to append a self-assessed confidence score and a list of its sources to its final message for review.",
-        "why": "Self-reported confidence is not a reliable signal and says nothing about what actually happened between agents."
-      },
-      {
-        "t": "Log only the final report and compare it with last quarter's report by hand.",
-        "why": "This catches differences after delivery and gives no visibility into which hop failed."
-      },
-      {
-        "t": "Trace every tool call and subagent hop with inputs, outputs, stop reasons and result counts under one request ID.",
-        "why": "End-to-end spans show which subagent returned an empty or truncated result and how the coordinator handled it."
-      },
-      {
-        "t": "Increase the coordinator's `max_tokens` so that it can never truncate any section.",
-        "why": "This guesses at a cause. Without traces the team does not know truncation was involved."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Scaled agentic systems need per-hop tracing (tool calls, subagent invocations, stop_reason, result sizes) so a silent omission can be localised.",
-    "verify": false,
-    "source": "P guide P3.4"
+  "options": [
+   {
+    "t": "Increase chunk overlap to 200 tokens so neighbouring text is duplicated.",
+    "why": "Overlap does not add the missing company and period to the chunk. The text would still refer only to \"the company\"."
+   },
+   {
+    "t": "Add a reranker over the top 150 retrieved chunks before generation.",
+    "why": "Reranking helps ordering, but the right chunk has no company or period in it, so it is unlikely to be retrieved or recognised as relevant in the first place."
+   },
+   {
+    "t": "Switch to a larger embedding model with more dimensions for finer matching of company names and filing periods.",
+    "why": "A better embedding cannot encode facts that the chunk text does not contain."
+   },
+   {
+    "t": "Prepend chunk-specific context (company, filing, period) to each chunk before embedding and BM25 indexing.",
+    "why": "This is contextual retrieval. The chunk becomes self-describing, which helps both semantic and keyword matching."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Contextual retrieval prepends chunk-specific context to each chunk before embedding and BM25 indexing. Chunks that lose their referents fail retrieval regardless of embedding quality or reranking.",
+  "verify": true,
+  "source": "P guide P3.5 + general knowledge (contextual retrieval)",
+  "decider": "Cause is missing referents in the chunk. A reranker would also improve ordering, but it cannot surface a chunk that never matches the query's company and period."
+ },
+ {
+  "id": "P3.5-05",
+  "track": "P",
+  "task": "P3.5",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "A parts catalogue assistant uses embedding-only retrieval. The eval below shows that natural-language queries work, but queries containing exact part numbers often fail. Latency allows one extra retrieval step, and the team wants fixes that need no change to the catalogue data. On the failing queries the exact part number is often missing from the embedding top 50 altogether, not just ranked low. Select TWO changes.",
+  "artifact": {
+   "lang": "text",
+   "title": "retrieval-eval.txt",
+   "code": "query type           n    recall@5\nnatural language     300  0.91\nexact part number    200  0.34\nmixed                100  0.62\nmedian top score on failures: 0.41 (success: 0.78)"
   },
-  {
-    "id": "P3.4-03",
-    "track": "P",
-    "task": "P3.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "Monthly API spend rose 4x with flat traffic after a prompt edit. The usage logs below are the only data. Which instrumentation gap is shown and what should be added?",
-    "artifact": {
-      "lang": "text",
-      "title": "usage-log.txt",
-      "code": "date        input_tok  cache_read  cache_create  cost/day\n10-08       1.2M       18.4M       0.1M          $210\n10-09       1.2M       18.9M       0.1M          $215\n10-10 (edit) 19.8M     0           19.8M         $880\n10-11       19.6M      0           19.6M         $871"
-    },
-    "options": [
-      {
-        "t": "Token usage lacks cache read and creation counts, so add cache metrics and alert when the hit rate falls.",
-        "why": "The logs show 0 cache reads after the edit, which would be obvious with a cache hit-rate metric and alert."
-      },
-      {
-        "t": "There is no logging of model version, so the team should log which model served each call.",
-        "why": "The cost rise came with an unchanged model and the cache fields point elsewhere."
-      },
-      {
-        "t": "Error rates are not tracked, so add 429 and 529 counters for every endpoint.",
-        "why": "Errors were not the cause of the cost increase."
-      },
-      {
-        "t": "Output quality is not sampled, so add a weekly manual review of 20 conversations.",
-        "why": "Quality review does not explain or detect a cost regression."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Log token usage broken down by cache reads and writes, and alert on cache hit rate. A prompt change that breaks the cached prefix shows up only there.",
-    "verify": true,
-    "source": "P guide P3.4 + general knowledge (cache usage fields)"
+  "options": [
+   {
+    "t": "Add BM25 keyword search and fuse its rankings with embeddings so exact part numbers match.",
+    "why": "Keyword matching handles exact tokens such as part numbers that embeddings blur."
+   },
+   {
+    "t": "Increase embedding dimensions and re-embed the whole catalogue so that finer distinctions between similar part numbers are captured by the model.",
+    "why": "A richer embedding still treats an arbitrary identifier as fuzzy semantics and does not solve exact match."
+   },
+   {
+    "t": "Add a low-score fallback that widens the search or hands the query to agentic search.",
+    "why": "A low-confidence fallback prevents confidently wrong answers when the index misses."
+   },
+   {
+    "t": "Add a reranker over the top 50 embedding results to push the exact part to the top of the list.",
+    "why": "Reranking only reorders what was retrieved. The exact part is often absent from the embedding top 50 on these failures, so it cannot help."
+   },
+   {
+    "t": "Tell the model in the prompt to say \"not found\" for any query containing a part number or an SKU code.",
+    "why": "This disables the feature rather than fixing retrieval."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Combine embeddings with BM25 for exact-match terms, and define a fallback (widen search or agentic search) for low retrieval confidence.",
+  "verify": true,
+  "source": "P guide P3.5 + general knowledge",
+  "decider": "Exact identifiers need lexical match, plus a safety net for misses. A reranker would also help ordering, but it cannot recover a part that embeddings never retrieved."
+ },
+ {
+  "id": "P3.6-01",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 1,
+  "stem": "A nightly job already has a tested script that calls the company's pricing REST API and writes results to a table. A team wants Claude to summarise the price changes afterwards. The pricing step must remain fast and deterministic. Other teams may want the same pricing data one day, but nothing is planned. How should the pricing API be connected?",
+  "options": [
+   {
+    "t": "Wrap the API in a new MCP server and have the agent call it in each nightly run.",
+    "why": "An MCP layer adds discovery and a protocol hop for a step that needs no model decisions, and reuse is hypothetical."
+   },
+   {
+    "t": "Run the existing script from a headless Claude Code session using its Bash tool, then have Claude summarise the output.",
+    "why": "Works, but the model now decides whether and how to run a fixed step, which adds cost and variability to something that must be deterministic."
+   },
+   {
+    "t": "Keep calling it directly from the script and pass only the resulting data to Claude to summarise.",
+    "why": "The call is deterministic and scriptable, so a direct call has the lowest latency and no added moving parts."
+   },
+   {
+    "t": "Expose the pricing API as a tool and let Claude decide when it should call it.",
+    "why": "Letting the model decide makes a fixed step less predictable and slower."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When a step is deterministic and already scriptable, call the API directly and give Claude only the result. Use MCP or agents when discovery, reuse or reasoning is needed.",
+  "verify": false,
+  "source": "P guide P3.6",
+  "decider": "Deterministic step already scripted. An MCP server would also work and help future reuse, but it adds a protocol hop and a service to run for no present benefit."
+ },
+ {
+  "id": "P3.6-02",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A company's issue tracker must be reachable from Claude Code, a desktop assistant, an internal chat agent and an IDE plugin. Four teams build them in different languages. Security wants one place to manage scopes and see every call in the audit log. Which connection mechanism best fits?",
+  "options": [
+   {
+    "t": "Each team writes its own direct API client with its own credential handling.",
+    "why": "Four clients mean four credential and scope implementations, which is the opposite of one managed point."
+   },
+   {
+    "t": "Publish a shared internal client library that all four teams embed, with scopes and audit logging built in.",
+    "why": "Centralises code, but the logic still runs inside four separate products in different languages, with version drift and credentials held in each runtime."
+   },
+   {
+    "t": "A single MCP server for the tracker that all four clients connect to.",
+    "why": "MCP is the standard, discoverable interface reusable across clients, and scopes and audit can be managed in one place."
+   },
+   {
+    "t": "Create an issue-tracker agent and route every client's request to it by agent handoff.",
+    "why": "A full agent adds its own reasoning and cost where plain tool calls suffice."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "MCP is the right mechanism for tools shared across multiple clients that need one managed, discoverable integration.",
+  "verify": false,
+  "source": "P guide P3.6",
+  "decider": "One server for many clients in different languages. A shared library would also share code, but each client still runs and audits it separately."
+ },
+ {
+  "id": "P3.6-03",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A procurement agent needs a legal-review capability owned by another team. That team's reviewer holds its own clause library, asks clarifying questions over several turns, and returns a reasoned opinion with caveats. The legal team insists that its judgement stays with its own reviewer. Which connection mechanism best fits?",
+  "options": [
+   {
+    "t": "Agent-to-agent handoff to the legal reviewer agent, which keeps its own state and tools.",
+    "why": "The other side needs reasoning and conversation state. Handoff keeps that ownership with the agent that has the context."
+   },
+   {
+    "t": "A single MCP tool `review_clause(text)` that returns a one-shot verdict to the caller.",
+    "why": "A one-shot tool cannot carry the multi-turn questioning and the state the reviewer needs."
+   },
+   {
+    "t": "An MCP tool that searches the legal clause library, so the procurement agent can reason over the clauses itself.",
+    "why": "Good for lookup, but the procurement agent would then be making the legal judgement the legal team insists on keeping."
+   },
+   {
+    "t": "Embed the entire clause library into the procurement agent's own system prompt so it always has it to hand.",
+    "why": "This duplicates a library owned by another team and loses its reasoning and state."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Use agent-to-agent handoff when the other party needs its own reasoning, tools and multi-turn state. Use tools for stateless calls.",
+  "verify": false,
+  "source": "P guide P3.6",
+  "decider": "Other team owns the reasoning and state. A clause-search tool would also give access to the library, but then procurement makes the legal judgement."
+ },
+ {
+  "id": "P3.6-04",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A platform team uses Claude Code to inspect Kubernetes clusters. Engineers already have `kubectl` installed and authenticated with their own credentials. The team wants minimal latency and no new services. The proposed config is below. Which statement best evaluates it?",
+  "artifact": {
+   "lang": "json",
+   "title": ".claude/settings.json",
+   "code": "{\n  \"permissions\": {\n    \"allow\": [\n      \"Bash(kubectl get:*)\",\n      \"Bash(kubectl describe:*)\"\n    ],\n    \"deny\": [\n      \"Bash(kubectl delete:*)\",\n      \"Bash(kubectl apply:*)\"\n    ]\n  }\n}"
   },
-  {
-    "id": "P3.4-04",
-    "track": "P",
-    "task": "P3.4",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 1,
-    "stem": "Sort each signal by the kind of failure it can detect in a production agentic system.",
-    "buckets": [
-      "Catches loud failures (availability, errors, speed)",
-      "Catches silent quality failures"
-    ],
-    "items": [
-      {
-        "t": "HTTP 5xx rate on the agent endpoint",
-        "b": 0,
-        "why": "A server error is an explicit failure and shows in basic error metrics."
-      },
-      {
-        "t": "Sampled production answers scored for groundedness",
-        "b": 1,
-        "why": "It measures whether content is supported by sources, which no infrastructure metric reveals."
-      },
-      {
-        "t": "p95 end-to-end latency",
-        "b": 0,
-        "why": "It shows slowness, not correctness."
-      },
-      {
-        "t": "Retrieval relevance on a labelled set of live-like queries",
-        "b": 1,
-        "why": "It detects stale or poor retrieval that still returns 200 OK."
-      },
-      {
-        "t": "Rising share of responses ending with stop_reason `max_tokens`",
-        "b": 1,
-        "why": "Truncated answers return successfully, so only inspecting stop_reason distribution reveals the quality problem."
-      },
-      {
-        "t": "Tool call timeout count",
-        "b": 0,
-        "why": "A timeout is a visible operational error."
-      }
-    ],
-    "explain": "Operational metrics detect loud failures. Silent failures need semantic signals such as groundedness, retrieval quality and stop_reason patterns.",
-    "verify": false,
-    "source": "P guide P3.4"
+  "options": [
+   {
+    "t": "It should be replaced by an MCP server for `kubectl` so that every call is routed through one audited service.",
+    "why": "Central audit is attractive, but the team asked for no new services and minimal latency. A server adds a process and credentials to manage, and MCP is not inherently more secure."
+   },
+   {
+    "t": "It should be loosened to `Bash(kubectl:*)` since the deny rules already block delete and apply.",
+    "why": "A broad allow with a short deny-list leaves exec, patch, edit, scale and others permitted. The narrow allow-list is what keeps it read-only."
+   },
+   {
+    "t": "It should become an agent handoff to a cluster-operations agent so that commands are reasoned about separately.",
+    "why": "Nothing here needs separate state or reasoning, so a handoff only adds cost."
+   },
+   {
+    "t": "Appropriate: direct CLI calls reuse existing authentication with no extra hop, and the allow-list keeps it read-only.",
+    "why": "The CLI is already scriptable and authenticated as the user, so direct use is simplest. The narrow allow-list keeps the footprint minimal."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "For simple, already-authenticated command line tools, direct CLI calls win on latency and simplicity. Scope them with a narrow allow-list rather than a broad allow plus deny-list.",
+  "verify": true,
+  "source": "P guide P3.6 + general knowledge (permission rule syntax)",
+  "decider": "No new services, minimal latency. An MCP wrapper would also give central audit, but it adds a new service and credentials the team ruled out."
+ },
+ {
+  "id": "P3.6-05",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "bucket",
+  "difficulty": 3,
+  "stem": "Choose the connection mechanism that the constraints favour for each situation.",
+  "buckets": [
+   "MCP server",
+   "Direct API or CLI call",
+   "Agent-to-agent handoff"
+  ],
+  "items": [
+   {
+    "t": "A CRM that six different AI clients in the company need to query and update",
+    "b": 0,
+    "why": "Multiple clients and a need for one managed, discoverable interface favour MCP."
+   },
+   {
+    "t": "A fixed 10 ms internal lookup in a latency-critical pipeline with no model decision",
+    "b": 1,
+    "why": "A direct call has the least overhead for a deterministic step."
+   },
+   {
+    "t": "A claims-adjudication agent that holds case state and asks follow-up questions over several turns",
+    "b": 2,
+    "why": "The other side needs its own reasoning and state, which a handoff preserves."
+   },
+   {
+    "t": "`git` operations already authenticated on the developer's machine",
+    "b": 1,
+    "why": "An installed, authenticated CLI is the simplest and lowest-latency route."
+   },
+   {
+    "t": "A knowledge base that Claude Code and a desktop assistant should both discover and search",
+    "b": 0,
+    "why": "Reuse across clients with standard discovery is MCP's strength."
+   },
+   {
+    "t": "A fraud team's specialist agent that runs its own tools and returns a reasoned decision",
+    "b": 2,
+    "why": "The decision needs the specialist's own context and tools, so hand off rather than call a single tool."
+   }
+  ],
+  "explain": "Pick by latency, security and statefulness: MCP for shared discoverable tools, direct calls for deterministic or scriptable steps, handoff when the other side must reason and hold state.",
+  "verify": false,
+  "source": "P guide P3.6"
+ },
+ {
+  "id": "P3.7-01",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An operations agent is configured with 140 tool definitions totalling about 48,000 tokens, sent on every request. A typical task uses 3 or 4 tools, usually from different functional areas. Latency and cost are high and tool selection errors are frequent. Which change best fits?",
+  "artifact": {
+   "lang": "text",
+   "title": "context-breakdown.txt",
+   "code": "component           tokens   used in task\nsystem prompt       1,200    yes\ntool definitions    48,300   3 of 140 tools called\nuser message        350      yes\ntotal input         49,850"
   },
-  {
-    "id": "P3.4-05",
-    "track": "P",
-    "task": "P3.4",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A coding agent in production ran a loop of 140 tool calls on one task, consuming 2.4M tokens before it hit a wall-clock timeout. Per-request alerts looked normal because each request was small. Which monitoring change would have caught it early?",
-    "options": [
-      {
-        "t": "Add an alert on any single request that exceeds 50,000 input tokens in one call, paging the on-call engineer at once.",
-        "why": "Each request was small. A per-request threshold would not trigger."
-      },
-      {
-        "t": "Tell the agent in the prompt to stop if it notices that it is repeating itself or has called the same tool before.",
-        "why": "Self-monitoring is unreliable and cannot be audited or enforced."
-      },
-      {
-        "t": "Raise the wall-clock timeout so each task has more time to finish its work.",
-        "why": "This lets a runaway loop consume more before stopping."
-      },
-      {
-        "t": "Alert on per-task aggregates (tool calls, tokens, elapsed time) against hard budgets, and trace repeated calls.",
-        "why": "The anomaly exists only at task level. Aggregate budgets plus traces catch runaway loops and show what the agent repeated."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Monitor at the unit that fails. For agents that is the task or session, with budgets on calls, tokens and time, plus per-call traces.",
-    "verify": false,
-    "source": "P guide P3.4"
+  "options": [
+   {
+    "t": "Cache the 48,000-token tool definitions with a cache breakpoint so repeat requests reuse the processed prefix.",
+    "why": "Cuts cost and latency on cache hits, but 140 similar tools still sit in context and selection errors remain."
+   },
+   {
+    "t": "Group the tools into domain subagents with 20 to 30 tools each, and have an orchestrator delegate to the right one.",
+    "why": "Reduces tools per agent, but tasks span several areas, so most tasks pay for extra orchestration and handoff round trips."
+   },
+   {
+    "t": "Load a lightweight tool index and fetch full definitions only for needed tools on demand.",
+    "why": "When the catalogue is large and few items are used per task, discovering tools on demand shrinks context and reduces selection confusion."
+   },
+   {
+    "t": "Shorten every description to a single word to save tokens on each request.",
+    "why": "Terse descriptions hurt selection accuracy and the real problem is the number of tools in context."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Progressive discovery fits large catalogues where each task uses only a few items. Load details on demand rather than all upfront.",
+  "verify": true,
+  "source": "P guide P3.7 + general knowledge (tool search)",
+  "decider": "Large catalogue, few used per task. Caching the definitions would also cut cost and latency, but it leaves 140 tools in context, so selection errors continue."
+ },
+ {
+  "id": "P3.7-02",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 1,
+  "stem": "A team's repository holds 60 Skills, each with a 2,000-token SKILL.md body. An agent loading every body at startup consumes 120,000 tokens before any work. Which Skills are needed varies by task, there is no usage data, and the startup context budget is 10,000 tokens. Which approach fits the workload?",
+  "options": [
+   {
+    "t": "Concatenate all Skills into one CLAUDE.md file so that they are always present at the start of every session.",
+    "why": "That loads everything up front in a larger always-on file, which is the monolithic approach causing the problem."
+   },
+   {
+    "t": "Preload the 10 Skills the team guesses are most useful, and list the rest by name only.",
+    "why": "Better than loading all, but 10 bodies is 20,000 tokens, over the budget, and with no usage data the guess will often be wrong."
+   },
+   {
+    "t": "Load only each Skill's name and description at startup, then read the body when a task matches.",
+    "why": "Skill metadata is small. Bodies load only when relevant, which is the progressive discovery model Skills are built for."
+   },
+   {
+    "t": "Cache the full 120,000-token set and load all of it on every request, paying the cheaper cache read rate.",
+    "why": "Caching lowers cost but not the context consumed or the attention dilution from loading unused content."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Skills use progressive disclosure: metadata first, body on demand. Prefer this when most items go unused in any given task.",
+  "verify": true,
+  "source": "P guide P3.7 + general knowledge (Skills loading)",
+  "decider": "Unpredictable usage and a 10,000-token startup budget. Preloading a guessed top 10 would also cut startup tokens, but it exceeds the budget and misses whichever Skills the task actually needs."
+ },
+ {
+  "id": "P3.7-03",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A voice assistant has a hard 800 ms response ceiling and uses exactly 3 tools and a 1,500-token style guide on every turn. A proposal suggests progressive discovery so the agent loads these only when needed. Which assessment is correct?",
+  "options": [
+   {
+    "t": "Keep them loaded upfront with prompt caching: they are always needed and extra round trips would cost latency.",
+    "why": "Small, always-needed context is cheap to load once and cache, whereas discovery would add latency for no gain."
+   },
+   {
+    "t": "Adopt discovery but prefetch the tool and style guide definitions in parallel with the speech-to-text step.",
+    "why": "Hides some latency, but adds a discovery mechanism and a race condition to hold back a total of about 1,500 tokens that every turn uses anyway."
+   },
+   {
+    "t": "Adopt it only for the style guide, since text is cheaper to discover than tools are, and leave the tools loaded.",
+    "why": "The style guide is used on every turn, so on-demand loading would be pure overhead."
+   },
+   {
+    "t": "Move the tools to a remote discovery registry so the agent can find them at runtime.",
+    "why": "A registry lookup adds latency and failure modes to a fixed, tiny toolset."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Progressive discovery fits large catalogues with low per-task usage. Small, always-needed context under tight latency is better loaded upfront and cached.",
+  "verify": false,
+  "source": "P guide P3.7",
+  "decider": "Always-needed, tiny context under 800 ms. Parallel prefetch would also hide latency, but it adds machinery to load content that every turn already needs."
+ },
+ {
+  "id": "P3.7-04",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A site-reliability agent must consult a corpus of 400 runbooks (about 900,000 tokens in total). A typical incident needs 2 or 3 of them. Runbooks must be followed step by step and often cross-reference each other. Incidents tolerate several seconds of lookup. Which design best fits?",
+  "artifact": {
+   "lang": "text",
+   "title": "corpus-profile.txt",
+   "code": "runbooks: 400\ntotal size: ~900,000 tokens\nmedian runbook: 2,200 tokens\nrunbooks used per incident (p90): 3\nlatency tolerance per incident: ~10 s"
   },
-  {
-    "id": "P3.5-01",
-    "track": "P",
-    "task": "P3.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 1,
-    "stem": "A company wants an assistant to answer questions about its 45-page HR handbook (about 30,000 tokens), updated once a year. Traffic is moderate and latency is not tight. Which retrieval architecture best fits?",
-    "options": [
-      {
-        "t": "Build a vector database with hybrid search and reranking.",
-        "why": "This is proportionate for a large corpus, but adds pipeline and failure modes the handbook size does not justify."
-      },
-      {
-        "t": "Load the full handbook into context, with prompt caching on it.",
-        "why": "The corpus is small and stable, so full-context avoids retrieval misses and caching keeps cost and latency low."
-      },
-      {
-        "t": "Build an agentic search system with a search tool and multiple iterations.",
-        "why": "Multi-step search suits large, exploratory corpora and adds latency and cost for a document that fits in context."
-      },
-      {
-        "t": "Fine-tune a model on the handbook text.",
-        "why": "Fine-tuning is a poor fit for factual lookup and is hard to keep current, so it is the wrong tool."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Use full-corpus context when the corpus is small and stable. Add retrieval infrastructure only when size, freshness or cost demands it.",
-    "verify": false,
-    "source": "P guide P3.5"
+  "options": [
+   {
+    "t": "Place all 400 runbooks in the system prompt and rely on caching.",
+    "why": "900,000 tokens exceed practical limits and bury the relevant text in irrelevant content."
+   },
+   {
+    "t": "Index runbooks into chunks and automatically inject the top 3 matching chunks before the agent's first turn.",
+    "why": "Efficient, but chunks cut procedures mid-step and the agent cannot follow a cross-reference to another runbook it was not handed."
+   },
+   {
+    "t": "Summarise each runbook to one paragraph and load only the summaries as the final source of truth.",
+    "why": "Summaries lose the exact procedures needed during an incident."
+   },
+   {
+    "t": "Provide an index of runbook titles and summaries, plus a tool to fetch a runbook by ID when needed.",
+    "why": "The agent sees a compact catalogue, loads whole runbooks on demand, and can follow cross-references, matching the usage pattern and latency tolerance."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "With a large corpus, low per-task usage and some latency tolerance, expose a lightweight index and fetch full content on demand.",
+  "verify": false,
+  "source": "P guide P3.7",
+  "decider": "Whole runbooks, cross-references, a few seconds of tolerance. Automatic chunk injection would also be cheap, but it cannot follow cross-references or keep procedures intact."
+ },
+ {
+  "id": "P3.7-05",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An analytics team's five recurring workflows each use the same 6 of 80 available tools, and the latency budget is 1 second. Currently all 80 tool definitions are sent each time, and the team has seen occasional wrong-tool selections. Which change gives the best context economics?",
+  "options": [
+   {
+    "t": "Use dynamic tool discovery on every request to look up the needed tools at runtime.",
+    "why": "Discovery adds round trips that this tight budget cannot afford when the tool set is predictable."
+   },
+   {
+    "t": "Keep all 80 definitions but cache them with a cache breakpoint.",
+    "why": "Cuts the cost and latency of repeated tokens, but the 80 definitions still occupy context and the wrong-tool selections continue."
+   },
+   {
+    "t": "Give each workflow its own fixed subset of 6 tools, avoiding bulk loading and discovery round trips.",
+    "why": "The needed tools are known in advance, so a static subset gets the token savings and cleaner selection without extra lookups."
+   },
+   {
+    "t": "Leave all 80 loaded and add a system prompt line telling the model to ignore irrelevant tools.",
+    "why": "Unused definitions still cost tokens and can still distract selection."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When the needed subset is predictable, pre-select it per workflow. Reserve dynamic discovery for unpredictable tasks over a large catalogue.",
+  "verify": false,
+  "source": "P guide P3.7",
+  "decider": "Predictable tool subsets and a 1 second budget. Caching all 80 definitions would also cut cost, but it keeps 80 tools in context and the selection errors."
+ },
+ {
+  "id": "P3.8-01",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 1,
+  "stem": "An ingestion service gets HTTP 429 errors during bursts. Its client retries after a fixed 100 ms with no limit, and the error rate grows during bursts. No request may be lost, and the fix is needed this week, before any limit change could be arranged. Which control best addresses it?",
+  "artifact": {
+   "lang": "text",
+   "title": "client.log",
+   "code": "12:00:01.020 POST /v1/messages 429 retry-after: 8\n12:00:01.121 POST /v1/messages 429 retry-after: 8\n12:00:01.222 POST /v1/messages 429 retry-after: 8\n12:00:01.323 POST /v1/messages 429 retry-after: 8\n... 2,300 requests in 40 s"
   },
-  {
-    "id": "P3.5-02",
-    "track": "P",
-    "task": "P3.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "An internal support portal has 4 million knowledge articles. Queries are mostly lookups (error code to fix) and the product requires p95 latency under 3 seconds. Which architecture best fits?",
-    "options": [
-      {
-        "t": "Agentic search where Claude issues multiple searches and reads whole documents until it is satisfied with the answer.",
-        "why": "Iterative loops multiply round trips and put the 3 second ceiling at risk for questions that a single retrieval can answer."
-      },
-      {
-        "t": "Load as many articles as will fit into the context window for each incoming query.",
-        "why": "4 million articles cannot fit, and filling the window with arbitrary articles would be slow and costly."
-      },
-      {
-        "t": "A pre-built pipeline (hybrid embeddings plus BM25, reranked) returning top passages to one generation call.",
-        "why": "Lookup-style queries over a large corpus with a latency limit suit a pre-built index and one generation step."
-      },
-      {
-        "t": "Fine-tune on the articles and drop retrieval so that latency is as low as possible.",
-        "why": "Fine-tuning does not provide reliable citation or freshness and is not a retrieval replacement."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Large corpus plus lookup-like queries plus latency limits points to a pre-built RAG pipeline. Agentic search needs exploratory queries and latency tolerance.",
-    "verify": false,
-    "source": "P guide P3.5"
+  "options": [
+   {
+    "t": "Cap the fixed 100 ms retry at 5 attempts and drop the request if it still fails.",
+    "why": "Stops the endless loop but still hammers the API in lockstep, ignores `retry-after`, and loses requests during bursts."
+   },
+   {
+    "t": "Move all traffic to the Batch API since batches are not subject to the same limits and finish within a day.",
+    "why": "Batch is for asynchronous workloads and does not suit interactive requests. It has its own limits."
+   },
+   {
+    "t": "Honour `retry-after`, use exponential backoff with jitter, and throttle client-side with a queue.",
+    "why": "Waiting as directed, spreading retries randomly and capping send rate stops the retry storm without losing requests."
+   },
+   {
+    "t": "Request a higher rate limit and keep the client's retry behaviour unchanged.",
+    "why": "May well be worth doing, but it is not available this week and the retry storm would resume at any new ceiling."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "For 429s, respect retry-after, apply backoff with jitter and smooth demand with client-side throttling or queues.",
+  "verify": false,
+  "source": "P guide P3.8",
+  "decider": "Stop the retry storm now without losing work. Capping retries at five would also end the loop, but it drops requests and still ignores retry-after."
+ },
+ {
+  "id": "P3.8-02",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A claims assistant's primary model endpoint has returned 529 overloaded responses for 25 minutes. The client retries with backoff, but queue depth is growing and the 60-second response SLA is already being breached. Which control addresses this failure best?",
+  "artifact": {
+   "lang": "text",
+   "title": "gateway.log",
+   "code": "14:02 529 overloaded_error (attempt 1/5) backoff 2s\n14:02 529 overloaded_error (attempt 2/5) backoff 4s\n14:03 529 overloaded_error (attempt 5/5) FAILED\n14:03-14:27 error rate 96%, queue depth 4 -> 1,870"
   },
-  {
-    "id": "P3.5-03",
-    "track": "P",
-    "task": "P3.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "An M&A advisory firm has 200,000 diligence documents. Analysts ask multi-hop questions such as \"Which supplier contracts include change-of-control clauses that conflict with the lender's covenants?\" Each query may take up to 90 seconds. A single-shot top-5 RAG gives incomplete answers. Which architecture should the architect choose?",
-    "options": [
-      {
-        "t": "Agentic search: give Claude search and read tools over the index so it can query, follow references and refine.",
-        "why": "Exploratory, multi-hop queries with latency tolerance suit iterative tool-driven search."
-      },
-      {
-        "t": "Increase top-k to 50 in the single-shot pipeline so every relevant clause is probably included.",
-        "why": "Multi-hop questions depend on what earlier findings reveal. One broad retrieval still lacks the follow-up steps and floods context."
-      },
-      {
-        "t": "Load all 200,000 documents into a single long-context window for every query.",
-        "why": "The corpus is far beyond any context window and would be unusably costly."
-      },
-      {
-        "t": "Pre-compute answers to a fixed list of 500 anticipated analyst questions.",
-        "why": "Analyst questions are open-ended, so a fixed list will miss most of them."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Choose agentic search when queries are exploratory or multi-hop and the user tolerates latency. A fixed retrieval step cannot adapt to intermediate findings.",
-    "verify": false,
-    "source": "P guide P3.5"
+  "options": [
+   {
+    "t": "Queue failed requests durably and replay them when the primary endpoint recovers.",
+    "why": "No work is lost, but replay waits for recovery, so claims keep breaching the 60-second SLA for as long as the outage lasts."
+   },
+   {
+    "t": "Increase the maximum retry count and the maximum backoff delay for each request until the incident has passed.",
+    "why": "Longer retries on a sustained overload prolong the backlog without producing results."
+   },
+   {
+    "t": "Add fallback routing to a secondary region, surface or model when the primary is overloaded.",
+    "why": "Backoff helps brief spikes, but a sustained outage needs an alternative path so work continues within the SLA."
+   },
+   {
+    "t": "Switch all requests to the Batch API for the duration of the incident.",
+    "why": "Interactive claims requests need synchronous answers, which batch does not provide."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Use fallback routing (other region, surface or model) for sustained 529 or outage conditions. Retries and queues alone only help transient errors or protect work, not the SLA.",
+  "verify": true,
+  "source": "P guide P3.8 + general knowledge (529 handling)",
+  "decider": "Sustained outage with an SLA already breaching. A durable replay queue would also protect the work, but it waits for recovery while a fallback route answers now."
+ },
+ {
+  "id": "P3.8-03",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A ticket agent calls `create_ticket`. After a network timeout the wrapper retried and two tickets were created. The team added the idempotency code below, but duplicates continue. What is the defect?",
+  "artifact": {
+   "lang": "python",
+   "title": "client.py",
+   "code": "def create_ticket(args):\n    for attempt in range(4):\n        key = str(uuid.uuid4())   # generated inside the loop\n        try:\n            return api.post('/tickets', args,\n                            headers={'Idempotency-Key': key},\n                            timeout=5)\n        except Timeout:\n            sleep(backoff(attempt))"
   },
-  {
-    "id": "P3.5-04",
-    "track": "P",
-    "task": "P3.5",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A financial Q&A index chunks filings into 400-token passages. Queries like \"What was ACME Corp's Q2 2023 revenue growth?\" fail. The chunk the answer lives in is shown below. Which indexing change is most likely to fix this?",
-    "artifact": {
-      "lang": "text",
-      "title": "chunk-8841.txt",
-      "code": "chunk text:\n\"The company's revenue grew by 3% over the previous quarter,\nlargely driven by growth in its APAC region. Operating costs\nroughly matched prior-quarter levels.\"\n\nmetadata: none"
-    },
-    "options": [
-      {
-        "t": "Increase chunk overlap to 200 tokens so neighbouring text is duplicated.",
-        "why": "Overlap does not add the missing company and period to the chunk. The text would still refer only to \"the company\"."
-      },
-      {
-        "t": "Rewrite user queries with Claude into longer paraphrases before searching so that they match the filing language better.",
-        "why": "The query is already specific. The index does not contain the identifiers needed to match it."
-      },
-      {
-        "t": "Switch to a larger embedding model with more dimensions for finer matching of company names and filing periods.",
-        "why": "A better embedding cannot encode facts that the chunk text does not contain."
-      },
-      {
-        "t": "Prepend chunk-specific context (company, filing, period) to each chunk before embedding and BM25 indexing.",
-        "why": "This is contextual retrieval. The chunk becomes self-describing, which helps both semantic and keyword matching."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Contextual retrieval prepends chunk-specific context to each chunk before embedding and BM25 indexing. Chunks that lose their referents fail retrieval regardless of embedding quality.",
-    "verify": true,
-    "source": "P guide P3.5 + general knowledge (contextual retrieval)"
+  "options": [
+   {
+    "t": "The ticket API should reject any new ticket with the same title and requester within 10 minutes, rather than relying on keys.",
+    "why": "A heuristic dedupe would also collapse legitimate similar tickets, and it sidesteps the actual defect in how the key is generated."
+   },
+   {
+    "t": "The timeout is too short, so it should be raised to 120 seconds for this call.",
+    "why": "A longer timeout reduces the race but the retry still replays a completed action when a timeout does occur."
+   },
+   {
+    "t": "The prompt should tell the model to check for an existing ticket before creating one.",
+    "why": "The retry occurs in the client wrapper where the model does not see the earlier attempt."
+   },
+   {
+    "t": "The key is generated per attempt. Derive it from the logical operation and reuse it across retries.",
+    "why": "A fresh random key on each attempt makes every retry look like a new request, which defeats deduplication."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "An idempotency key must be stable across retries of the same logical operation. A new key per attempt provides no protection.",
+  "verify": false,
+  "source": "P guide P3.8 + sample 2",
+  "decider": "Key must be stable across retries. Title-based dedupe on the server would also reduce duplicates, but it guesses at identity and rejects legitimate similar tickets."
+ },
+ {
+  "id": "P3.8-04",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "order",
+  "difficulty": 3,
+  "stem": "A payments tool call returns 429. Put the handling steps in the correct order.",
+  "items": [
+   "Read the retry-after value from the 429 response",
+   "Wait at least that long, adding exponential backoff with random jitter",
+   "Resend the request with the same idempotency key as the original attempt",
+   "After the retry limit is reached, return a structured error or move the request to a dead-letter queue"
+  ],
+  "explain": "Honour the server's guidance first, back off with jitter, reuse the same idempotency key so a replay cannot duplicate the payment, and end in a handled failure rather than an endless retry.",
+  "verify": false,
+  "source": "P guide P3.8"
+ },
+ {
+  "id": "P3.8-05",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A customer-chat agent processes interactive requests. Its organisation limit is 4,000 requests per minute, and the limit is not changing. Peak demand is 6,500 and some requests call side-effecting tools. The throughput table is below. Which design change handles the pattern without duplicating side effects?",
+  "artifact": {
+   "lang": "text",
+   "title": "throughput.txt",
+   "code": "window     demand rpm  limit rpm  429 rate  dup actions\n09:00-10   2,800       4,000      0%        0\n12:00-13   6,500       4,000      38%       17\n17:00-18   3,200       4,000      0%        0\nnote: dup actions follow client retries after timeouts"
   },
-  {
-    "id": "P3.5-05",
-    "track": "P",
-    "task": "P3.5",
-    "scenario": null,
-    "type": "multi",
-    "difficulty": 3,
-    "stem": "A parts catalogue assistant uses embedding-only retrieval. The eval below shows that natural-language queries work, but queries containing exact part numbers often fail. Latency allows one extra retrieval step. Select TWO changes.",
-    "artifact": {
-      "lang": "text",
-      "title": "retrieval-eval.txt",
-      "code": "query type           n    recall@5\nnatural language     300  0.91\nexact part number    200  0.34\nmixed                100  0.62\nmedian top score on failures: 0.41 (success: 0.78)"
-    },
-    "options": [
-      {
-        "t": "Add BM25 keyword search alongside embeddings and fuse the rankings, so exact identifiers match lexically.",
-        "why": "Keyword matching handles exact tokens such as part numbers that embeddings blur."
-      },
-      {
-        "t": "Increase embedding dimensions and re-embed the whole catalogue so that finer distinctions between part numbers are captured.",
-        "why": "A richer embedding still treats an arbitrary identifier as fuzzy semantics and does not solve exact match."
-      },
-      {
-        "t": "Add a fallback so that when top retrieval scores are low, the system widens the search or hands the query to an agentic search with tools.",
-        "why": "Low-confidence fallback prevents confidently wrong answers when the index misses."
-      },
-      {
-        "t": "Remove the retrieval step and ask the model to recall part numbers from its training data directly.",
-        "why": "Part numbers are specific proprietary data that the model cannot reliably recall."
-      },
-      {
-        "t": "Tell the model in the prompt to say \"not found\" for any query containing a part number or an SKU code.",
-        "why": "This disables the feature rather than fixing retrieval."
-      }
-    ],
-    "answer": [
-      0,
-      2
-    ],
-    "explain": "Combine embeddings with BM25 for exact-match terms, and define a fallback (widen search or agentic search) for low retrieval confidence.",
-    "verify": true,
-    "source": "P guide P3.5 + general knowledge"
-  },
-  {
-    "id": "P3.6-01",
-    "track": "P",
-    "task": "P3.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 1,
-    "stem": "A nightly job already has a tested script that calls the company's pricing REST API and writes results to a table. A team wants Claude to summarise the price changes afterwards. The pricing step must remain fast and deterministic. How should the pricing API be connected?",
-    "options": [
-      {
-        "t": "Wrap the API in a new MCP server and have the agent call it in each nightly run.",
-        "why": "An MCP layer adds discovery and a protocol hop for a step that needs no model decisions."
-      },
-      {
-        "t": "Keep calling it directly from the script and pass only the resulting data to Claude to summarise.",
-        "why": "The call is deterministic and scriptable, so a direct call has the lowest latency and no added moving parts."
-      },
-      {
-        "t": "Create a pricing agent that Claude hands off to whenever it needs to fetch prices.",
-        "why": "A separate agent adds cost and nondeterminism to a simple fetch."
-      },
-      {
-        "t": "Expose the pricing API as a tool and let Claude decide when it should call it.",
-        "why": "Letting the model decide makes a fixed step less predictable and slower."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "When a step is deterministic and already scriptable, call the API directly. Use MCP or agents only when discovery, reuse or reasoning is needed.",
-    "verify": false,
-    "source": "P guide P3.6"
-  },
-  {
-    "id": "P3.6-02",
-    "track": "P",
-    "task": "P3.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A company's issue tracker must be reachable from Claude Code, a desktop assistant, an internal chat agent and an IDE plugin, each built by different teams. Security wants one place to manage scopes and audit. Which connection mechanism best fits?",
-    "options": [
-      {
-        "t": "Each team writes its own direct API client with its own credential handling.",
-        "why": "Four clients mean four credential and scope implementations, which is the opposite of one managed point."
-      },
-      {
-        "t": "Create an issue-tracker agent and route every client's request to it by agent handoff.",
-        "why": "A full agent adds its own reasoning and cost where plain tool calls suffice."
-      },
-      {
-        "t": "A single MCP server for the tracker that all four clients connect to.",
-        "why": "MCP is the standard, discoverable interface reusable across clients, and scopes and audit can be managed in one place."
-      },
-      {
-        "t": "Copy the tracker data into each client's local files on a schedule.",
-        "why": "Copies go stale, multiply data custody and avoid the access control question."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "MCP is the right mechanism for tools shared across multiple clients that need one managed, discoverable integration.",
-    "verify": false,
-    "source": "P guide P3.6"
-  },
-  {
-    "id": "P3.6-03",
-    "track": "P",
-    "task": "P3.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A procurement agent needs a legal-review capability owned by another team. That team's reviewer holds its own clause library, asks clarifying questions over several turns, and returns a reasoned opinion with caveats. Which connection mechanism best fits?",
-    "options": [
-      {
-        "t": "Agent-to-agent handoff to the legal reviewer agent, which keeps its own state and tools.",
-        "why": "The other side needs reasoning and conversation state. Handoff keeps that ownership with the agent that has the context."
-      },
-      {
-        "t": "A single MCP tool `review_clause(text)` that returns a one-shot verdict to the caller.",
-        "why": "A one-shot tool cannot carry the multi-turn questioning and the state the reviewer needs."
-      },
-      {
-        "t": "Direct API call to the legal team's database of approved clauses for the agent to apply.",
-        "why": "This exposes data without the reasoning, and the procurement team would have to replicate review logic."
-      },
-      {
-        "t": "Embed the entire clause library into the procurement agent's own system prompt so it always has it to hand.",
-        "why": "This duplicates a library owned by another team and loses its reasoning and state."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Use agent-to-agent handoff when the other party needs its own reasoning, tools and multi-turn state. Use tools for stateless calls.",
-    "verify": false,
-    "source": "P guide P3.6"
-  },
-  {
-    "id": "P3.6-04",
-    "track": "P",
-    "task": "P3.6",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A platform team uses Claude Code to inspect Kubernetes clusters. Engineers already have `kubectl` installed and authenticated with their own credentials. The team wants minimal latency and no new services. The proposed config is below. Which statement best evaluates it?",
-    "artifact": {
-      "lang": "json",
-      "title": ".claude/settings.json",
-      "code": "{\n  \"permissions\": {\n    \"allow\": [\n      \"Bash(kubectl get:*)\",\n      \"Bash(kubectl describe:*)\"\n    ],\n    \"deny\": [\n      \"Bash(kubectl delete:*)\",\n      \"Bash(kubectl apply:*)\"\n    ]\n  }\n}"
-    },
-    "options": [
-      {
-        "t": "It should be replaced by an MCP server for `kubectl` because MCP is always more secure than the CLI.",
-        "why": "MCP is not inherently more secure, and a new server adds a process and credentials to manage here."
-      },
-      {
-        "t": "It should become an agent handoff to a cluster-operations agent so that commands are reasoned about separately.",
-        "why": "Nothing here needs separate state or reasoning, so a handoff only adds cost."
-      },
-      {
-        "t": "It should use a shared cluster-admin service account so every engineer gets the same results.",
-        "why": "A shared admin identity widens privilege and removes per-user accountability."
-      },
-      {
-        "t": "Appropriate: direct CLI calls reuse existing authentication with no extra hop, and the allow-list keeps it read-only.",
-        "why": "The CLI is already scriptable and authenticated as the user, so direct use is simplest. The narrow allow-list keeps the footprint minimal."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "For simple, already-authenticated command line tools, direct CLI calls win on latency and simplicity. Scope them with an allow-list.",
-    "verify": true,
-    "source": "P guide P3.6 + general knowledge (permission rule syntax)"
-  },
-  {
-    "id": "P3.6-05",
-    "track": "P",
-    "task": "P3.6",
-    "scenario": null,
-    "type": "bucket",
-    "difficulty": 3,
-    "stem": "Choose the connection mechanism that the constraints favour for each situation.",
-    "buckets": [
-      "MCP server",
-      "Direct API or CLI call",
-      "Agent-to-agent handoff"
-    ],
-    "items": [
-      {
-        "t": "A CRM that six different AI clients in the company need to query and update",
-        "b": 0,
-        "why": "Multiple clients and a need for one managed, discoverable interface favour MCP."
-      },
-      {
-        "t": "A fixed 10 ms internal lookup in a latency-critical pipeline with no model decision",
-        "b": 1,
-        "why": "A direct call has the least overhead for a deterministic step."
-      },
-      {
-        "t": "A claims-adjudication agent that holds case state and asks follow-up questions over several turns",
-        "b": 2,
-        "why": "The other side needs its own reasoning and state, which a handoff preserves."
-      },
-      {
-        "t": "`git` operations already authenticated on the developer's machine",
-        "b": 1,
-        "why": "An installed, authenticated CLI is the simplest and lowest-latency route."
-      },
-      {
-        "t": "A knowledge base that Claude Code and a desktop assistant should both discover and search",
-        "b": 0,
-        "why": "Reuse across clients with standard discovery is MCP's strength."
-      },
-      {
-        "t": "A fraud team's specialist agent that runs its own tools and returns a reasoned decision",
-        "b": 2,
-        "why": "The decision needs the specialist's own context and tools, so hand off rather than call a single tool."
-      }
-    ],
-    "explain": "Pick by latency, security and statefulness: MCP for shared discoverable tools, direct calls for deterministic or scriptable steps, handoff when the other side must reason and hold state.",
-    "verify": false,
-    "source": "P guide P3.6"
-  },
-  {
-    "id": "P3.7-01",
-    "track": "P",
-    "task": "P3.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "An operations agent is configured with 140 tool definitions totalling about 48,000 tokens, sent on every request. A typical task uses 3 or 4 tools. Latency and cost are high and tool selection errors are frequent. Which change best fits?",
-    "artifact": {
-      "lang": "text",
-      "title": "context-breakdown.txt",
-      "code": "component           tokens   used in task\nsystem prompt       1,200    yes\ntool definitions    48,300   3 of 140 tools called\nuser message        350      yes\ntotal input         49,850"
-    },
-    "options": [
-      {
-        "t": "Keep all 140 definitions and move to a larger context window to hold them all, accepting the higher cost.",
-        "why": "A larger window does not reduce cost or attention dilution across 140 similar tools."
-      },
-      {
-        "t": "Load a lightweight tool index and fetch full definitions only for needed tools on demand.",
-        "why": "When the catalogue is large and few items are used per task, discovering tools on demand shrinks context and reduces selection confusion."
-      },
-      {
-        "t": "Shorten every description to a single word to save tokens on each request.",
-        "why": "Terse descriptions hurt selection accuracy and the real problem is the number of tools in context."
-      },
-      {
-        "t": "Split the 140 tools randomly across 10 agents and call all agents in parallel.",
-        "why": "Random splitting adds orchestration and cost without relating tools to tasks."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Progressive discovery fits large catalogues where each task uses only a few items. Load details on demand rather than all upfront.",
-    "verify": true,
-    "source": "P guide P3.7 + general knowledge (tool search)"
-  },
-  {
-    "id": "P3.7-02",
-    "track": "P",
-    "task": "P3.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 1,
-    "stem": "A team's repository holds 60 Skills, each with a 2,000-token SKILL.md body. An agent loading every body at startup consumes 120,000 tokens before any work. Which approach fits the workload?",
-    "options": [
-      {
-        "t": "Concatenate all Skills into one CLAUDE.md file so that they are always present at the start of every session.",
-        "why": "That loads everything up front in a larger always-on file, which is the monolithic approach causing the problem."
-      },
-      {
-        "t": "Delete 50 of the Skills so that everything fits comfortably in the window.",
-        "why": "This removes capability rather than managing when its content loads."
-      },
-      {
-        "t": "Load only each Skill's name and description at startup, then read the body when a task matches.",
-        "why": "Skill metadata is small. Bodies load only when relevant, which is the progressive discovery model Skills are built for."
-      },
-      {
-        "t": "Cache the full 120,000-token set and load all of it on every single request, paying the cheaper cache read rate.",
-        "why": "Caching lowers cost but not the context consumed or the attention dilution from loading unused content."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Skills use progressive disclosure: metadata first, body on demand. Prefer this when most items go unused in any given task.",
-    "verify": true,
-    "source": "P guide P3.7 + general knowledge (Skills loading)"
-  },
-  {
-    "id": "P3.7-03",
-    "track": "P",
-    "task": "P3.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A voice assistant has a hard 800 ms response ceiling and uses exactly 3 tools and a 1,500-token style guide on every turn. A proposal suggests progressive discovery so the agent loads these only when needed. Which assessment is correct?",
-    "options": [
-      {
-        "t": "Keep them loaded upfront with prompt caching: they are always needed and extra round trips would cost latency.",
-        "why": "Small, always-needed context is cheap to load once and cache, whereas discovery would add latency for no gain."
-      },
-      {
-        "t": "Adopt it: progressive discovery always reduces tokens, so it always improves performance on every kind of workload.",
-        "why": "Every on-demand load adds a round trip. Savings only matter when most of the content goes unused."
-      },
-      {
-        "t": "Adopt it only for the style guide, since text is cheaper to discover than tools are, and leave the tools loaded.",
-        "why": "The style guide is used on every turn, so on-demand loading would be pure overhead."
-      },
-      {
-        "t": "Move the tools to a remote discovery registry so the agent can find them at runtime.",
-        "why": "A registry lookup adds latency and failure modes to a fixed, tiny toolset."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Progressive discovery fits large catalogues with low per-task usage. Small, always-needed context under tight latency is better loaded upfront and cached.",
-    "verify": false,
-    "source": "P guide P3.7"
-  },
-  {
-    "id": "P3.7-04",
-    "track": "P",
-    "task": "P3.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A site-reliability agent must consult a corpus of 400 runbooks (about 900,000 tokens in total). A typical incident needs 2 or 3 of them. Which design best fits, given incidents tolerate several seconds of lookup?",
-    "artifact": {
-      "lang": "text",
-      "title": "corpus-profile.txt",
-      "code": "runbooks: 400\ntotal size: ~900,000 tokens\nmedian runbook: 2,200 tokens\nrunbooks used per incident (p90): 3\nlatency tolerance per incident: ~10 s"
-    },
-    "options": [
-      {
-        "t": "Place all 400 runbooks in the system prompt and rely on caching.",
-        "why": "900,000 tokens exceed practical limits and bury the relevant text in irrelevant content."
-      },
-      {
-        "t": "Preload the three most-used runbooks and make the agent work without the rest.",
-        "why": "Incidents vary, so unloaded runbooks leave the agent unable to handle many cases."
-      },
-      {
-        "t": "Summarise each runbook to one paragraph and load only the summaries as the final source of truth.",
-        "why": "Summaries lose the exact procedures needed during an incident."
-      },
-      {
-        "t": "Provide an index of runbook titles and summaries, plus a tool to fetch a runbook by ID when needed.",
-        "why": "The agent sees a compact catalogue and loads only the relevant runbooks, matching the usage pattern and latency tolerance."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "With a large corpus, low per-task usage and some latency tolerance, expose a lightweight index and fetch full content on demand.",
-    "verify": false,
-    "source": "P guide P3.7"
-  },
-  {
-    "id": "P3.7-05",
-    "track": "P",
-    "task": "P3.7",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "An analytics team's five recurring workflows each use the same 6 of 80 available tools, and the latency budget is 1 second. Currently all 80 tool definitions are sent each time. Which change gives the best context economics?",
-    "options": [
-      {
-        "t": "Use dynamic tool discovery on every request to look up the needed tools at runtime.",
-        "why": "Discovery adds round trips that this tight budget cannot afford when the tool set is predictable."
-      },
-      {
-        "t": "Give each workflow its own fixed subset of 6 tools, avoiding bulk loading and discovery round trips.",
-        "why": "The needed tools are known in advance, so a static subset gets the token savings without extra lookups."
-      },
-      {
-        "t": "Leave all 80 loaded and add a system prompt line telling the model to ignore irrelevant tools.",
-        "why": "Unused definitions still cost tokens and can still distract selection."
-      },
-      {
-        "t": "Raise the latency budget so the extra tokens no longer matter to the workflow.",
-        "why": "This changes the requirement rather than the design."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "When the needed subset is predictable, pre-select it per workflow. Reserve dynamic discovery for unpredictable tasks over a large catalogue.",
-    "verify": false,
-    "source": "P guide P3.7"
-  },
-  {
-    "id": "P3.8-01",
-    "track": "P",
-    "task": "P3.8",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 1,
-    "stem": "An ingestion service gets HTTP 429 errors during bursts. Its client retries after a fixed 100 ms with no limit, and the error rate grows during bursts. Which control best addresses it?",
-    "artifact": {
-      "lang": "text",
-      "title": "client.log",
-      "code": "12:00:01.020 POST /v1/messages 429 retry-after: 8\n12:00:01.121 POST /v1/messages 429 retry-after: 8\n12:00:01.222 POST /v1/messages 429 retry-after: 8\n12:00:01.323 POST /v1/messages 429 retry-after: 8\n... 2,300 requests in 40 s"
-    },
-    "options": [
-      {
-        "t": "Retry immediately and as many times as needed until each call finally succeeds, so no request is dropped.",
-        "why": "Immediate retries amplify load and extend the rate-limit condition."
-      },
-      {
-        "t": "Move all traffic to the Batch API since batches are not subject to rate limits and finish within a day.",
-        "why": "Batch is for asynchronous workloads and does not suit interactive requests. It has its own limits."
-      },
-      {
-        "t": "Honour `retry-after`, use exponential backoff with jitter, and throttle client-side with a queue.",
-        "why": "Waiting as directed, spreading retries randomly and capping send rate stops the retry storm."
-      },
-      {
-        "t": "Instruct the model in the system prompt to wait a while before it calls tools so the request rate drops.",
-        "why": "Rate limiting happens in the client layer, which the model does not control."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "For 429s, respect retry-after, apply backoff with jitter and smooth demand with client-side throttling or queues.",
-    "verify": false,
-    "source": "P guide P3.8"
-  },
-  {
-    "id": "P3.8-02",
-    "track": "P",
-    "task": "P3.8",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A claims assistant's primary model endpoint has returned 529 overloaded responses for 25 minutes. The client retries with backoff, but queue depth is growing and SLA breaches have begun. Which control addresses this failure best?",
-    "artifact": {
-      "lang": "text",
-      "title": "gateway.log",
-      "code": "14:02 529 overloaded_error (attempt 1/5) backoff 2s\n14:02 529 overloaded_error (attempt 2/5) backoff 4s\n14:03 529 overloaded_error (attempt 5/5) FAILED\n14:03-14:27 error rate 96%, queue depth 4 -> 1,870"
-    },
-    "options": [
-      {
-        "t": "Add fallback routing to a secondary region, surface or model when the primary is overloaded.",
-        "why": "Backoff helps brief spikes, but a sustained outage needs an alternative path so work continues."
-      },
-      {
-        "t": "Increase the maximum retry count and the maximum backoff delay for each request until the incident has passed.",
-        "why": "Longer retries on a sustained overload prolong the backlog without producing results."
-      },
-      {
-        "t": "Reduce `max_tokens` so that each request is lighter on the provider's capacity.",
-        "why": "The overload is capacity on the provider side, which request size does not meaningfully change."
-      },
-      {
-        "t": "Switch all requests to the Batch API for the duration of the incident.",
-        "why": "Interactive claims requests need synchronous answers, which batch does not provide."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Use fallback routing (other region, surface or model) for sustained 529 or outage conditions. Retries alone only help transient errors.",
-    "verify": true,
-    "source": "P guide P3.8 + general knowledge (529 handling)"
-  },
-  {
-    "id": "P3.8-03",
-    "track": "P",
-    "task": "P3.8",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A ticket agent calls `create_ticket`. After a network timeout the wrapper retried and two tickets were created. The team added the idempotency code below, but duplicates continue. What is the defect?",
-    "artifact": {
-      "lang": "python",
-      "title": "client.py",
-      "code": "def create_ticket(args):\n    for attempt in range(4):\n        key = str(uuid.uuid4())   # generated inside the loop\n        try:\n            return api.post('/tickets', args,\n                            headers={'Idempotency-Key': key},\n                            timeout=5)\n        except Timeout:\n            sleep(backoff(attempt))"
-    },
-    "options": [
-      {
-        "t": "Idempotency keys cannot be used for ticket creation and the team should switch to read-only tools instead.",
-        "why": "Idempotency keys are designed for side-effecting writes like creation."
-      },
-      {
-        "t": "The timeout is too short, so it should be raised to 120 seconds for this call.",
-        "why": "A longer timeout reduces the race but the retry still replays a completed action."
-      },
-      {
-        "t": "The prompt should tell the model to check for an existing ticket before creating one.",
-        "why": "The retry occurs in the client wrapper where the model does not see the earlier attempt."
-      },
-      {
-        "t": "The key is generated per attempt. Derive it from the logical operation and reuse it across retries.",
-        "why": "A fresh random key on each attempt makes every retry look like a new request, which defeats deduplication."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "An idempotency key must be stable across retries of the same logical operation. A new key per attempt provides no protection.",
-    "verify": false,
-    "source": "P guide P3.8 + sample 2"
-  },
-  {
-    "id": "P3.8-04",
-    "track": "P",
-    "task": "P3.8",
-    "scenario": null,
-    "type": "order",
-    "difficulty": 3,
-    "stem": "A payments tool call returns 429. Put the handling steps in the correct order.",
-    "items": [
-      "Read the retry-after value from the 429 response",
-      "Wait at least that long, adding exponential backoff with random jitter",
-      "Resend the request with the same idempotency key as the original attempt",
-      "After the retry limit is reached, return a structured error or move the request to a dead-letter queue"
-    ],
-    "explain": "Honour the server's guidance first, back off with jitter, reuse the same idempotency key so a replay cannot duplicate the payment, and end in a handled failure rather than an endless retry.",
-    "verify": false,
-    "source": "P guide P3.8"
-  },
-  {
-    "id": "P3.8-05",
-    "track": "P",
-    "task": "P3.8",
-    "scenario": null,
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A customer-chat agent processes interactive requests. Its organisation limit is 4,000 requests per minute, but peak demand is 6,500. The throughput table is below. Which design change handles the pattern without duplicating side effects?",
-    "artifact": {
-      "lang": "text",
-      "title": "throughput.txt",
-      "code": "window     demand rpm  limit rpm  429 rate  dup actions\n09:00-10   2,800       4,000      0%        0\n12:00-13   6,500       4,000      38%       17\n17:00-18   3,200       4,000      0%        0\nnote: dup actions follow client retries after timeouts"
-    },
-    "options": [
-      {
-        "t": "Move all requests to the Batch API so that the peak demand can be absorbed there by a queue.",
-        "why": "Chat requests need real-time answers and some call side-effecting tools, which batch cannot serve."
-      },
-      {
-        "t": "Queue and throttle to the limit, honour retry-after, and add idempotency keys to side-effecting tools.",
-        "why": "Smoothing demand to the limit avoids repeated 429s, and idempotency keys make any retry safe."
-      },
-      {
-        "t": "Increase retry attempts to 10 so that rejected requests eventually go through.",
-        "why": "More retries during sustained over-limit demand amplify load and delay."
-      },
-      {
-        "t": "Add a prompt instruction telling the agent to avoid redoing any completed actions.",
-        "why": "Duplicate protection must be enforced in the tool or client, not requested from the model."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Handle sustained over-limit demand with queueing and throttling, retry-after compliance, and idempotency for side effects. Batch is for asynchronous work.",
-    "verify": false,
-    "source": "P guide P3.8"
-  }
+  "options": [
+   {
+    "t": "Move all requests to the Batch API so that the peak demand can be absorbed there by a queue.",
+    "why": "Chat requests need real-time answers and some call side-effecting tools, which batch cannot serve."
+   },
+   {
+    "t": "Queue and throttle to the limit and honour retry-after, relying on the throttle to stop the duplicate actions.",
+    "why": "Fixes the 429s but the duplicates follow client retries after timeouts, which can still replay a completed action."
+   },
+   {
+    "t": "Add idempotency keys to the side-effecting tools so that any retry is safe, keeping the current retry behaviour.",
+    "why": "Stops the duplicates but leaves demand 62% over the limit, so 429s and the retry load continue during the peak."
+   },
+   {
+    "t": "Queue and throttle to the limit, honour retry-after, and add idempotency keys to side-effecting tools.",
+    "why": "Smoothing demand to the limit avoids repeated 429s, and idempotency keys make any retry safe."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Handle sustained over-limit demand with queueing and throttling and retry-after compliance, and protect side effects with idempotency. Batch is for asynchronous work.",
+  "verify": false,
+  "source": "P guide P3.8",
+  "decider": "Two stated problems: over-limit peaks and duplicate actions. Throttling alone would also stop the 429s, but it leaves timeout retries able to replay completed actions."
+ }
 ]

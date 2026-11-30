@@ -1,1280 +1,1310 @@
 [
-  {
-    "id": "F2.1-01",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "Your support agent has `get_customer` and `lookup_order`. Logs show it often calls `lookup_order` when a customer writes \"I changed my email, can you confirm my account details?\" Both tools accept an ID or an email string and have the one-line descriptions shown. What is the most effective first step?",
-    "artifact": {
-      "lang": "json",
-      "title": "tool definitions",
-      "code": "[\n  {\"name\": \"get_customer\",\n   \"description\": \"Retrieves customer information\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"identifier\": {\"type\": \"string\"}}}},\n  {\"name\": \"lookup_order\",\n   \"description\": \"Retrieves order details\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"identifier\": {\"type\": \"string\"}}}}\n]"
-    },
-    "options": [
-      {
-        "t": "Add a routing layer that inspects each message for keywords like \"order\" or \"account\" and pre-selects the tool before Claude runs.",
-        "why": "Over-engineered. It bypasses the model's language understanding and adds code to maintain when the underlying problem is weak descriptions."
-      },
-      {
-        "t": "Rewrite both descriptions to state what each returns, which identifiers it accepts, example queries, and when to use the other tool instead.",
-        "why": "Descriptions are the primary signal the model uses to choose between tools. Stating inputs, outputs, examples and boundaries removes the ambiguity at the root, at very low cost."
-      },
-      {
-        "t": "Merge the two tools into one `lookup_entity` tool that works out internally which backend to query.",
-        "why": "A valid architectural option, but it is a larger change than a first step warrants when the real defect is thin descriptions."
-      },
-      {
-        "t": "Add a system prompt line telling the agent to always call `get_customer` before any other tool.",
-        "why": "Prompt wording is probabilistic and does not fix the tools' overlap. It also forces get_customer on genuine order queries."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Tool descriptions are the main mechanism for tool selection. When similar tools have minimal descriptions, expand them with inputs, outputs, examples, edge cases and boundaries before reaching for routing layers or consolidation.",
-    "pro": "At Professional level the same fix is framed as the cheapest proportionate change to try before adding orchestration layers.",
-    "verify": false,
-    "source": "F guide 2.1"
+ {
+  "id": "F2.1-01",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "Your support agent has `get_customer` and `lookup_order`. Logs show it often calls `lookup_order` when a customer writes \"I changed my email, can you confirm my account details?\" Both tools accept an ID or an email string and have the one-line descriptions shown. You want the smallest change that fixes the misrouting before any structural work. What is the most effective first step?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool definitions",
+   "code": "[\n  {\"name\": \"get_customer\",\n   \"description\": \"Retrieves customer information\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"identifier\": {\"type\": \"string\"}}}},\n  {\"name\": \"lookup_order\",\n   \"description\": \"Retrieves order details\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"identifier\": {\"type\": \"string\"}}}}\n]"
   },
-  {
-    "id": "F2.1-02",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "In your research system, the web search subagent is given both tools below. It keeps calling `analyze_document` on live web pages and `analyze_content` on uploaded PDFs, producing mismatched output formats downstream. What change best removes the confusion?",
-    "artifact": {
-      "lang": "json",
-      "title": "tool definitions",
-      "code": "[\n  {\"name\": \"analyze_content\",\n   \"description\": \"Analyzes content and returns key information.\"},\n  {\"name\": \"analyze_document\",\n   \"description\": \"Analyzes a document and returns key information.\"}\n]"
-    },
-    "options": [
-      {
-        "t": "Keep both names and append \"Use this tool carefully\" to each description.",
-        "why": "Does not differentiate purpose, inputs or outputs, so the near-identical descriptions still collide."
-      },
-      {
-        "t": "Lower the temperature so tool selection becomes more deterministic.",
-        "why": "Temperature does not resolve ambiguity between two interchangeable-looking tools. It would just pick the same wrong one consistently."
-      },
-      {
-        "t": "Rename `analyze_content` to `extract_web_results` with a web-specific description; keep `analyze_document` for uploads.",
-        "why": "Renaming plus a source-specific description removes the functional overlap, so the model can tell which tool matches which input."
-      },
-      {
-        "t": "Add few-shot examples of 10 web pages and 10 PDFs to the system prompt and leave the tool definitions unchanged, so the model learns the split.",
-        "why": "Adds token overhead and treats the symptom. The tool definitions themselves remain overlapping."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Eliminate overlap by renaming tools and rewriting descriptions so each one names its source type, inputs and outputs. Names are part of the description the model reads.",
-    "verify": false,
-    "source": "F guide 2.1"
+  "options": [
+   {
+    "t": "Add a routing layer that inspects each message for keywords like \"order\" or \"account\" and pre-selects the tool before Claude runs.",
+    "why": "Would work for these phrasings, but it is over-engineered for a first step: it bypasses the model's language understanding and adds code to maintain while the descriptions stay thin."
+   },
+   {
+    "t": "Rewrite both descriptions with what each returns, accepted identifiers, example queries, and when to use the other tool.",
+    "why": "Descriptions are the primary signal the model uses to choose between tools. Stating inputs, outputs, examples and boundaries removes the ambiguity at its root, at very low cost."
+   },
+   {
+    "t": "Merge the two tools into one `lookup_entity` tool that works out internally which backend to query.",
+    "why": "A valid architectural option, but a larger change than a first step warrants when the real defect is thin descriptions."
+   },
+   {
+    "t": "Add few-shot examples to the system prompt showing account-detail requests going to `get_customer` and order requests to `lookup_order`.",
+    "why": "Would help on the shown phrasings, but it adds tokens to every request and leaves the one-line descriptions, the underlying cause, unchanged."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Tool descriptions are the main mechanism for tool selection. When similar tools have minimal descriptions, expand them with inputs, outputs, examples, edge cases and boundaries before reaching for routing layers or consolidation.",
+  "pro": "At Professional level the same fix is framed as the cheapest proportionate change to try before adding orchestration layers.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "First step, lowest effort. Few-shot examples would also help, but they add tokens on every request without fixing the thin descriptions that cause the misrouting."
+ },
+ {
+  "id": "F2.1-02",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "In your research system, one subagent legitimately handles both live web pages and uploaded PDFs and is given both tools below. It keeps calling `analyze_document` on web pages and `analyze_content` on PDFs, producing mismatched output formats downstream. What change most directly removes the confusion at its source?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool definitions",
+   "code": "[\n  {\"name\": \"analyze_content\",\n   \"description\": \"Analyzes content and returns key information.\"},\n  {\"name\": \"analyze_document\",\n   \"description\": \"Analyzes a document and returns key information.\"}\n]"
   },
-  {
-    "id": "F2.1-03",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "The document analysis subagent has one generic `analyze_document` tool with a `mode` string parameter. In production it sometimes returns a summary when the coordinator wanted extracted figures, and sometimes \"verifies\" a claim by paraphrasing the document. What redesign is most effective?",
-    "options": [
-      {
-        "t": "Split it into purpose-specific tools such as `extract_data_points`, `summarize_content` and `verify_claim_against_source`, each with its own schema.",
-        "why": "Separate tools with their own schemas make intent explicit at selection time and give each output a predictable shape for downstream agents."
-      },
-      {
-        "t": "Keep the single tool and list the legal `mode` values in a longer system prompt paragraph.",
-        "why": "The ambiguity stays inside one tool. Free-form modes still leave output shape undefined and rely on the model reading prose."
-      },
-      {
-        "t": "Add a post-processing classifier that reads each result and decides whether it matches what the coordinator wanted, then re-runs the subagent if it does not.",
-        "why": "Detects the mismatch after the fact instead of preventing it, and adds a component to maintain."
-      },
-      {
-        "t": "Make the subagent call `analyze_document` twice and return whichever response is longer.",
-        "why": "Length says nothing about whether the output answers the right question and doubles cost."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Split generic tools into purpose-specific tools with explicit input/output contracts. A narrow tool is easier to select correctly and easier to validate.",
-    "verify": false,
-    "source": "F guide 2.1"
+  "options": [
+   {
+    "t": "Merge them into one `analyze` tool with a `source_type` parameter that the model fills in.",
+    "why": "Valid, but it keeps one generic tool and one generic output shape, so the mismatched downstream formats the stem complains about remain."
+   },
+   {
+    "t": "Remove `analyze_document` from this subagent's tool list so only one analysis tool is available.",
+    "why": "Partial fix: the subagent still has to analyse both web pages and PDFs, so one of the two source types would be left without a suitable tool."
+   },
+   {
+    "t": "Rename `analyze_content` to `extract_web_results` with a web-only description; keep `analyze_document` for PDFs.",
+    "why": "Renaming plus source-specific descriptions removes the functional overlap, so the model can tell which tool matches which input and each has its own output."
+   },
+   {
+    "t": "Add few-shot examples of web pages and PDFs to the system prompt, leaving the tool definitions exactly as they are.",
+    "why": "Would nudge selection, but it adds token overhead and treats the symptom. The near-identical definitions stay in place."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Eliminate overlap by renaming tools and rewriting descriptions so each one names its source type, inputs and outputs. Names are part of the description the model reads.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Fix the overlap in the definitions. Merging the tools would also remove the collision, but it keeps one generic output shape, which is the downstream format problem."
+ },
+ {
+  "id": "F2.1-03",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "The document analysis subagent has one generic `analyze_document` tool with a `mode` string parameter. The coordinator's downstream code expects a different fixed result shape for each purpose, but in production the tool sometimes returns a summary when extracted figures were wanted, and sometimes \"verifies\" a claim by paraphrasing the document. What redesign is most effective?",
+  "options": [
+   {
+    "t": "Change `mode` to an enum of the legal values and document each value in the parameter description.",
+    "why": "Better than free text, but it is still one tool returning varying shapes, and the model still has to pick the right mode from prose."
+   },
+   {
+    "t": "Split it into purpose-specific tools such as `extract_data_points`, `summarize_content` and `verify_claim_against_source`.",
+    "why": "Separate tools with their own schemas make intent explicit at selection time and give each output a predictable shape for downstream code."
+   },
+   {
+    "t": "Keep the single tool and describe the expected output of each mode in a longer system prompt paragraph.",
+    "why": "The ambiguity stays inside one tool, and output shape relies on the model following prose."
+   },
+   {
+    "t": "Add a post-processing classifier that checks each result against the coordinator's request and re-runs the subagent on a mismatch.",
+    "why": "Detects the mismatch after the fact instead of preventing it, adds a component to maintain and doubles cost on every miss."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Split generic tools into purpose-specific tools with explicit input/output contracts. A narrow tool is easier to select correctly and easier to validate.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Each purpose needs its own input/output contract. An enum for `mode` would also help, but it leaves one tool with several result shapes for downstream code to parse."
+ },
+ {
+  "id": "F2.1-04",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "After a prompt revision, the agent starts calling `get_customer` for pure order-status questions. The tool descriptions were carefully written and tested earlier and have not been edited since. The only change was a new line in the system prompt. What should you address to fix the root cause?",
+  "artifact": {
+   "lang": "text",
+   "title": "system prompt (after revision)",
+   "code": "You are a support agent for Northwind Retail.\nHandle returns, billing disputes and account issues.\n\nAlways check the customer's account first whenever the user\nmentions an issue with an order, a delivery or a payment.\n\nBe concise and polite."
   },
-  {
-    "id": "F2.1-04",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "After a prompt revision, the agent starts calling `get_customer` for pure order-status questions, even though both tool descriptions were carefully written and tested earlier. The only change was a new line in the system prompt.",
-    "artifact": {
-      "lang": "text",
-      "title": "system prompt (after revision)",
-      "code": "You are a support agent for Northwind Retail.\nHandle returns, billing disputes and account issues.\n\nAlways check the customer's account first whenever the user\nmentions an issue with an order, a delivery or a payment.\n\nBe concise and polite."
-    },
-    "options": [
-      {
-        "t": "Conclude the tool descriptions have degraded and add more detail to each one.",
-        "why": "The descriptions did not change. The regression coincided with the prompt edit, so that is the first thing to test."
-      },
-      {
-        "t": "Switch `tool_choice` to a forced `lookup_order` call for every order-related turn.",
-        "why": "Forcing a tool would also fire when the message is not order-related, and it hides the prompt defect instead of fixing it."
-      },
-      {
-        "t": "Suspect the new prompt line: its keywords bias selection over the descriptions, so reword or remove it.",
-        "why": "Keyword-sensitive instructions in a system prompt can create unintended tool associations that outweigh well-written descriptions. Review the diff first."
-      },
-      {
-        "t": "Add `get_customer` and `lookup_order` outputs to the case facts block to reduce wrong calls.",
-        "why": "Case facts address lost context, not tool selection. It does not change which tool the model picks first."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "System prompt wording can override tool descriptions. When selection regresses after a prompt change, review the prompt for keyword-sensitive instructions before touching the tools.",
-    "pro": "Professional items on system prompt diagnosis ask you to locate the exact line responsible for a behaviour change.",
-    "verify": false,
-    "source": "F guide 2.1"
+  "options": [
+   {
+    "t": "Add more detail to each tool description so they carry more weight against the new prompt line.",
+    "why": "Descriptions did not change, so this treats a symptom. It may mask the regression but leaves the biased prompt line in place."
+   },
+   {
+    "t": "Switch `tool_choice` to a forced `lookup_order` call for every order-related turn in the conversation.",
+    "why": "Forcing would also fire on messages that are not order-related, and it hides the prompt defect instead of fixing it."
+   },
+   {
+    "t": "Reword or remove the new prompt line that ties order and payment issues to the account check.",
+    "why": "Keyword-sensitive instructions in a system prompt can create unintended tool associations that outweigh well-written descriptions. The regression began with that edit."
+   },
+   {
+    "t": "Add few-shot examples of order-status questions being routed to `lookup_order` to the system prompt.",
+    "why": "Would likely help, but it patches over the conflicting instruction rather than removing it, and adds tokens."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "System prompt wording can override tool descriptions. When selection regresses after a prompt change, review the prompt for keyword-sensitive instructions before touching the tools.",
+  "pro": "Professional items on system prompt diagnosis ask you to locate the exact line responsible for a behaviour change.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Root cause, not symptom. Few-shot examples would also help, but they compensate for the new prompt line instead of removing the keyword bias that the revision introduced."
+ },
+ {
+  "id": "F2.1-05",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S4",
+  "type": "multi",
+  "difficulty": 1,
+  "stem": "You are writing the description for a new MCP tool, `find_symbol`, which sits alongside the built-in Grep and which the agent should pick for the right kinds of query. Select TWO items that most improve reliable tool selection.",
+  "options": [
+   {
+    "t": "Typical response latency and the rate limit of the backend symbol index it queries.",
+    "why": "Real operational facts, but they do not help the model decide whether this tool fits the query."
+   },
+   {
+    "t": "The input formats it accepts, such as `ClassName.method` or a bare function name.",
+    "why": "Input formats and example queries tell the model exactly when and how to call the tool."
+   },
+   {
+    "t": "A statement that it should be preferred over Grep for all code searches in any repository.",
+    "why": "An overclaim. It would pull literal text searches onto the wrong tool instead of marking where each applies."
+   },
+   {
+    "t": "A boundary note on when to use `find_symbol` versus Grep for plain text search.",
+    "why": "Boundary explanations versus similar tools are a core part of a differentiating description."
+   },
+   {
+    "t": "A summary of how the symbol index is built and how often the index is refreshed.",
+    "why": "Implementation detail that does not change which queries belong to the tool."
+   }
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explain": "Good descriptions state purpose, input formats, example queries, edge cases, and boundaries versus similar tools. Internal details and marketing add nothing.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Selection depends on inputs and boundaries. Latency or rate-limit notes would be true, but they do not tell the model which queries belong to this tool and which belong to Grep."
+ },
+ {
+  "id": "F2.1-06",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A `search_tickets` tool and a `search_docs` tool are both exposed. The agent often calls `search_tickets` for questions about product documentation. Review the definitions. What is the most effective first fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool definitions",
+   "code": "[\n  {\"name\": \"search_tickets\",\n   \"description\": \"Searches for information using a query.\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}}}},\n  {\"name\": \"search_docs\",\n   \"description\": \"Searches for information using a query.\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}}}}\n]"
   },
-  {
-    "id": "F2.1-05",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S4",
-    "type": "multi",
-    "difficulty": 1,
-    "stem": "You are writing the description for a new MCP tool, `find_symbol`, that sits alongside the built-in Grep. Select TWO items that most improve reliable tool selection.",
-    "options": [
-      {
-        "t": "The input formats it accepts, such as `ClassName.method` or a bare function name.",
-        "why": "Input formats and example queries tell the model exactly when and how to call the tool."
-      },
-      {
-        "t": "A boundary note explaining when to use `find_symbol` versus Grep for plain text search.",
-        "why": "Boundary explanations versus similar tools are a core part of a differentiating description."
-      },
-      {
-        "t": "The name of the database table the tool queries internally and the index it uses.",
-        "why": "Implementation detail that does not help the model decide whether to call the tool."
-      },
-      {
-        "t": "A reminder that the tool was written by the platform team and has been well tested in production.",
-        "why": "Provenance and quality claims say nothing about purpose, inputs or outputs."
-      },
-      {
-        "t": "The model temperature the tool was tested with and the date it was last reviewed.",
-        "why": "Irrelevant to selection. Temperature is a request setting, not a tool property."
-      }
-    ],
-    "answer": [
-      0,
-      1
-    ],
-    "explain": "Good descriptions state purpose, input formats, example queries, edge cases, and boundaries versus similar tools. Internal details and marketing add nothing.",
-    "verify": false,
-    "source": "F guide 2.1"
+  "options": [
+   {
+    "t": "Give each tool differently named parameters that reflect what it searches, such as `ticket_query` and `docs_query`.",
+    "why": "Parameter names are a minor signal. The selection decision is made mostly from the description and name, which still match."
+   },
+   {
+    "t": "Add few-shot examples of documentation questions going to `search_docs` to the system prompt.",
+    "why": "Would help, but it adds tokens on every request and leaves identical descriptions in place."
+   },
+   {
+    "t": "Merge both into one `search` tool with a `corpus` parameter.",
+    "why": "A valid architectural option, but a bigger change than a first step warrants when the descriptions are the defect."
+   },
+   {
+    "t": "Rewrite each description to say what is searched, what is returned, and when to prefer the other tool.",
+    "why": "Identical verbs and no boundaries make the tools look interchangeable. Stating the corpus, output and hand-off differentiates them cheaply."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Differentiate similar tools by naming the corpus searched, the output returned and the boundary with the neighbouring tool. More words without that content do not help.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "First fix, lowest effort. Merging into one tool is also valid, but it is a larger change than rewriting two identical descriptions."
+ },
+ {
+  "id": "F2.1-07",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "Selection between `get_customer` and `lookup_order` is still inconsistent for messages that contain only an order number plus a name. You want the smallest change that settles the ambiguity at the point where the model reads the tools. Select TWO.",
+  "options": [
+   {
+    "t": "Add 20 few-shot conversations covering mixed identifiers and order-number-only messages to the system prompt.",
+    "why": "Would help, but it adds tokens to every request and leaves the ambiguous definitions unchanged."
+   },
+   {
+    "t": "Give each description an example query and its expected tool, e.g. \"ORD-48213 where is my parcel\" for `lookup_order`.",
+    "why": "Concrete example queries in the descriptions resolve the mixed-identifier case at the point of selection."
+   },
+   {
+    "t": "Add a regex router that pre-selects the tool whenever an `ORD-` pattern appears anywhere in the message.",
+    "why": "Over-engineered for a description-level ambiguity, and it bypasses the model's own reading of the message."
+   },
+   {
+    "t": "Merge both tools into one `lookup_entity` tool that works out which backend to query internally.",
+    "why": "A valid option, but a much bigger change than the ambiguity requires."
+   },
+   {
+    "t": "State in each description which identifier format it accepts and which tool wins when both appear.",
+    "why": "Input formats and explicit boundary rules settle the tie directly in the definition."
+   }
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explain": "For ambiguous inputs, put example queries and explicit boundary rules in the descriptions before adding classifiers or routing code.",
+  "verify": false,
+  "source": "F guide 2.1",
+  "decider": "Smallest change in the definitions. Few-shot examples would also help, but they live in the system prompt, not the tool definitions, so the ambiguous descriptions remain."
+ },
+ {
+  "id": "F2.2-01",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 1,
+  "stem": "Your custom MCP server's `process_refund` tool hits a failure while processing. Which mechanism does the protocol define for flagging the call as failed while leaving the details visible to the model, so the agent can reason about recovery?",
+  "options": [
+   {
+    "t": "Return a JSON-RPC protocol error response instead of a tool result.",
+    "why": "A real mechanism, but it is meant for protocol faults such as a malformed request or unknown tool, not for a tool that ran and failed."
+   },
+   {
+    "t": "Return a normal result with a top-level `status: \"failed\"` field and leave `isError` unset.",
+    "why": "A near-miss field name. The failure is then indistinguishable from success at the protocol level, so callers and hooks cannot detect it reliably."
+   },
+   {
+    "t": "Return a tool result with `isError: true` and the error details in the content.",
+    "why": "The MCP `isError` flag marks a tool result as a failure while keeping it in the conversation so the model can read it and decide what to do."
+   },
+   {
+    "t": "Return an empty content array so the model infers that nothing was refunded.",
+    "why": "Silently returning empty output hides the failure and looks like a valid empty result."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Use the MCP `isError` flag to communicate tool failure back to the agent, with details in the content the model can act on.",
+  "verify": false,
+  "source": "F guide 2.2",
+  "decider": "Protocol-defined failure flag with details kept visible. A protocol-level error would also signal failure, but it is meant for protocol faults and is not the tool-failure pattern."
+ },
+ {
+  "id": "F2.2-02",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "The agent keeps retrying a refund that is being rejected, then tells customers \"something went wrong\". The agent loop and a logging hook both need to tell retryable from non-retryable failures without reading prose. Review the tool result. Which redesign lets the agent recover correctly?",
+  "artifact": {
+   "lang": "json",
+   "title": "process_refund result",
+   "code": "{\n  \"isError\": true,\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Operation failed\"}\n  ]\n}"
   },
-  {
-    "id": "F2.1-06",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A `search_tickets` tool and a `search_docs` tool are both exposed. The agent often calls `search_tickets` for questions about product documentation. Review the definitions. What is the defect?",
-    "artifact": {
-      "lang": "json",
-      "title": "tool definitions",
-      "code": "[\n  {\"name\": \"search_tickets\",\n   \"description\": \"Searches for information using a query.\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}}}},\n  {\"name\": \"search_docs\",\n   \"description\": \"Searches for information using a query.\",\n   \"input_schema\": {\"type\": \"object\", \"properties\": {\"query\": {\"type\": \"string\"}}}}\n]"
-    },
-    "options": [
-      {
-        "t": "The tools take the same `query` parameter, so the schema must be changed to give each tool differently named parameters that reflect the corpus it searches.",
-        "why": "Parameter names are minor. The selection decision is made mostly from the description and name."
-      },
-      {
-        "t": "There are two search tools, and a well-designed server never exposes more than one.",
-        "why": "False. Several tools with distinct purposes are fine. The problem is overlap, not count."
-      },
-      {
-        "t": "The descriptions are too short; any version at least 300 words long will fix selection.",
-        "why": "Length is not the fix. A long description that still lacks boundaries and inputs would fail the same way."
-      },
-      {
-        "t": "Neither description says what it searches, returns, or when to prefer the other tool, so the model sees two interchangeable \"search\" tools.",
-        "why": "Identical verbs and no boundaries mean the descriptions do not differentiate. State the corpus, the output and the hand-off to the sibling tool."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Differentiate similar tools by naming the corpus searched, the output returned and the boundary with the neighbouring tool. More words without that content do not help.",
-    "verify": false,
-    "source": "F guide 2.1"
+  "options": [
+   {
+    "t": "Return `isError: true` with a longer free-text message explaining why the refund was rejected.",
+    "why": "Helps the customer wording, but retry decisions would still depend on parsing prose, which the loop and hook cannot do."
+   },
+   {
+    "t": "Add a retry cap of 3 in the agent loop and keep the current message.",
+    "why": "Caps waste three attempts on a non-retryable error and still leave the agent without the cause."
+   },
+   {
+    "t": "Return `isError: true` with `errorCategory`, `isRetryable` and a readable cause.",
+    "why": "Category and retryability let the agent choose between retry, fix input, explain or escalate, and let code act on them without parsing text."
+   },
+   {
+    "t": "Tell the agent in the system prompt never to retry any refund error and to apologise instead.",
+    "why": "Probabilistic, and it also stops retries of genuine transient failures that should be retried."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Uniform \"Operation failed\" responses prevent appropriate recovery. Return structured metadata: category, isRetryable and a specific description.",
+  "verify": false,
+  "source": "F guide 2.2",
+  "decider": "Machine-readable recovery signal. A descriptive free-text message would also help the customer wording, but code cannot act on prose, so retries stay uncontrolled."
+ },
+ {
+  "id": "F2.2-03",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Sort each error returned by the support tools into the category it belongs to.",
+  "buckets": [
+   "transient (retry)",
+   "validation (fix input)",
+   "business (explain, do not retry)",
+   "permission (do not retry)"
+  ],
+  "items": [
+   {
+    "t": "`lookup_order` timed out after 10 seconds talking to the orders database",
+    "b": 0,
+    "why": "Timeouts and temporary unavailability usually succeed on retry, so the agent or subagent may retry with backoff."
+   },
+   {
+    "t": "`lookup_order` rejected `order_id: \"12345\"` because it must match `ORD-` followed by 8 digits",
+    "b": 1,
+    "why": "Bad input will fail identically every time. The agent should correct the argument, not retry unchanged."
+   },
+   {
+    "t": "`process_refund` refused: item is final sale and outside the 30-day window",
+    "b": 2,
+    "why": "A policy violation. Retrying cannot help, so return `isRetryable: false` and a customer-friendly explanation."
+   },
+   {
+    "t": "`process_refund` returned 403 because the agent credentials lack the `refunds:write` scope",
+    "b": 3,
+    "why": "An authorisation problem needs a person or config change. Retrying is pointless and the agent should not try to work around it."
+   },
+   {
+    "t": "`get_customer` returned 503 while the CRM service was restarting",
+    "b": 0,
+    "why": "Service unavailability is transient. A short backoff and retry is appropriate."
+   },
+   {
+    "t": "`process_refund` rejected `amount: -40` because amount must be a positive number",
+    "b": 1,
+    "why": "Malformed argument. Fix the value rather than retry."
+   }
+  ],
+  "explain": "Four categories drive four recoveries: retry transient, correct validation input, explain business rules, and stop on permission. Only transient errors are normally retryable.",
+  "verify": false,
+  "source": "F guide 2.2"
+ },
+ {
+  "id": "F2.2-04",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A subagent returns the two results below for different queries. The coordinator must decide what each means for the research plan. Which interpretation is correct?",
+  "artifact": {
+   "lang": "json",
+   "title": "subagent results",
+   "code": "// Result 1 (query: \"Lumina Corp 1987 annual report\")\n{\"isError\": false, \"results\": [], \"matched\": 0}\n\n// Result 2 (query: \"Lumina Corp 2024 annual report\")\n{\"isError\": true,\n \"errorCategory\": \"transient\",\n \"isRetryable\": true,\n \"attempted\": \"search_web q=Lumina Corp 2024 annual report\",\n \"description\": \"Search provider timed out after 15s\"}"
   },
-  {
-    "id": "F2.1-07",
-    "track": "F",
-    "task": "F2.1",
-    "scenario": "S1",
-    "type": "multi",
-    "difficulty": 3,
-    "stem": "Selection between `get_customer` and `lookup_order` is still inconsistent for messages that contain only an order number plus a name. You want the proportionate fix. Select TWO.",
-    "options": [
-      {
-        "t": "Add an example query and expected tool to each description, e.g. \"ORD-48213 where is my parcel\" belongs to `lookup_order`.",
-        "why": "Concrete example queries in the descriptions resolve the ambiguous mixed-identifier case at the point of selection."
-      },
-      {
-        "t": "State in each description which identifier format it accepts and which tool to use when both are present.",
-        "why": "Input formats and explicit boundary rules settle the tie directly in the definition."
-      },
-      {
-        "t": "Train a classifier on past tickets to choose the tool before the agent runs, and retrain it as ticket wording changes.",
-        "why": "Over-engineered for a description-level ambiguity. It needs labelled data and infrastructure before simple fixes are tried."
-      },
-      {
-        "t": "Disable `lookup_order` until `get_customer` has been called three times in the same conversation, whatever the message says.",
-        "why": "An arbitrary counter does not address ambiguity and blocks legitimate order-only queries."
-      },
-      {
-        "t": "Remove both descriptions so the model relies on the tool names alone, which are already distinct enough to separate them.",
-        "why": "Removing descriptions makes selection less reliable, not more."
-      }
-    ],
-    "answer": [
-      0,
-      1
-    ],
-    "explain": "For ambiguous inputs, put example queries and explicit boundary rules in the descriptions before adding classifiers or routing code.",
-    "verify": false,
-    "source": "F guide 2.1"
+  "options": [
+   {
+    "t": "Result 1 is a valid empty result and Result 2 is a failure, so pause the whole research plan until Result 2 is resolved.",
+    "why": "Reads the two results correctly, but halting everything is disproportionate. The coordinator can retry or reroute that one query and carry on with the rest."
+   },
+   {
+    "t": "Result 1 may hide a broken integration, so rephrase and retry it until it returns something. Result 2 can be recorded as a gap.",
+    "why": "Backwards. Retrying a valid empty result wastes calls because the data is absent from the source, while the transient failure is the one worth retrying."
+   },
+   {
+    "t": "Both mean \"no information\", so record the topic as having no coverage and move on.",
+    "why": "Conflates an absent answer with an unreachable source. Result 2 may hide real information that a retry would return."
+   },
+   {
+    "t": "Result 1 is a valid empty result: the query ran and found no matches. Result 2 is an access failure, so retry or reroute it.",
+    "why": "`isError` false with zero results is a successful query with no data. A transient error means the source was never consulted, so a retry or an alternative route is warranted."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Distinguish access failures (retry or reroute decisions) from valid empty results (successful query, no matches). Never collapse them into one.",
+  "verify": false,
+  "source": "F guide 2.2",
+  "decider": "Empty result versus access failure. Pausing the whole plan reads the results correctly, but it is disproportionate when the coordinator can retry or reroute just that one query."
+ },
+ {
+  "id": "F2.2-05",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "`process_refund` currently returns \"Refund rejected\" with `isError: true` when an order is outside the refund window. Customers get vague replies and the agent sometimes retries. Both problems must be fixed. Which tool result is best?",
+  "artifact": {
+   "lang": "json",
+   "title": "current process_refund result",
+   "code": "{\n  \"isError\": true,\n  \"content\": [{\"type\": \"text\", \"text\": \"Refund rejected\"}]\n}"
   },
-  {
-    "id": "F2.2-01",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 1,
-    "stem": "Your custom MCP server's `process_refund` tool hits a failure while processing. Which mechanism lets the agent know the call failed so it can reason about recovery?",
-    "options": [
-      {
-        "t": "Return a tool result with `isError: true` and the error details in the content.",
-        "why": "The MCP `isError` flag marks a tool result as a failure while keeping it in the conversation so the model can read it and decide what to do."
-      },
-      {
-        "t": "Return a normal result whose text says \"failed\" and leave `isError` unset.",
-        "why": "The failure is then indistinguishable from success at the protocol level, and callers or hooks cannot detect it reliably."
-      },
-      {
-        "t": "Crash the MCP server process so the client reports a disconnect.",
-        "why": "A disconnect gives the agent no information about what failed and removes every other tool on that server."
-      },
-      {
-        "t": "Return an empty content array to signal there was nothing to refund.",
-        "why": "Silently returning empty output hides the failure and looks like a valid empty result."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Use the MCP `isError` flag to communicate tool failure back to the agent, with details in the content the model can act on.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "`isError: true`, `errorCategory: \"validation\"`, `isRetryable: false`, and a description saying the order date is invalid for this refund request.",
+    "why": "Right retry flag but wrong category. The input is well formed and a policy rule rejects it, so the agent would try to correct and resubmit it."
+   },
+   {
+    "t": "`isError: true`, `isRetryable: false`, and the internal rule ID from the policy engine.",
+    "why": "Stops the retries but leaves the customer wording problem: a rule ID is not something the agent can relay."
+   },
+   {
+    "t": "`isError: false` with a text message saying the refund was not processed.",
+    "why": "Hides the failure as a success, so hooks, logging and the agent loop cannot detect it."
+   },
+   {
+    "t": "`isError: true`, `errorCategory: \"business\"`, `isRetryable: false`, and a plain-language reason to relay, such as the 30-day window.",
+    "why": "Flags a policy rule, blocks pointless retries, and gives wording the agent can pass on to the customer or use to decide on escalation."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "For business-rule violations return `isRetryable: false` plus a customer-friendly explanation, so the agent can communicate appropriately and avoid wasted retries.",
+  "verify": false,
+  "source": "F guide 2.2",
+  "decider": "Fix retries and customer wording together. A non-retryable flag with only a rule ID would also stop the retries, but it leaves the agent with nothing it can say to the customer."
+ },
+ {
+  "id": "F2.2-06",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S4",
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A developer-tools MCP server's `read_repo_file` tool receives `path: \"src//utils.ts\"` and returns \"Error\". The agent retries the identical call four times. Select TWO additions to the error result that most directly stop the identical retries.",
+  "options": [
+   {
+    "t": "A `retryAfterSeconds: 2` field so the retries are spaced out over time.",
+    "why": "Treats the failure as transient. The same call would fail identically after the pause."
+   },
+   {
+    "t": "`errorCategory: \"validation\"` together with `isRetryable: false` on the result.",
+    "why": "Marks the failure as bad input that will not change on retry, so the agent corrects the argument instead."
+   },
+   {
+    "t": "The full stack trace from the path-normalisation function in the server.",
+    "why": "Noisy, and it does not say whether to retry or what to change."
+   },
+   {
+    "t": "A description naming the invalid field and the format expected, e.g. no double slashes.",
+    "why": "Specific, human-readable detail lets the agent fix the call on the next attempt."
+   },
+   {
+    "t": "An `attemptNumber` field showing how many times this same call has failed.",
+    "why": "Informational only. It tells the agent how many times it failed, not why or what to change."
+   }
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explain": "Structured metadata (category, retryability, specific description) prevents wasted retries on errors that cannot succeed unchanged.",
+  "verify": false,
+  "source": "F guide 2.2",
+  "decider": "Say what kind of failure it is and what to fix. A retry-after delay would also reduce hammering, but it implies the identical call will succeed later, which it never will."
+ },
+ {
+  "id": "F2.2-07",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S3",
+  "type": "order",
+  "difficulty": 3,
+  "stem": "The web search subagent hits a transient timeout. Put the recovery steps in the order a well-designed multi-agent system performs them.",
+  "items": [
+   "Subagent receives a tool result with `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`",
+   "Subagent retries locally with backoff, without involving the coordinator",
+   "Retries are exhausted, so the subagent stops and assembles the failure details",
+   "Subagent returns failure type, attempted query, partial results and alternatives to the coordinator",
+   "Coordinator chooses a recovery, such as an alternative source, or proceeds with partial results and annotates the coverage gap"
+  ],
+  "explain": "Resolve transient failures locally, and propagate only what cannot be resolved, together with context: failure type, what was attempted, partial results and alternatives. The coordinator then recovers intelligently.",
+  "verify": false,
+  "source": "F guide 2.2"
+ },
+ {
+  "id": "F2.3-01",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "In your research system the synthesis subagent was given the full tool set, including `web_search` and `fetch_url`. Traces show it starts new web searches mid-synthesis, producing unattributed claims and duplicated work. Which change guarantees it can no longer start searches?",
+  "artifact": {
+   "lang": "json",
+   "title": "synthesis AgentDefinition",
+   "code": "{\n  \"synthesis\": {\n    \"description\": \"Combines findings into a cited draft\",\n    \"prompt\": \"Synthesize the supplied findings. Preserve source attribution.\",\n    \"tools\": [\"web_search\", \"fetch_url\", \"read_findings\", \"write_draft\"]\n  }\n}"
   },
-  {
-    "id": "F2.2-02",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "The agent keeps retrying a refund that is being rejected, then tells customers \"something went wrong\". Review the tool result. Which redesign lets the agent recover correctly?",
-    "artifact": {
-      "lang": "json",
-      "title": "process_refund result",
-      "code": "{\n  \"isError\": true,\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Operation failed\"}\n  ]\n}"
-    },
-    "options": [
-      {
-        "t": "Keep the text generic but include an HTTP status code in the string.",
-        "why": "A status code buried in prose is still a uniform error that gives no explicit retry decision or customer-ready explanation."
-      },
-      {
-        "t": "Throw an exception in the server so the SDK surfaces a full stack trace and error message to the model.",
-        "why": "Stack traces are noisy, not actionable, and may leak internals. They carry no category or retry guidance."
-      },
-      {
-        "t": "Return `isError: true` with `errorCategory`, `isRetryable` and a readable cause description.",
-        "why": "Category and retryability let the agent choose between retry, fix input, explain, or escalate, instead of treating every failure alike."
-      },
-      {
-        "t": "Return the same message but add a hard cap of 3 retries in the agent loop.",
-        "why": "Caps waste three attempts on a non-retryable error and still leave the agent without the cause."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Uniform \"Operation failed\" responses prevent appropriate recovery. Return structured metadata: category, isRetryable and a specific description.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "Add a system prompt paragraph telling the synthesis agent never to search the web and to request missing facts from the coordinator.",
+    "why": "Prompt rules are probabilistic. The tools remain available, so occasional misuse continues."
+   },
+   {
+    "t": "Remove `fetch_url` from the synthesis agent's tools but keep `web_search` so it can still do light lookups.",
+    "why": "Partial fix: it can still start new searches, which is the behaviour producing the unattributed claims."
+   },
+   {
+    "t": "Restrict the synthesis agent's tools to those its role needs, and leave web research to the search subagent.",
+    "why": "Agents given tools outside their specialisation tend to misuse them. Scoping tools to the role removes the option itself."
+   },
+   {
+    "t": "Move the synthesis agent to a more capable model that follows role boundaries more reliably.",
+    "why": "Costs more and is still probabilistic. A stronger model can still call tools it has been given."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Restrict each subagent's tool set to its role to prevent cross-specialisation misuse. Enforce through available tools, not through prompt requests.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Must guarantee, not discourage. A prompt rule would also steer behaviour, but the tools stay available, so the misuse can still happen on any run."
+ },
+ {
+  "id": "F2.3-02",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "The synthesis agent needs quick fact checks (dates, names, statistics) dozens of times per report, and each currently costs a round trip through the coordinator and the search agent. About 15% of checks need deeper investigation. Security has ruled out giving the synthesis agent open-ended web access. Which design best balances speed and control?",
+  "artifact": {
+   "lang": "json",
+   "title": "verify_fact definition",
+   "code": "{\n  \"name\": \"verify_fact\",\n  \"description\": \"Checks ONE simple claim (a date, name or statistic) against its cited source. Returns {verdict, evidence_excerpt, source_url}. Use for quick checks only. For multi-source or open-ended questions, request the coordinator.\",\n  \"input_schema\": {\"type\": \"object\",\n    \"properties\": {\"claim\": {\"type\": \"string\"}, \"source_url\": {\"type\": \"string\"}},\n    \"required\": [\"claim\", \"source_url\"]}\n}"
   },
-  {
-    "id": "F2.2-03",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S1",
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "Sort each error returned by the support tools into the category it belongs to.",
-    "buckets": [
-      "transient (retry)",
-      "validation (fix input)",
-      "business (explain, do not retry)",
-      "permission (do not retry)"
-    ],
-    "items": [
-      {
-        "t": "`lookup_order` timed out after 10 seconds talking to the orders database",
-        "b": 0,
-        "why": "Timeouts and temporary unavailability usually succeed on retry, so the agent or subagent may retry with backoff."
-      },
-      {
-        "t": "`lookup_order` rejected `order_id: \"12345\"` because it must match `ORD-` followed by 8 digits",
-        "b": 1,
-        "why": "Bad input will fail identically every time. The agent should correct the argument, not retry unchanged."
-      },
-      {
-        "t": "`process_refund` refused: item is final sale and outside the 30-day window",
-        "b": 2,
-        "why": "A policy violation. Retrying cannot help, so return `isRetryable: false` and a customer-friendly explanation."
-      },
-      {
-        "t": "`process_refund` returned 403 because the agent credentials lack the `refunds:write` scope",
-        "b": 3,
-        "why": "An authorisation problem needs a person or config change. Retrying is pointless and the agent should not try to work around it."
-      },
-      {
-        "t": "`get_customer` returned 503 while the CRM service was restarting",
-        "b": 0,
-        "why": "Service unavailability is transient. A short backoff and retry is appropriate."
-      },
-      {
-        "t": "`process_refund` rejected `amount: -40` because amount must be a positive number",
-        "b": 1,
-        "why": "Malformed argument. Fix the value rather than retry."
-      }
-    ],
-    "explain": "Four categories drive four recoveries: retry transient, correct validation input, explain business rules, and stop on permission. Only transient errors are normally retryable.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "Have the search agent attach a verification note to every claim up front, so synthesis never needs to run checks.",
+    "why": "Speculative. It multiplies search work on every claim, when only some will ever need checking."
+   },
+   {
+    "t": "Have it queue all verification needs and send them in one batch to the coordinator at the end.",
+    "why": "Creates blocking dependencies, because later synthesis steps often depend on facts that were not yet verified."
+   },
+   {
+    "t": "Give it a scoped `verify_fact` tool for simple lookups; route complex checks via the coordinator to the search agent.",
+    "why": "Least privilege: the common case is handled in place with a limited cross-role tool, while hard cases keep the existing coordination."
+   },
+   {
+    "t": "Give it a `verify_fact` tool that can run open multi-source web searches for any claim it is handed to check.",
+    "why": "Removes the round trips but is effectively open-ended web access under another name, which the constraint rules out."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Provide scoped cross-role tools for high-frequency, simple needs (like `verify_fact`) while routing complex cases through the coordinator.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Speed within a scoped-access limit. A broad verify tool would also remove the round trips, but it breaks the ban on open-ended web access for the synthesis agent."
+ },
+ {
+  "id": "F2.3-03",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A pipeline step must run `extract_metadata` first on every document, with no exceptions, and only then let the model choose among enrichment tools in later turns. Which `tool_choice` approach achieves this?",
+  "artifact": {
+   "lang": "json",
+   "title": "tool_choice options",
+   "code": "{\"tool_choice\": {\"type\": \"auto\"}}\n{\"tool_choice\": {\"type\": \"any\"}}\n{\"tool_choice\": {\"type\": \"tool\", \"name\": \"extract_metadata\"}}"
   },
-  {
-    "id": "F2.2-04",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A subagent returns the two results below for different queries. The coordinator must decide what each means for the research plan. Which interpretation is correct?",
-    "artifact": {
-      "lang": "json",
-      "title": "subagent results",
-      "code": "// Result 1 (query: \"Lumina Corp 1987 annual report\")\n{\"isError\": false, \"results\": [], \"matched\": 0}\n\n// Result 2 (query: \"Lumina Corp 2024 annual report\")\n{\"isError\": true,\n \"errorCategory\": \"transient\",\n \"isRetryable\": true,\n \"attempted\": \"search_web q=Lumina Corp 2024 annual report\",\n \"description\": \"Search provider timed out after 15s\"}"
-    },
-    "options": [
-      {
-        "t": "Both mean \"no information\", so the coordinator should record the topic as having no coverage and move on.",
-        "why": "Conflates an absent answer with an unreachable source. Result 2 may hide real information that a retry would return."
-      },
-      {
-        "t": "Result 1 is a valid empty result: the query ran and found no matches. Result 2 is an access failure with a retry decision to make.",
-        "why": "`isError` false with zero results is a successful query with no data. A transient error means the source was never consulted, so retrying or an alternative route is warranted."
-      },
-      {
-        "t": "Result 1 is the failure, because empty results usually indicate a broken integration, so retry it.",
-        "why": "Retrying a valid empty result wastes calls. The data is absent from the source and will stay absent."
-      },
-      {
-        "t": "Neither can be interpreted without the subagent's full conversation history, so the coordinator should request it.",
-        "why": "Structured fields exist precisely so the coordinator can decide without the transcript."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Distinguish access failures (retry or reroute decisions) from valid empty results (successful query, no matches). Never collapse them into one.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "Use `{\"type\": \"any\"}` on the first request and list `extract_metadata` first in the `tools` array.",
+    "why": "`any` guarantees some tool call, but array position does not decide which tool the model picks."
+   },
+   {
+    "t": "Use `{\"type\": \"auto\"}` and tell the model in the system prompt to always start with `extract_metadata`.",
+    "why": "`auto` allows plain text or any tool, and prompt instructions are probabilistic. Ordering is not guaranteed."
+   },
+   {
+    "t": "Use `{\"type\": \"any\"}` on the first request so a tool call is guaranteed.",
+    "why": "`any` guarantees a tool call but lets the model pick which, so `extract_metadata` may not be first."
+   },
+   {
+    "t": "Force `{\"type\": \"tool\", \"name\": \"extract_metadata\"}` first, then switch to `{\"type\": \"auto\"}` afterwards.",
+    "why": "Forced selection guarantees the named tool is called first. Later steps are processed in follow-up turns with normal selection."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "`auto` lets the model answer in text, `any` forces some tool call, and `{\"type\":\"tool\",\"name\":...}` forces a specific tool. Use forced selection for one required first step, then relax it.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Guaranteed first step. Prompting for it would also usually work, but `auto` and prompt wording cannot guarantee that this specific tool runs first on every document."
+ },
+ {
+  "id": "F2.3-04",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A support intake step must always end in an action: `get_customer`, `lookup_order` or `escalate_to_human`. Which one is right varies by message. With `tool_choice: {\"type\": \"auto\"}`, about 6% of turns return friendly conversational text and no tool call, stalling the workflow. Which change is most appropriate?",
+  "options": [
+   {
+    "t": "Set `tool_choice` to `{\"type\": \"tool\", \"name\": \"get_customer\"}` for the intake step.",
+    "why": "Forces a single tool even when the right action is an order lookup or escalation, so wrong calls become guaranteed."
+   },
+   {
+    "t": "Keep `auto` and add \"you must always call a tool\" to the system prompt.",
+    "why": "Still probabilistic. A non-zero share of turns will return text, and a request setting exists for exactly this."
+   },
+   {
+    "t": "Keep `auto` and have the code re-send the request whenever a response contains no tool call at all.",
+    "why": "Works eventually, but it spends an extra call on every miss and still leaves the setting that guarantees a tool call unused."
+   },
+   {
+    "t": "Set `tool_choice` to `{\"type\": \"any\"}` so a tool call is required but the model still chooses which.",
+    "why": "`any` guarantees a tool call rather than conversational text while preserving the model's choice among the three tools."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Use `tool_choice: \"any\"` when you must guarantee a tool call but cannot know which tool is right in advance.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Guarantee a call without fixing which tool. Re-sending on a miss would also end in a tool call, but it pays for a wasted request each time a setting already prevents the text reply."
+ },
+ {
+  "id": "F2.3-05",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A developer wires a forced `tool_choice` into the coordinator loop. The run now never finishes: each response is another `web_search` call, and `stop_reason` is never `end_turn`. Logs confirm every tool result is appended to `messages` before the next request. What is the root cause?",
+  "artifact": {
+   "lang": "python",
+   "title": "coordinator loop",
+   "code": "while True:\n    resp = client.messages.create(\n        model=MODEL, tools=TOOLS, messages=messages,\n        tool_choice={\"type\": \"tool\", \"name\": \"web_search\"},\n    )\n    if resp.stop_reason == \"end_turn\":\n        break\n    messages += run_tools(resp)"
   },
-  {
-    "id": "F2.2-05",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "`process_refund` currently returns \"Refund rejected\" with `isError: true` when an order is outside the refund window. Customers get vague replies and the agent sometimes retries. Which tool result is best?",
-    "artifact": {
-      "lang": "json",
-      "title": "current process_refund result",
-      "code": "{\n  \"isError\": true,\n  \"content\": [{\"type\": \"text\", \"text\": \"Refund rejected\"}]\n}"
-    },
-    "options": [
-      {
-        "t": "`isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`, so the agent tries again after the 30-day window rule is reviewed by the policy team.",
-        "why": "Mislabels a policy violation as transient. The agent would retry a refund that can never succeed."
-      },
-      {
-        "t": "`isError: false` with a text message saying the refund was not processed.",
-        "why": "Hides the failure as a success, so hooks, logging and the agent loop cannot detect it."
-      },
-      {
-        "t": "`isError: true` with the internal rule ID and a stack trace from the policy engine.",
-        "why": "Not customer-friendly and carries no category or retry flag. Internals leak and recovery stays ambiguous."
-      },
-      {
-        "t": "`isError: true`, `errorCategory: \"business\"`, `isRetryable: false`, and a plain-language reason the agent can relay, such as the 30-day window.",
-        "why": "Flags the failure as a policy rule, blocks pointless retries, and gives wording the agent can pass on to the customer or use to decide on escalation."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "For business-rule violations return `isRetryable: false` plus a customer-friendly explanation, so the agent can communicate appropriately and avoid wasted retries.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "The loop has no iteration cap, so it cannot end once the model starts calling tools.",
+    "why": "A cap would stop the run, but it only masks the defect. The loop is meant to end on `end_turn`, which the request setting prevents."
+   },
+   {
+    "t": "The `web_search` tool description is too broad, so the model keeps selecting it.",
+    "why": "The model has no choice. Forcing overrides description-based selection entirely."
+   },
+   {
+    "t": "`tool_choice` forces `web_search` on every iteration, so no final answer is ever produced.",
+    "why": "A forced tool applies to every request it is attached to. It must be limited to the step that needs it, then relaxed to `auto`."
+   },
+   {
+    "t": "The loop should break when a response contains no tool call, rather than waiting for `end_turn`.",
+    "why": "Neither condition can occur, because every response must be a `web_search` call while the setting is forced."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "A forced `tool_choice` persists on every request that carries it. Force only the step that needs it and return to `auto` for later turns.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Root cause, not mitigation. An iteration cap would also stop the run, but it hides the forced `tool_choice` that prevents the model from ever producing a final answer."
+ },
+ {
+  "id": "F2.3-06",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "The document analysis subagent has a general `fetch_url` tool and sometimes pulls arbitrary web pages, including forum posts, into its analysis. Compliance requires that it can only ever analyse approved document sources. What is the best change?",
+  "options": [
+   {
+    "t": "Replace `fetch_url` with a `load_document` tool that validates URLs against an approved list.",
+    "why": "Replacing a generic tool with a constrained alternative bakes the rule into the tool, so it holds regardless of what the model decides."
+   },
+   {
+    "t": "Keep `fetch_url` and add a system prompt list of banned domains.",
+    "why": "Prompt lists are probabilistic and easy to miss as new domains appear."
+   },
+   {
+    "t": "Move `fetch_url` to the coordinator and have it fetch all pages up front before delegating.",
+    "why": "Pushes unscoped fetching into the coordinator, where it can still pull unapproved pages."
+   },
+   {
+    "t": "Keep `fetch_url` and add a review agent that discards any analysis based on unapproved sources.",
+    "why": "Detects problems after the fact. Unapproved content has already been fetched and analysed, and the extra agent adds cost."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Replace broad generic tools with constrained alternatives that enforce the boundary in the tool itself.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "Must hold regardless of model behaviour. A review agent would also catch bad sources, but only after unapproved pages were fetched, while a constrained tool prevents the fetch."
+ },
+ {
+  "id": "F2.3-07",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An engineering assistant connects to 6 MCP servers, and a developer notices the agent now misfires between similar tools, with about 45 tools available to each agent. Subagents already exist for code search, test runs and ticket updates, but each is handed the full set. What is the most effective first response?",
+  "options": [
+   {
+    "t": "Add a classifier in front of the agent that predicts the likely tool subset for each message.",
+    "why": "Would reduce the choices, but it is a new component to build and maintain when the existing subagent roles already define the subsets."
+   },
+   {
+    "t": "Merge near-duplicate tools across servers into fewer general-purpose tools.",
+    "why": "A valid design direction, but a much larger change than a first step warrants, and general tools are harder to describe distinctly."
+   },
+   {
+    "t": "Switch to a larger-context model so all 45 definitions fit comfortably.",
+    "why": "The issue is selection complexity, not whether the definitions fit. More context does not sharpen choices."
+   },
+   {
+    "t": "Give each subagent only the 4 to 6 tools its role needs, instead of the full set.",
+    "why": "Too many tools raises decision complexity and degrades selection reliability. Role-scoped sets keep each choice small using roles that already exist."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Giving an agent too many tools (say 45 rather than 18) degrades selection. Scope tools to the role and keep sets small.",
+  "verify": false,
+  "source": "F guide 2.3",
+  "decider": "First step, existing roles. A tool-subset classifier would also shrink the choice, but it builds new machinery when each subagent's role already defines the tools it needs."
+ },
+ {
+  "id": "F2.4-01",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 1,
+  "stem": "Your team wants everyone who clones the repository to get the same Jira and GitHub MCP servers without manual setup, and the configuration must be reviewed through pull requests. Where should these servers be configured?",
+  "options": [
+   {
+    "t": "In each developer's own `~/.claude.json` file on their machine.",
+    "why": "User-level configuration is personal. It is not shared through version control, so each developer would have to set it up."
+   },
+   {
+    "t": "In a `.claude/mcp.json` file inside the repository.",
+    "why": "A near-miss name. The project-scoped file is `.mcp.json` at the repository root, not a file inside `.claude/`."
+   },
+   {
+    "t": "In a committed project-level `.mcp.json` file.",
+    "why": "Project-scoped `.mcp.json` is the shared team configuration and arrives with the repository."
+   },
+   {
+    "t": "In the root `CLAUDE.md` file as a list of server URLs.",
+    "why": "CLAUDE.md holds instructions and context. It does not define MCP server connections."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Shared team tooling goes in project-level `.mcp.json`. Personal or experimental servers go in user-level `~/.claude.json`.",
+  "verify": true,
+  "source": "F guide 2.4",
+  "decider": "Shared via the repo. User-level config would also work on one machine, but it is personal and is not distributed or reviewed through version control."
+ },
+ {
+  "id": "F2.4-02",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A teammate opens a PR adding the `.mcp.json` below. The team wants the GitHub server definition shared through the repo, and a security rule says credentials must never be committed. What is the correct change?",
+  "artifact": {
+   "lang": "json",
+   "title": ".mcp.json",
+   "code": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": {\n        \"GITHUB_PERSONAL_ACCESS_TOKEN\": \"ghp_a1B2c3D4e5F6g7H8i9J0\"\n      }\n    }\n  }\n}"
   },
-  {
-    "id": "F2.2-06",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S4",
-    "type": "multi",
-    "difficulty": 2,
-    "stem": "A developer-tools MCP server's `read_repo_file` tool receives `path: \"src//utils.ts\"` and returns \"Error\". The agent retries the identical call four times. Select TWO additions to the error result that stop the wasted retries.",
-    "options": [
-      {
-        "t": "`errorCategory: \"validation\"` together with `isRetryable: false`.",
-        "why": "Marks the failure as bad input that will not change on retry, so the agent corrects the argument instead."
-      },
-      {
-        "t": "A description naming the invalid field and the expected format, e.g. a path with no double slashes.",
-        "why": "Specific, human-readable detail lets the agent fix the call on the next attempt."
-      },
-      {
-        "t": "The full server stack trace and every environment variable available to the failing process.",
-        "why": "Noisy, can expose secrets, and does not state whether to retry."
-      },
-      {
-        "t": "An HTTP 500 status code in the content text, with the raw upstream response body appended.",
-        "why": "Suggests a server fault, which agents usually treat as transient and retry."
-      },
-      {
-        "t": "A cap of 10 retries in the agent loop so repeated failures are eventually abandoned.",
-        "why": "Raises waste. A cap is a blunt backstop and does not tell the agent what to fix."
-      }
-    ],
-    "answer": [
-      0,
-      1
-    ],
-    "explain": "Structured metadata (category, retryability, specific description) prevents wasted retries on errors that cannot succeed unchanged.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "Replace the token with a read-only, fine-grained token and keep it in the file.",
+    "why": "Reduces the damage if leaked, but it is still a credential committed to version control, which the rule forbids."
+   },
+   {
+    "t": "Add `.mcp.json` to `.gitignore` and have each developer create their own copy.",
+    "why": "Keeps the secret out of the repo but gives up the shared server definition the team wants."
+   },
+   {
+    "t": "Move the whole file to `~/.claude.json` and keep the hardcoded token.",
+    "why": "Solves sharing the wrong way: teammates lose the shared server, and the secret is still stored in plain text."
+   },
+   {
+    "t": "Replace the token with `${GITHUB_TOKEN}` so each developer supplies their own.",
+    "why": "Environment variable expansion keeps credentials out of version control while the server definition stays shared."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Use environment variable expansion (e.g. `${GITHUB_TOKEN}`) in project `.mcp.json` so shared server definitions never contain secrets.",
+  "verify": true,
+  "source": "F guide 2.4",
+  "decider": "Share the definition, not the secret. Ignoring the file would also keep the token out of the repo, but it gives up the shared server definition the team wants."
+ },
+ {
+  "id": "F2.4-03",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S2",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Where should each MCP server be configured?",
+  "buckets": [
+   "Project `.mcp.json` (shared)",
+   "User `~/.claude.json` (personal)"
+  ],
+  "items": [
+   {
+    "t": "The team's Jira server that every developer and the CI job needs",
+    "b": 0,
+    "why": "Shared tooling the whole team depends on belongs in version-controlled project config."
+   },
+   {
+    "t": "A GitHub server using `${GITHUB_TOKEN}` for the whole team",
+    "b": 0,
+    "why": "A shared definition with env var expansion keeps the token out of the committed file."
+   },
+   {
+    "t": "An experimental server you are trying out for a week",
+    "b": 1,
+    "why": "Personal and experimental servers should not be pushed onto teammates."
+   },
+   {
+    "t": "A server pointing at your own private notes database",
+    "b": 1,
+    "why": "Personal data source with personal credentials. Keep it user-scoped."
+   },
+   {
+    "t": "The internal docs-search server new joiners need from day one",
+    "b": 0,
+    "why": "Anything that must work immediately after cloning is project scope."
+   },
+   {
+    "t": "A prototype server you built that is not ready for others to run",
+    "b": 1,
+    "why": "Not ready for sharing, so keep it in user-level config until it is."
+   }
+  ],
+  "explain": "Project `.mcp.json` is for shared team tooling and is version controlled. User `~/.claude.json` is for personal and experimental servers.",
+  "verify": true,
+  "source": "F guide 2.4"
+ },
+ {
+  "id": "F2.4-04",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A developer-productivity agent works against a company knowledge base of about 3,000 pages whose hierarchy changes weekly. Engineers' questions are usually broad (\"how do we handle X?\") and rarely name a page, so the agent first has to learn what documentation exists. It calls a `list_pages` tool repeatedly to find out. Which change reduces these exploratory calls most directly?",
+  "options": [
+   {
+    "t": "Add a `search_pages` tool that takes a keyword so the agent can find pages directly by name.",
+    "why": "Helps when the agent already knows what to look for, but questions here rarely name a page, so it would still be guessing keywords without seeing what exists."
+   },
+   {
+    "t": "Paste the top-level section names into the system prompt for the agent to refer to.",
+    "why": "Gives some visibility, but it is hand-maintained and goes stale as the hierarchy changes weekly."
+   },
+   {
+    "t": "Load the full text of every page into the system prompt at the start of each session.",
+    "why": "Floods context with irrelevant content at roughly 3,000 pages, when only a catalog of what exists is needed."
+   },
+   {
+    "t": "Expose the documentation hierarchy as an MCP resource so the agent sees what exists.",
+    "why": "MCP resources suit content catalogs (documentation hierarchies, issue summaries, database schemas) and give visibility without exploratory tool calls."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Use MCP resources to expose catalogs of available data, and keep tools for actions. This gives the agent visibility and cuts exploratory calls.",
+  "verify": false,
+  "source": "F guide 2.4",
+  "decider": "Visibility that stays current, without exploration. A static list of section names would also give visibility, but it goes stale as the hierarchy changes each week."
+ },
+ {
+  "id": "F2.4-05",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "Your team installed an MCP server with a `semantic_code_search` tool that finds code by meaning and returns ranked snippets with call context. Developers find that the agent still uses built-in Grep for conceptual searches. What is the most effective fix for the root cause?",
+  "artifact": {
+   "lang": "json",
+   "title": "semantic_code_search (current)",
+   "code": "{\n  \"name\": \"semantic_code_search\",\n  \"description\": \"Search code.\"\n}"
   },
-  {
-    "id": "F2.2-07",
-    "track": "F",
-    "task": "F2.2",
-    "scenario": "S3",
-    "type": "order",
-    "difficulty": 3,
-    "stem": "The web search subagent hits a transient timeout. Put the recovery steps in the order a well-designed multi-agent system performs them.",
-    "items": [
-      "Subagent receives a tool result with `isError: true`, `errorCategory: \"transient\"`, `isRetryable: true`",
-      "Subagent retries locally with backoff, without involving the coordinator",
-      "Retries are exhausted, so the subagent stops and assembles the failure details",
-      "Subagent returns failure type, attempted query, partial results and alternatives to the coordinator",
-      "Coordinator chooses a recovery, such as an alternative source, or proceeds with partial results and annotates the coverage gap"
-    ],
-    "explain": "Resolve transient failures locally, and propagate only what cannot be resolved, together with context: failure type, what was attempted, partial results and alternatives. The coordinator then recovers intelligently.",
-    "verify": false,
-    "source": "F guide 2.2"
+  "options": [
+   {
+    "t": "Remove Grep from the agent's tool list.",
+    "why": "Heavy-handed. Grep is the right choice for literal pattern searches, and removing it breaks those tasks."
+   },
+   {
+    "t": "Add a `/semsearch` slash command that developers run manually when they want semantic results.",
+    "why": "A real feature in the wrong place: it relies on developers remembering to invoke it and does not change the agent's own tool choice."
+   },
+   {
+    "t": "Rewrite the MCP tool description to say what it finds, how results are ranked, and when it beats Grep.",
+    "why": "A thin MCP description loses to familiar built-ins. Detailed capability and output descriptions steer the agent to the more capable tool."
+   },
+   {
+    "t": "Add a CLAUDE.md line saying \"prefer semantic search for conceptual questions\" and keep the tool description as is.",
+    "why": "Would help somewhat, but it is a general preference that never explains what the tool returns, so the vague definition stays."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Enhance MCP tool descriptions with capabilities, outputs and boundaries so the agent stops defaulting to built-in tools like Grep.",
+  "verify": false,
+  "source": "F guide 2.4",
+  "decider": "Root cause is the vague description. A CLAUDE.md preference would also nudge selection, but the definition the model reads at selection time would still say only \"Search code.\""
+ },
+ {
+  "id": "F2.4-06",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "Your support platform needs Jira ticket creation, plus a refund-approval workflow that encodes your own finance rules and internal policy checks, which must be enforced every time. You want the lowest ongoing maintenance that still meets that. How should you source the MCP servers?",
+  "options": [
+   {
+    "t": "Build custom servers for both so you control every line.",
+    "why": "Rebuilds a commodity integration and takes on its maintenance for no gain."
+   },
+   {
+    "t": "Adopt a community Jira MCP server and describe the finance rules in the system prompt for a generic payments server.",
+    "why": "Community servers suit Jira, but rules written in a prompt are probabilistic, and these must be enforced every time."
+   },
+   {
+    "t": "Use a community server for both by forking it and editing its source to add the finance rules.",
+    "why": "Forking a general server to carry bespoke policy logic creates an unmaintainable fork."
+   },
+   {
+    "t": "Adopt a community Jira MCP server, and build a custom server only for the refund-approval workflow.",
+    "why": "Community servers fit standard integrations. Reserve custom development for team-specific logic that no off-the-shelf server provides."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Prefer existing community MCP servers for standard integrations (e.g. Jira) and reserve custom servers for team-specific workflows.",
+  "verify": false,
+  "source": "F guide 2.4",
+  "decider": "Custom only where the logic is yours. Putting the rules in a prompt would also avoid building a server, but it cannot enforce the finance rules every time."
+ },
+ {
+  "id": "F2.4-07",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A developer has a Postgres MCP server in `~/.claude.json` and the team's GitHub server in the project `.mcp.json`. Which describes the tools the agent has once the session connects?",
+  "options": [
+   {
+    "t": "Only the project servers, because project scope overrides user scope entirely when both are configured.",
+    "why": "Scopes combine here. Project config does not hide servers defined at user level."
+   },
+   {
+    "t": "Both servers' tools are available, but the Postgres tools only appear after the developer enables them each session.",
+    "why": "Invented gating. Configured servers' tools are discovered at connection, with no per-session enable step for user-scoped servers."
+   },
+   {
+    "t": "Tools from both servers are discovered at connection time and available simultaneously.",
+    "why": "Tools from all configured MCP servers, across scopes, are discovered at connection time and all available at once."
+   },
+   {
+    "t": "Only the Postgres server, because user config always wins over shared config.",
+    "why": "User config does not suppress the team's servers either."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Tools from all configured MCP servers (project and user scope) are discovered at connection and available simultaneously.",
+  "verify": true,
+  "source": "F guide 2.4",
+  "decider": "Scopes combine rather than override. A project-wins rule sounds plausible, but project config does not hide servers defined at user level."
+ },
+ {
+  "id": "F2.5-01",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 1,
+  "stem": "In a repository of about 2,500 source files, an engineer asks the agent for a complete list of every place that calls `calculateShipping(`. Which approach is the right first choice?",
+  "options": [
+   {
+    "t": "Glob with the pattern `**/*shipping*`, then report the files returned.",
+    "why": "Glob matches file paths. It finds files named like that, not call sites inside other files."
+   },
+   {
+    "t": "Glob `**/*.ts`, then Read each file looking for the call.",
+    "why": "Would eventually find the calls, but it loads thousands of files into context when a content search does the filtering."
+   },
+   {
+    "t": "Read the main entry file and follow its imports until the calls appear.",
+    "why": "Follows one path through the code, so it cannot give a complete list of callers across the repository."
+   },
+   {
+    "t": "Grep for the function name across the repository.",
+    "why": "Grep searches contents, which is what finding callers, error messages or imports requires."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Grep for content, Glob for file names and paths, Read/Write for whole files, Edit for targeted unique-text changes.",
+  "verify": false,
+  "source": "F guide 2.5",
+  "decider": "Complete list of content matches. Globbing and reading every source file would also find the calls, but it floods context when a content search returns just the matching lines."
+ },
+ {
+  "id": "F2.5-02",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Which built-in tool is the best fit for each task?",
+  "buckets": [
+   "Grep",
+   "Glob",
+   "Read / Write",
+   "Edit"
+  ],
+  "items": [
+   {
+    "t": "Find every file matching `**/*.test.tsx`",
+    "b": 1,
+    "why": "Matching by file name or extension pattern is Glob's job."
+   },
+   {
+    "t": "Locate where the error message \"Payment declined\" is produced",
+    "b": 0,
+    "why": "Searching contents for a string is Grep."
+   },
+   {
+    "t": "Find all lines importing `legacy_billing`",
+    "b": 0,
+    "why": "Import statements are content, so use Grep."
+   },
+   {
+    "t": "Load the whole of `config.py` to review it",
+    "b": 2,
+    "why": "Read returns full file contents."
+   },
+   {
+    "t": "Change one uniquely identifiable line in `routes.py`",
+    "b": 3,
+    "why": "Edit makes targeted modifications using unique text matching."
+   },
+   {
+    "t": "List every `*.sql` file under any `migrations` directory",
+    "b": 1,
+    "why": "Path pattern matching again, which is Glob."
+   },
+   {
+    "t": "Replace the whole file after an Edit reported multiple matches",
+    "b": 2,
+    "why": "Fall back to Read then Write for a reliable full-file change."
+   }
+  ],
+  "explain": "Grep searches contents, Glob matches paths, Read/Write handle whole files, and Edit makes targeted changes when the anchor text is unique.",
+  "verify": false,
+  "source": "F guide 2.5"
+ },
+ {
+  "id": "F2.5-03",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "The agent tries to Edit `settings.py` to change `DEBUG = False` to `True` in the staging block, but the tool refuses because the text appears in 3 places. The three blocks are identical for 15 lines on either side, so no unique anchor text exists nearby. What is the most reliable way forward?",
+  "artifact": {
+   "lang": "text",
+   "title": "Edit tool result",
+   "code": "Error: old_string is not unique in settings.py\nFound 3 matches for: DEBUG = False\n  line 12 (production block)\n  line 47 (test block)\n  line 88 (staging block)"
   },
-  {
-    "id": "F2.3-01",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "In your research system the synthesis subagent was given the full tool set, including `web_search` and `fetch_url`. Traces show it starts new web searches mid-synthesis, producing unattributed claims and duplicated work. What is the best fix?",
-    "artifact": {
-      "lang": "json",
-      "title": "synthesis AgentDefinition",
-      "code": "{\n  \"synthesis\": {\n    \"description\": \"Combines findings into a cited draft\",\n    \"prompt\": \"Synthesize the supplied findings. Preserve source attribution.\",\n    \"tools\": [\"web_search\", \"fetch_url\", \"read_findings\", \"write_draft\"]\n  }\n}"
-    },
-    "options": [
-      {
-        "t": "Restrict the synthesis agent's tools to those its role needs, and leave web research to the search subagent.",
-        "why": "Agents given tools outside their specialisation tend to misuse them. Scoping tools to role removes the option."
-      },
-      {
-        "t": "Add a system prompt paragraph telling the synthesis agent never to search the web and to request any missing facts from the coordinator.",
-        "why": "Prompt rules are probabilistic. The tools remain available, so occasional misuse continues."
-      },
-      {
-        "t": "Give every other subagent the same full tool set so behaviour is consistent.",
-        "why": "Spreads the problem and makes selection harder by raising the number of tools each agent must weigh."
-      },
-      {
-        "t": "Raise `max_tokens` so the synthesis agent has more room to finish before searching.",
-        "why": "Output length does not govern which tools the agent decides to call."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Restrict each subagent's tool set to its role to prevent cross-specialisation misuse. Enforce through available tools, not through prompt requests.",
-    "verify": false,
-    "source": "F guide 2.3"
+  "options": [
+   {
+    "t": "Retry Edit with a longer `old_string` that includes more of the surrounding lines.",
+    "why": "Would be the first thing to try, but here the blocks are identical for 15 lines either side, so the longer text is still not unique."
+   },
+   {
+    "t": "Re-run Edit with `replace_all` enabled to change the value everywhere.",
+    "why": "Changes the production and test blocks too, which the task did not ask for."
+   },
+   {
+    "t": "Pass a line number to Edit instead of old text.",
+    "why": "Edit works by unique text matching, not line numbers."
+   },
+   {
+    "t": "Read the whole file, change the staging occurrence, then Write the full file back.",
+    "why": "When Edit cannot find a unique anchor, Read plus Write is the dependable fallback."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Edit needs unique text. When matches are not unique, use Read to load the file and Write to save the full updated content.",
+  "verify": false,
+  "source": "F guide 2.5",
+  "decider": "No unique anchor exists. Widening the Edit context is the usual first move, but with identical blocks it still matches several places, so Read plus Write is the fallback."
+ },
+ {
+  "id": "F2.5-04",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "order",
+  "difficulty": 2,
+  "stem": "An engineer asks the agent to explain how an incoming refund request is handled in an unfamiliar service. Put the exploration steps in the order that builds understanding incrementally.",
+  "items": [
+   "Grep for the entry point, such as the refund route handler name",
+   "Read the file containing the handler",
+   "Follow its imports and Read the module that does the real work",
+   "Grep for each exported function name to find its callers",
+   "Read the callers that matter to confirm the flow"
+  ],
+  "explain": "Build understanding incrementally: Grep to find entry points, Read to follow imports and trace flow, rather than reading all files upfront.",
+  "verify": false,
+  "source": "F guide 2.5"
+ },
+ {
+  "id": "F2.5-05",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "The agent must find every caller of `fetchInvoice` in a repository of about 1,800 files. It greps for `fetchInvoice` and finds only 2 usages, yet the team knows more exist. The module is exposed through a wrapper. What approach gives complete coverage?",
+  "artifact": {
+   "lang": "typescript",
+   "title": "billing/index.ts",
+   "code": "import { fetchInvoice as getInvoice } from './invoices';\nimport { fetchInvoice as pullInvoiceV2 } from './invoices-v2';\n\nexport { getInvoice, pullInvoiceV2 };\nexport const loadInvoice = getInvoice;"
   },
-  {
-    "id": "F2.3-02",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "The synthesis agent needs quick fact checks (dates, names, statistics) dozens of times per report, and each currently costs a round trip through the coordinator and the search agent. About 15% of checks need deeper investigation. Which design best balances speed and control?",
-    "artifact": {
-      "lang": "json",
-      "title": "verify_fact definition",
-      "code": "{\n  \"name\": \"verify_fact\",\n  \"description\": \"Checks ONE simple claim (a date, name or statistic) against its cited source. Returns {verdict, evidence_excerpt, source_url}. Use for quick checks only. For multi-source or open-ended questions, request the coordinator.\",\n  \"input_schema\": {\"type\": \"object\",\n    \"properties\": {\"claim\": {\"type\": \"string\"}, \"source_url\": {\"type\": \"string\"}},\n    \"required\": [\"claim\", \"source_url\"]}\n}"
-    },
-    "options": [
-      {
-        "t": "Give it the full `web_search` and `fetch_url` toolset so every verification is handled directly in place, with no coordinator round trip.",
-        "why": "Over-provisions the synthesis agent and recreates the cross-specialisation misuse problem."
-      },
-      {
-        "t": "Give it a narrowly scoped `verify_fact` tool for simple lookups; route complex verifications via the coordinator to the search agent.",
-        "why": "Least privilege: the common case is handled in place with a limited cross-role tool, while hard cases keep the existing coordination."
-      },
-      {
-        "t": "Have it queue all verification needs and send them in one batch to the coordinator at the end.",
-        "why": "Creates blocking dependencies, because later synthesis steps often depend on facts that were not yet verified."
-      },
-      {
-        "t": "Ask the search agent to cache extra context around every source in case synthesis needs it.",
-        "why": "Speculative. It cannot reliably predict what will need verifying and bloats context."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Provide scoped cross-role tools for high-frequency, simple needs (like `verify_fact`) while routing complex cases through the coordinator.",
-    "verify": false,
-    "source": "F guide 2.3"
+  "options": [
+   {
+    "t": "Grep for `getInvoice`, the first exported name, and treat those results as the full set.",
+    "why": "Partial: it misses callers that use `pullInvoiceV2` and `loadInvoice`."
+   },
+   {
+    "t": "Grep again with a case-insensitive flag and a wider file glob, and stop if the count stays at 2.",
+    "why": "The missing callers use different names entirely, so case flags will not find them."
+   },
+   {
+    "t": "Read every file in the repository and look for invoice-related code.",
+    "why": "Exhaustive reading wastes context. The wrapper tells you exactly which names to search."
+   },
+   {
+    "t": "Read the wrapper to list its exports, then Grep for each exported name, including aliases.",
+    "why": "Callers of a wrapper use the exported names, which may differ from the original function name. Enumerate exports first, then search each."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Trace usage across wrapper modules by first identifying all exported names, then searching for each name across the codebase.",
+  "verify": false,
+  "source": "F guide 2.5",
+  "decider": "Callers use the exported names. Grepping a single alias would also find some callers, but it misses the other exported names, so coverage stays incomplete."
+ },
+ {
+  "id": "F2.5-06",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S2",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "You ask the agent to explain how authentication works in a 900-file legacy application. An earlier attempt that searched for the word \"auth\" returned several hundred hits across code, comments and docs. Which approach is best for context use and accuracy?",
+  "options": [
+   {
+    "t": "Read all 900 files first so that nothing is missed, then answer from everything read.",
+    "why": "Overloads context with irrelevant content and degrades later reasoning."
+   },
+   {
+    "t": "Glob `**/*auth*` and summarise only the files that match that name pattern.",
+    "why": "Misses auth logic in files without \"auth\" in the name, such as middleware or session helpers."
+   },
+   {
+    "t": "Grep for \"auth\" across the repository and Read every file in the result list.",
+    "why": "Same breadth as the earlier attempt: several hundred files loaded, most irrelevant."
+   },
+   {
+    "t": "Grep for login handlers and token checks, then Read only the files they lead to.",
+    "why": "Targeted search then incremental reading keeps context focused on relevant code and tracks the real flow."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Explore large codebases incrementally: Grep first for entry points, then Read to trace flow, rather than loading everything upfront.",
+  "verify": false,
+  "source": "F guide 2.5",
+  "decider": "Targeted entry points, then incremental reading. A broad keyword search would also surface auth code, but it returns hundreds of files and floods the context."
+ },
+ {
+  "id": "F2.5-07",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A developer wants every file that imports the deprecated `billing_v1` module. The agent runs Glob with `**/*billing_v1*` and returns three files. A manual check shows over 40 importers. What went wrong?",
+  "artifact": {
+   "lang": "text",
+   "title": "agent tool call",
+   "code": "Glob(pattern=\"**/*billing_v1*\")\n-> src/billing_v1/__init__.py\n-> src/billing_v1/client.py\n-> tests/test_billing_v1.py"
   },
-  {
-    "id": "F2.3-03",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A pipeline step must run `extract_metadata` first on every document, and only then let the model choose among enrichment tools in later turns. Which `tool_choice` approach achieves this?",
-    "artifact": {
-      "lang": "json",
-      "title": "tool_choice options",
-      "code": "{\"tool_choice\": {\"type\": \"auto\"}}\n{\"tool_choice\": {\"type\": \"any\"}}\n{\"tool_choice\": {\"type\": \"tool\", \"name\": \"extract_metadata\"}}"
-    },
-    "options": [
-      {
-        "t": "Force `{\"type\": \"tool\", \"name\": \"extract_metadata\"}` on the first request, then switch to `{\"type\": \"auto\"}` afterwards.",
-        "why": "Forced selection guarantees the named tool is called first. Subsequent steps are processed in follow-up turns with normal selection."
-      },
-      {
-        "t": "Use `{\"type\": \"any\"}` on the first request so a tool call is guaranteed.",
-        "why": "`any` guarantees some tool call but lets the model pick which, so `extract_metadata` may not be first."
-      },
-      {
-        "t": "Use `{\"type\": \"auto\"}` and tell the model in the system prompt to always start with `extract_metadata` before any other tool.",
-        "why": "`auto` allows plain text or any tool, and prompt instructions are probabilistic. Ordering is not guaranteed."
-      },
-      {
-        "t": "Force `extract_metadata` on every request in the conversation.",
-        "why": "The model would call it again on every turn, never reaching the enrichment tools or a final answer."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "`auto` lets the model answer in text, `any` forces some tool call, and `{\"type\":\"tool\",\"name\":...}` forces a specific tool. Use forced selection for one required first step, then relax it.",
-    "verify": false,
-    "source": "F guide 2.3"
-  },
-  {
-    "id": "F2.3-04",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A support intake step must always end in an action: `get_customer`, `lookup_order` or `escalate_to_human`. With `tool_choice: {\"type\": \"auto\"}`, about 6% of turns return friendly conversational text and no tool call, stalling the workflow. Which change is most appropriate?",
-    "options": [
-      {
-        "t": "Set `tool_choice` to `{\"type\": \"tool\", \"name\": \"get_customer\"}` for the intake step.",
-        "why": "Forces a single tool even when the right action is an order lookup or escalation, so wrong calls become guaranteed."
-      },
-      {
-        "t": "Keep `auto` and add \"you must always call a tool\" in capital letters to the system prompt.",
-        "why": "Still probabilistic. A non-zero share of turns will return text, and the programmatic setting exists for exactly this."
-      },
-      {
-        "t": "Set `tool_choice` to `{\"type\": \"any\"}` so the model must call a tool but still chooses which one.",
-        "why": "`any` guarantees a tool call rather than conversational text while preserving the model's choice among the three tools."
-      },
-      {
-        "t": "Parse the text replies for the word \"escalate\" and trigger `escalate_to_human` in code.",
-        "why": "Parsing natural language for control flow is brittle. Use the API setting that guarantees structure."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Use `tool_choice: \"any\"` when you must guarantee a tool call but cannot know which tool is right in advance.",
-    "verify": false,
-    "source": "F guide 2.3"
-  },
-  {
-    "id": "F2.3-05",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A developer wires a forced `tool_choice` into the coordinator loop. The run now never finishes: each response is another `web_search` call, and `stop_reason` is never `end_turn`. What is the root cause?",
-    "artifact": {
-      "lang": "python",
-      "title": "coordinator loop",
-      "code": "while True:\n    resp = client.messages.create(\n        model=MODEL, tools=TOOLS, messages=messages,\n        tool_choice={\"type\": \"tool\", \"name\": \"web_search\"},\n    )\n    if resp.stop_reason == \"end_turn\":\n        break\n    messages += run_tools(resp)"
-    },
-    "options": [
-      {
-        "t": "The `web_search` tool description is too broad, so the model keeps selecting it.",
-        "why": "The model has no choice. Forcing overrides description-based selection entirely."
-      },
-      {
-        "t": "`tool_choice` forces `web_search` on every iteration, so the model never reaches a final answer.",
-        "why": "A forced tool applies to every request it is attached to. It must be limited to the step that needs it, and then relaxed to `auto`."
-      },
-      {
-        "t": "The loop should stop on a fixed iteration cap, since the model will never reach a natural end on its own.",
-        "why": "A cap hides the defect. The correct fix is the `tool_choice` value, not a primary stopping mechanism."
-      },
-      {
-        "t": "The model needs a larger context window to finish the research task.",
-        "why": "Context size is unrelated. Each turn is mandated to call the tool regardless of context."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "A forced `tool_choice` persists on every request that carries it. Force only the step that needs it and return to `auto` for later turns.",
-    "verify": false,
-    "source": "F guide 2.3"
-  },
-  {
-    "id": "F2.3-06",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S3",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "The document analysis subagent has a general `fetch_url` tool and sometimes pulls arbitrary web pages, including forum posts, into its analysis. You want it to analyse only approved document sources. What is the best change?",
-    "options": [
-      {
-        "t": "Keep `fetch_url` and add a system prompt list of banned domains.",
-        "why": "Prompt lists are probabilistic and easy to miss as new domains appear."
-      },
-      {
-        "t": "Give the subagent `web_search` too, so it can cross-check forum content.",
-        "why": "Adds more out-of-role tooling, which is the opposite of scoping tools to the specialisation."
-      },
-      {
-        "t": "Move `fetch_url` to the coordinator and have it fetch all pages up front before delegating to the subagents.",
-        "why": "Pushes unscoped fetching into the coordinator, where it can still pull unapproved pages and adds load to the hub."
-      },
-      {
-        "t": "Replace `fetch_url` with a `load_document` tool that validates URLs against an approved list.",
-        "why": "Replacing a generic tool with a constrained alternative bakes the rule into the tool, which holds regardless of what the model decides."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Replace broad generic tools with constrained alternatives that enforce the boundary in the tool itself.",
-    "verify": false,
-    "source": "F guide 2.3"
-  },
-  {
-    "id": "F2.3-07",
-    "track": "F",
-    "task": "F2.3",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "An engineering assistant connects to 6 MCP servers and a developer notices the agent now misfires between similar tools, with about 45 tools available to a single agent. Subagents handle code search, test runs and ticket updates. What is the most effective response?",
-    "options": [
-      {
-        "t": "Give each subagent only the 4 to 6 tools its role needs, instead of the full set.",
-        "why": "Too many tools raises decision complexity and degrades selection reliability. Role-scoped sets keep each choice small."
-      },
-      {
-        "t": "Keep all tools on one agent and shorten every description to save tokens.",
-        "why": "Shorter descriptions weaken differentiation, so overlap errors increase rather than fall."
-      },
-      {
-        "t": "Add a final step that asks the agent to reflect on whether it picked the right tool.",
-        "why": "Self-reflection adds latency and does not reduce the number of competing choices the model faces at selection time."
-      },
-      {
-        "t": "Switch to a larger-context model so all 45 definitions fit comfortably.",
-        "why": "The issue is selection complexity, not whether the definitions fit. More context does not sharpen choices."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Giving an agent too many tools (say 45 rather than 18) degrades selection. Scope tools to the role and keep sets small.",
-    "verify": false,
-    "source": "F guide 2.3"
-  },
-  {
-    "id": "F2.4-01",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S2",
-    "type": "single",
-    "difficulty": 1,
-    "stem": "Your team wants everyone who clones the repository to get the same Jira and GitHub MCP servers without manual setup. Where should these servers be configured?",
-    "options": [
-      {
-        "t": "In a project-level `.mcp.json` committed to version control.",
-        "why": "Project-scoped `.mcp.json` is the shared team configuration and arrives with the repository."
-      },
-      {
-        "t": "In each developer's `~/.claude.json`.",
-        "why": "User-level configuration is personal. It is not shared through version control, so each developer would have to set it up."
-      },
-      {
-        "t": "In the root `CLAUDE.md` as a list of server URLs with tokens.",
-        "why": "CLAUDE.md holds instructions and context. It does not define MCP server connections."
-      },
-      {
-        "t": "In `.claude/commands/` as one command per server.",
-        "why": "Commands define slash commands, not MCP server registration."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Shared team tooling goes in project-level `.mcp.json`. Personal or experimental servers go in user-level `~/.claude.json`.",
-    "verify": false,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.4-02",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A teammate opens a PR adding the `.mcp.json` below. What is wrong, and what is the correct change?",
-    "artifact": {
-      "lang": "json",
-      "title": ".mcp.json",
-      "code": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": {\n        \"GITHUB_PERSONAL_ACCESS_TOKEN\": \"ghp_a1B2c3D4e5F6g7H8i9J0\"\n      }\n    }\n  }\n}"
-    },
-    "options": [
-      {
-        "t": "Nothing is wrong. Project config files are private to the team, so secrets there are acceptable and save each developer setup time.",
-        "why": "Repositories are cloned, forked and leaked. Committed secrets are exposed to anyone with repository access, now and in history."
-      },
-      {
-        "t": "The token is hardcoded and would be committed. Replace it with `${GITHUB_TOKEN}` so each developer supplies their own.",
-        "why": "Environment variable expansion keeps credentials out of version control while the server definition stays shared."
-      },
-      {
-        "t": "Move the whole file to `~/.claude.json` and keep the hardcoded token.",
-        "why": "Solves sharing the wrong way: teammates lose the shared server, and the secret is still stored in plain text."
-      },
-      {
-        "t": "Encode the token in base64 so it is not readable in the diff.",
-        "why": "Base64 is encoding, not protection. Anyone can decode it, and it is still a committed credential."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Use environment variable expansion (e.g. `${GITHUB_TOKEN}`) in project `.mcp.json` so shared server definitions never contain secrets.",
-    "verify": true,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.4-03",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S2",
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "Where should each MCP server be configured?",
-    "buckets": [
-      "Project `.mcp.json` (shared)",
-      "User `~/.claude.json` (personal)"
-    ],
-    "items": [
-      {
-        "t": "The team's Jira server that every developer and the CI job needs",
-        "b": 0,
-        "why": "Shared tooling the whole team depends on belongs in version-controlled project config."
-      },
-      {
-        "t": "A GitHub server using `${GITHUB_TOKEN}` for the whole team",
-        "b": 0,
-        "why": "A shared definition with env var expansion keeps the token out of the committed file."
-      },
-      {
-        "t": "An experimental server you are trying out for a week",
-        "b": 1,
-        "why": "Personal and experimental servers should not be pushed onto teammates."
-      },
-      {
-        "t": "A server pointing at your own private notes database",
-        "b": 1,
-        "why": "Personal data source with personal credentials. Keep it user-scoped."
-      },
-      {
-        "t": "The internal docs-search server new joiners need from day one",
-        "b": 0,
-        "why": "Anything that must work immediately after cloning is project scope."
-      },
-      {
-        "t": "A prototype server you built that is not ready for others to run",
-        "b": 1,
-        "why": "Not ready for sharing, so keep it in user-level config until it is."
-      }
-    ],
-    "explain": "Project `.mcp.json` is for shared team tooling and is version controlled. User `~/.claude.json` is for personal and experimental servers.",
-    "verify": true,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.4-04",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A developer-productivity agent explores an unfamiliar company knowledge base by calling a `list_pages` tool repeatedly to find out what documentation exists before it can answer a single question. Which change reduces these exploratory calls most directly?",
-    "options": [
-      {
-        "t": "Expose the documentation hierarchy as an MCP resource so the agent can see what is available up front.",
-        "why": "MCP resources suit content catalogs (documentation hierarchies, issue summaries, database schemas) and give visibility without exploratory tool calls."
-      },
-      {
-        "t": "Increase the iteration cap so the agent can complete more `list_pages` calls.",
-        "why": "More exploration, not less. It treats the symptom and increases cost."
-      },
-      {
-        "t": "Add a system prompt instruction telling the agent to guess the most likely page names first.",
-        "why": "Guessing produces failed lookups and fabricated paths rather than visibility into what exists."
-      },
-      {
-        "t": "Replace `list_pages` with a tool that returns the full text of every page at once.",
-        "why": "Floods context with irrelevant content. A catalog of what exists is what the agent needs."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Use MCP resources to expose catalogs of available data, and keep tools for actions. This gives the agent visibility and cuts exploratory calls.",
-    "verify": false,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.4-05",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "Your team installed an MCP server with a `semantic_code_search` tool that finds code by meaning and returns ranked snippets with call context. Developers find that the agent still uses built-in Grep for conceptual searches. What is the most effective fix?",
-    "artifact": {
-      "lang": "json",
-      "title": "semantic_code_search (current)",
-      "code": "{\n  \"name\": \"semantic_code_search\",\n  \"description\": \"Search code.\"\n}"
-    },
-    "options": [
-      {
-        "t": "Remove Grep from the agent's tool list.",
-        "why": "Heavy-handed. Grep is the right choice for literal pattern searches, and removing it breaks those tasks."
-      },
-      {
-        "t": "Rename the server so its name sorts before the built-in tools.",
-        "why": "Ordering by name does not drive selection. The description does."
-      },
-      {
-        "t": "Rewrite the MCP tool description to say what it finds, how results are ranked, and when it beats Grep.",
-        "why": "A thin MCP description loses to familiar built-ins. Detailed capability and output descriptions steer the agent to the more capable tool."
-      },
-      {
-        "t": "Add a CLAUDE.md line saying \"prefer semantic search for conceptual questions\" and keep the tool description as is.",
-        "why": "A global preference does not explain what the tool returns, and the definition the model reads at selection time stays vague."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Enhance MCP tool descriptions with capabilities, outputs and boundaries so the agent stops defaulting to built-in tools like Grep.",
-    "verify": false,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.4-06",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S1",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "Your support platform needs Jira ticket creation, plus a refund-approval workflow that encodes your own finance rules and internal policy checks. How should you source the MCP servers?",
-    "options": [
-      {
-        "t": "Build custom servers for both so you control every line.",
-        "why": "Rebuilds a commodity integration and takes on its maintenance for no gain."
-      },
-      {
-        "t": "Use a community server for both by forking it and editing its source to add the finance rules and approval logic.",
-        "why": "Forking a general server to carry bespoke policy logic creates an unmaintainable fork."
-      },
-      {
-        "t": "Build neither and let the agent call the Jira REST API through Bash.",
-        "why": "Gives up the structured tools and descriptions MCP provides, and widens what the agent can do unsupervised."
-      },
-      {
-        "t": "Adopt a community Jira MCP server, and build a custom server only for the refund-approval workflow.",
-        "why": "Community servers fit standard integrations. Reserve custom development for team-specific logic that no off-the-shelf server provides."
-      }
-    ],
-    "answer": [
-      3
-    ],
-    "explain": "Prefer existing community MCP servers for standard integrations (e.g. Jira) and reserve custom servers for team-specific workflows.",
-    "verify": false,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.4-07",
-    "track": "F",
-    "task": "F2.4",
-    "scenario": "S2",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "A developer has a Postgres MCP server in `~/.claude.json` and the team's GitHub server in the project `.mcp.json`. What tools does the agent have in a session?",
-    "options": [
-      {
-        "t": "Only the project servers, because project scope overrides user scope entirely when both are configured.",
-        "why": "Scopes combine here. Project config does not hide servers defined at user level."
-      },
-      {
-        "t": "Tools from both servers are discovered at connection time and available simultaneously.",
-        "why": "Tools from all configured MCP servers, across scopes, are discovered at connection time and all available at once."
-      },
-      {
-        "t": "Only the Postgres server, because user config always wins over shared config.",
-        "why": "User config does not suppress the team's servers either."
-      },
-      {
-        "t": "One server at a time, switched with a command during the session.",
-        "why": "There is no single-active-server model. All configured servers' tools are loaded together."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Tools from all configured MCP servers (project and user scope) are discovered at connection and available simultaneously.",
-    "verify": true,
-    "source": "F guide 2.4"
-  },
-  {
-    "id": "F2.5-01",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 1,
-    "stem": "An engineer asks the agent to find every place in a repository that calls `calculateShipping(`. Which built-in tool is the right first choice?",
-    "options": [
-      {
-        "t": "Glob, with the pattern `**/calculateShipping*`.",
-        "why": "Glob matches file paths. It only finds files named like that, not call sites inside files."
-      },
-      {
-        "t": "Read, opening every file in `src/` one by one.",
-        "why": "Reading everything is slow and floods context. Search first, then read the relevant files."
-      },
-      {
-        "t": "Grep, to search file contents for the function name pattern.",
-        "why": "Grep searches contents, which is what finding callers, error messages or imports requires."
-      },
-      {
-        "t": "Write, creating a new index file listing all functions.",
-        "why": "Write creates or replaces files and does not search anything."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Grep for content, Glob for file names and paths, Read/Write for whole files, Edit for targeted unique-text changes.",
-    "verify": false,
-    "source": "F guide 2.5"
-  },
-  {
-    "id": "F2.5-02",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S4",
-    "type": "bucket",
-    "difficulty": 2,
-    "stem": "Which built-in tool is the best fit for each task?",
-    "buckets": [
-      "Grep",
-      "Glob",
-      "Read / Write",
-      "Edit"
-    ],
-    "items": [
-      {
-        "t": "Find every file matching `**/*.test.tsx`",
-        "b": 1,
-        "why": "Matching by file name or extension pattern is Glob's job."
-      },
-      {
-        "t": "Locate where the error message \"Payment declined\" is produced",
-        "b": 0,
-        "why": "Searching contents for a string is Grep."
-      },
-      {
-        "t": "Find all lines importing `legacy_billing`",
-        "b": 0,
-        "why": "Import statements are content, so use Grep."
-      },
-      {
-        "t": "Load the whole of `config.py` to review it",
-        "b": 2,
-        "why": "Read returns full file contents."
-      },
-      {
-        "t": "Change one uniquely identifiable line in `routes.py`",
-        "b": 3,
-        "why": "Edit makes targeted modifications using unique text matching."
-      },
-      {
-        "t": "List every `*.sql` file under any `migrations` directory",
-        "b": 1,
-        "why": "Path pattern matching again, which is Glob."
-      },
-      {
-        "t": "Replace the whole file after an Edit reported multiple matches",
-        "b": 2,
-        "why": "Fall back to Read then Write for a reliable full-file change."
-      }
-    ],
-    "explain": "Grep searches contents, Glob matches paths, Read/Write handle whole files, and Edit makes targeted changes when the anchor text is unique.",
-    "verify": false,
-    "source": "F guide 2.5"
-  },
-  {
-    "id": "F2.5-03",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S2",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "The agent tries to Edit `settings.py` to change `DEBUG = False` to `True`, but the tool reports the text appears in 3 places and refuses to apply the change. What is the most reliable way forward?",
-    "artifact": {
-      "lang": "text",
-      "title": "Edit tool result",
-      "code": "Error: old_string is not unique in settings.py\nFound 3 matches for: DEBUG = False\n  line 12 (production block)\n  line 47 (test block)\n  line 88 (staging block)"
-    },
-    "options": [
-      {
-        "t": "Read the whole file, modify the correct occurrence in full, then use Write to save the file.",
-        "why": "When Edit cannot find a unique anchor, Read plus Write is the dependable fallback."
-      },
-      {
-        "t": "Retry the same Edit call until it picks the right occurrence.",
-        "why": "The match is ambiguous by construction. Repeating the call fails identically."
-      },
-      {
-        "t": "Use Glob to find a different copy of `settings.py` that has only one `DEBUG` line.",
-        "why": "Glob matches file paths, and a different file is not the one that needs changing."
-      },
-      {
-        "t": "Pass a line number to Edit instead of old text.",
-        "why": "Edit works by unique text matching, not line numbers."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Edit needs unique text. When matches are not unique, use Read to load the file and Write to save the full updated content.",
-    "verify": false,
-    "source": "F guide 2.5"
-  },
-  {
-    "id": "F2.5-04",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S4",
-    "type": "order",
-    "difficulty": 2,
-    "stem": "An engineer asks the agent to explain how an incoming refund request is handled in an unfamiliar service. Put the exploration steps in the order that builds understanding incrementally.",
-    "items": [
-      "Grep for the entry point, such as the refund route handler name",
-      "Read the file containing the handler",
-      "Follow its imports and Read the module that does the real work",
-      "Grep for each exported function name to find its callers",
-      "Read the callers that matter to confirm the flow"
-    ],
-    "explain": "Build understanding incrementally: Grep to find entry points, Read to follow imports and trace flow, rather than reading all files upfront.",
-    "verify": false,
-    "source": "F guide 2.5"
-  },
-  {
-    "id": "F2.5-05",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "The agent must find every caller of `fetchInvoice`. It greps for `fetchInvoice` and finds only 2 usages, yet the team knows more exist. The module is exposed through a wrapper. What approach gives complete coverage?",
-    "artifact": {
-      "lang": "typescript",
-      "title": "billing/index.ts",
-      "code": "import { fetchInvoice as getInvoice } from './invoices';\nimport { fetchInvoice as pullInvoiceV2 } from './invoices-v2';\n\nexport { getInvoice, pullInvoiceV2 };\nexport const loadInvoice = getInvoice;"
-    },
-    "options": [
-      {
-        "t": "Grep again with a case-insensitive flag and a wider file glob, and stop if the count stays at 2.",
-        "why": "The missing callers use a different name entirely, so case flags will not find them."
-      },
-      {
-        "t": "Read the wrapper to list its exports, then Grep for each exported name, including aliases.",
-        "why": "Callers of a wrapper use the exported names, which may differ from the original function name. Enumerate exports first, then search each."
-      },
-      {
-        "t": "Use Glob for `**/*invoice*` and treat every matching file as a caller.",
-        "why": "Glob matches file names, so it would miss callers elsewhere and flag non-callers."
-      },
-      {
-        "t": "Read every file in the repository and look for invoice-related code.",
-        "why": "Exhaustive reading wastes context. The wrapper tells you exactly which names to search."
-      }
-    ],
-    "answer": [
-      1
-    ],
-    "explain": "Trace usage across wrapper modules by first identifying all exported names, then searching for each name across the codebase.",
-    "verify": false,
-    "source": "F guide 2.5"
-  },
-  {
-    "id": "F2.5-06",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S2",
-    "type": "single",
-    "difficulty": 2,
-    "stem": "You ask the agent to explain how authentication works in a 900-file legacy application. Which approach is best for context use and accuracy?",
-    "options": [
-      {
-        "t": "Read all 900 files first so nothing is missed, then answer.",
-        "why": "Overloads context with irrelevant content and degrades later reasoning."
-      },
-      {
-        "t": "Glob `**/*auth*` and summarise only those files.",
-        "why": "Misses auth logic in files that do not have \"auth\" in the name, such as middleware or session helpers."
-      },
-      {
-        "t": "Grep for login handlers and token checks, then Read only the files they lead to.",
-        "why": "Targeted search then incremental reading keeps context focused on relevant code and tracks the real flow."
-      },
-      {
-        "t": "Ask the agent to answer from general knowledge of common auth patterns, then spot-check one or two files.",
-        "why": "Produces a generic description rather than what this codebase actually does, and spot-checks cover too little."
-      }
-    ],
-    "answer": [
-      2
-    ],
-    "explain": "Explore large codebases incrementally: Grep first for entry points, then Read to trace flow, rather than loading everything upfront.",
-    "verify": false,
-    "source": "F guide 2.5"
-  },
-  {
-    "id": "F2.5-07",
-    "track": "F",
-    "task": "F2.5",
-    "scenario": "S4",
-    "type": "single",
-    "difficulty": 3,
-    "stem": "A developer wants every file that imports the deprecated `billing_v1` module. The agent runs Glob with `**/*billing_v1*` and returns three files. A manual check shows over 40 importers. What went wrong?",
-    "artifact": {
-      "lang": "text",
-      "title": "agent tool call",
-      "code": "Glob(pattern=\"**/*billing_v1*\")\n-> src/billing_v1/__init__.py\n-> src/billing_v1/client.py\n-> tests/test_billing_v1.py"
-    },
-    "options": [
-      {
-        "t": "Glob matches paths, not contents; Grep for the import statement finds the importers.",
-        "why": "Importers are identified by what is inside the files. Content search is Grep's role, while Glob works on names and paths."
-      },
-      {
-        "t": "The glob needed a broader pattern like `**/*`, which would return every file that imports the module.",
-        "why": "That matches every file, importers or not, and does not inspect contents."
-      },
-      {
-        "t": "Glob needed to be run once per directory because it is not recursive.",
-        "why": "The `**` pattern already recurses. The limitation is name matching, not directory depth."
-      },
-      {
-        "t": "Edit should have been used to scan files for the import.",
-        "why": "Edit modifies files using unique text and does not search the codebase."
-      }
-    ],
-    "answer": [
-      0
-    ],
-    "explain": "Use Glob for path patterns (`**/*.test.tsx`) and Grep for content patterns (imports, function names, error messages).",
-    "verify": false,
-    "source": "F guide 2.5"
-  }
+  "options": [
+   {
+    "t": "Glob should have used `**/*billing*` so renamed modules were caught as well.",
+    "why": "Still matches file names. Importers are identified by what is inside the files, not what they are called."
+   },
+   {
+    "t": "The three files returned should be Read, following their references to find who imports them.",
+    "why": "Wrong direction. Those files do not list their importers, so reading them cannot reveal who imports them."
+   },
+   {
+    "t": "Glob should have been followed by Read on every `.py` file in the repository.",
+    "why": "Would find them, but loads thousands of files into context when a content search returns only the matching lines."
+   },
+   {
+    "t": "Glob matches paths, not contents; Grep for the import statement finds the importers.",
+    "why": "Importers are identified by what is inside the files. Content search is Grep's role, while Glob works on names and paths."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Use Glob for path patterns (`**/*.test.tsx`) and Grep for content patterns (imports, function names, error messages).",
+  "verify": false,
+  "source": "F guide 2.5",
+  "decider": "Importers are defined by content, not path. Globbing and reading every file would also find them, but it floods context where Grep returns only the import lines."
+ }
 ]

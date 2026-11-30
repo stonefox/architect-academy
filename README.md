@@ -74,5 +74,7 @@ Question types mirror the exam (single and "select TWO/THREE" multi-response), p
 | Browser smoke test (uses Chrome headless) | `python3 tools/e2e/run.py` |
 | Lab self-tests | `python3 labs/run.py selftest` and `python3 claude-code-labs/missions.py selftest` |
 | Add questions | Follow `content/AUTHORING.md`, add a JSON file to `content/questions/`, rebuild |
+| Switch back to the v1 question bank (before the distractor rewrite) | `python3 tools/build.py --bank v1` (v1 lives in `content/questions-v1/`). Progress carries over because question ids are unchanged |
+| Rewrite rules for "best answer" questions | `content/REWRITE.md` |
 
 Folder map: `content/` (source of truth: taxonomy, questions, flashcards, cheat sheets), `web/` (the deployable app; `web/data/bank.js` is generated), `tools/` (build, validate, test), `labs/`, `claude-code-labs/`.
