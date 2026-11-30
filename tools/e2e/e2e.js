@@ -26,6 +26,12 @@
     L('diag answered=' + CAA.state().answers + ' result=' + !!$('.result-hero'));
     CAA.start('quick'); await wait(50); guard = 0; while ($('#qbody') && guard++ < 20) { await answerCurrent(); }
     L('after quick answers=' + CAA.state().answers);
+    var pd0 = CAA.state().answers;
+    CAA.start('diag', 'P'); await wait(80);
+    var pq = JSON.parse(localStorage.getItem('caa.session')).queue;
+    var allP = pq.every(function (id) { return CAA.idx.Q[id].track === 'P'; });
+    guard = 0; while ($('#qbody') && guard++ < 30) { await answerCurrent(); }
+    L('pro diag queue=' + pq.length + ' allPro=' + allP + ' answered=' + (CAA.state().answers - pd0) + ' logged=' + CAA.store.events.some(function (e) { return e.k === 'dg' && e.track === 'P'; }));
     CAA.start('adaptive'); await wait(50); guard = 0; while ($('#qbody') && guard++ < 40) { await answerCurrent(); }
     L('after adaptive answers=' + CAA.state().answers);
     var fact0 = CAA.state().answers;

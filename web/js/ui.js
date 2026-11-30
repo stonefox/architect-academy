@@ -165,6 +165,7 @@
     const quests = CAA.quests();
     const fresh = s.answers === 0;
     const diagDone = store.events.some(e => e.k === 'dg');
+    const proDiagDone = store.events.some(e => e.k === 'dg' && e.track === 'P');
     const weakest = Object.keys(s.task).filter(id => focus === 'B' || I.TASK[id].track === focus)
       .map(id => ({ id, t: I.TASK[id], m: s.task[id].m, n: s.task[id].n })).sort((a, b) => a.m - b.m).slice(0, 3);
     const bossSuggest = focus === 'P' ? weakestZone('P') : weakestZone('F');
@@ -175,7 +176,8 @@
       <div class="row" style="margin:14px 0 4px"><span class="small muted">Focus</span><span class="spacer"></span>
         <div class="seg" id="focusSeg">${['F', 'P', 'B'].map(t => `<button data-v="${t}" class="${focus === t ? 'on' : ''}">${t === 'F' ? 'Foundations' : t === 'P' ? 'Pro' : 'Both'}</button>`).join('')}</div></div>
       <div class="grid2" style="margin-top:10px">
-        ${!diagDone ? `<a class="tile hero" onclick="CAA.start('diag')"><span class="t-icon">🧭</span><span class="t-title">Diagnostic (20 questions, ~15 min)</span><span class="t-sub">Calibrates your starting point across both exams. Worth doing first.</span></a>`
+        ${focus === 'P' && !proDiagDone ? `<a class="tile hero" onclick="CAA.start('diag','P')"><span class="t-icon">🧭</span><span class="t-title">Pro diagnostic (21 questions, ~25 min)</span><span class="t-sub">3 per Professional domain. Calibrates your Pro readiness light.</span></a>`
+        : !diagDone ? `<a class="tile hero" onclick="CAA.start('diag')"><span class="t-icon">🧭</span><span class="t-title">Diagnostic (20 questions, ~15 min)</span><span class="t-sub">Calibrates your starting point across both exams. Worth doing first.</span></a>`
         : `<a class="tile hero" onclick="CAA.start('adaptive')"><span class="t-icon">🎯</span><span class="t-title">Adaptive session · 15</span><span class="t-sub">Targets your weakest ${trackName(focus)} tasks and anything due for review.</span></a>`}
         <a class="tile" onclick="CAA.start('quick')"><span class="t-icon">⚡</span><span class="t-title">Quick 5</span><span class="t-sub">Two minutes. Perfect for the couch.</span></a>
         <a class="tile" onclick="CAA.start('facts')"><span class="t-icon">🔩</span><span class="t-title">Product facts · 10</span><span class="t-sub">Flags, files, API fields, frontmatter. Pure Claude knowledge.</span></a>
@@ -322,7 +324,7 @@
     const focus = store.settings.focus;
     const m = MODES[mode];
     const sess = { mode, arg, title: m.title, n: m.n || 0, i: 0, asked: [], log: [], retry: [], lives: m.lives || 0, combo: 0, correct: 0, xp0: CAA.state().xp, started: Date.now(), queue: null, filter: {} };
-    if (mode === 'diag') sess.queue = diagQueue();
+    if (mode === 'diag') { sess.queue = diagQueue(arg); if (arg === 'P') sess.title = 'Pro diagnostic'; }
     else if (mode === 'zone' || mode === 'boss') { sess.filter = I.SCEN[arg] ? { scenario: arg } : { domain: arg }; sess.title = (mode === 'boss' ? '⚔️ ' : '') + zoneName(arg); }
     else if (mode === 'task') { sess.filter = { task: arg }; sess.title = arg + ' drill'; }
     else if (mode === 'domain') { sess.filter = { domain: arg }; sess.title = I.DOMAIN[arg].name; }
@@ -340,7 +342,7 @@
     nextQ(); go('#/play');
   };
 
-  function diagQueue() {
+  function diagQueue(track) {
     const out = [];
     // Per domain: one product-fact item first, then judgement items, each from a different task.
     const pickFrom = (filter, k, nFacts) => {
@@ -353,6 +355,11 @@
       judg.forEach(take); facts.forEach(take);
     };
     // about 40% product-fact items overall: 1 of 3 per Foundations domain, and 3 of the 5 Pro picks
+    if (track === 'P') {
+      // Pro-only: 3 per domain (1 product fact each where available), 21 questions
+      TR.P.domains.forEach(d => pickFrom({ domain: d.id }, 3, 1));
+      return out;
+    }
     TR.F.domains.forEach(d => pickFrom({ domain: d.id }, 3, 1));
     ['P1', 'P2', 'P3', 'P4', 'P5'].forEach((d, i) => pickFrom({ domain: d }, 1, i % 2 === 0 ? 1 : 0));
     return out;
@@ -638,7 +645,7 @@
         if (s.mode === 'boss') { s.win = s.lives > 0 && s.asked.length >= s.n; store.add('b', { id: s.arg, win: s.win, lives: s.lives, n: s.correct }); }
         if (s.mode === 'lightning') store.add('z', { n: s.correct });
         if (s.mode === 'quick' && s.correct === s.n && s.n === 5) store.add('p', {});
-        if (s.mode === 'diag') store.add('dg', { n: s.correct, of: s.asked.length });
+        if (s.mode === 'diag') store.add('dg', { n: s.correct, of: s.asked.length, track: s.arg || 'B' });
       });
       saveSession();
       CAA.LS.del('caa.session');
@@ -969,12 +976,13 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
       ['#/sheets', '📄', 'Cheat sheets', '12 domains, phone-sized'],
       ['#/labs', '🧪', 'Labs', 'Python + Claude Code, on your laptop'],
       ['#/badges', '🏅', 'Level and badges', CAA.earnedBadges().length + '/' + CAA.BADGES.length + ' badges'],
-      ['js:diag', '🧭', 'Diagnostic', 'Re-run calibration any time'],
+      ['js:diag', '🧭', 'Diagnostic (both exams)', '15 Foundations + 5 Pro'],
+      ['js:diagP', '🧭', 'Pro diagnostic', '21 questions, 3 per Pro domain'],
       ['#/how', '❓', 'How it works', 'Adaptivity, readiness, scoring'],
       ['#/flags', '⚑', 'Flagged questions', Object.keys(s.flags).length + ' flagged'],
       ['#/settings', '⚙️', 'Settings and sync', store.sync.status === 'ok' ? 'Sync on' : 'Sync off']
     ];
-    html(`<h1>More</h1><div class="card list">${items.map(([h, ico, t, sub]) => `<a ${h.startsWith('js:') ? `onclick="CAA.start('${h.slice(3)}')" style="cursor:pointer"` : `href="${h}"`}><span class="l-ico">${ico}</span><div class="l-body"><div class="l-title">${t}</div><div class="l-sub">${esc(sub)}</div></div><span class="chev">›</span></a>`).join('')}</div>`);
+    html(`<h1>More</h1><div class="card list">${items.map(([h, ico, t, sub]) => `<a ${h.startsWith('js:') ? `onclick="${h === 'js:diagP' ? "CAA.start('diag','P')" : `CAA.start('${h.slice(3)}')`}" style="cursor:pointer"` : `href="${h}"`}><span class="l-ico">${ico}</span><div class="l-body"><div class="l-title">${t}</div><div class="l-sub">${esc(sub)}</div></div><span class="chev">›</span></a>`).join('')}</div>`);
   }
 
   function flagsView() {
