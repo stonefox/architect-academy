@@ -243,6 +243,7 @@
       if (f.scenario && q.scenario !== f.scenario) return false;
       if (f.lightning && (q.type !== 'single' || q.artifact || (q.stem || '').length > 420 || q.difficulty === 3)) return false;
       if (f.ids && f.ids.indexOf(q.id) < 0) return false;
+      if (f.kind && q.kind !== f.kind) return false;
       return true;
     });
   };
@@ -265,10 +266,23 @@
       if (ts.m < 0.45) diffFit = q.difficulty === 3 ? 0.7 : 1.15;
       else if (ts.m > 0.72) diffFit = q.difficulty === 3 ? 1.3 : q.difficulty === 1 ? 0.6 : 1;
       if (opts.hard) diffFit *= q.difficulty === 1 ? 0.3 : q.difficulty === 3 ? 1.4 : 1;
-      var score = (0.35 + 1.6 * weakness) * due * (0.6 + dom.weight / 40) * diffFit * rnd(0.75, 1.25);
+      var kindFit = 1;
+      if (opts.wantKind) kindFit = q.kind === opts.wantKind ? 1.9 : 0.75;
+      var score = (0.35 + 1.6 * weakness) * due * (0.6 + dom.weight / 40) * diffFit * kindFit * rnd(0.75, 1.25);
       if (score > bestScore) { bestScore = score; best = q; }
     });
     return best;
+  };
+
+  /** Pick n ids from pool with about `share` of them product-fact items (exam-like mix). */
+  CAA.mixPick = function (pool, n, share) {
+    share = share == null ? 0.4 : share;
+    var facts = shuffle(pool.filter(function (q) { return q.kind === 'fact'; }));
+    var judg = shuffle(pool.filter(function (q) { return q.kind !== 'fact'; }));
+    var nf = Math.min(facts.length, Math.round(n * share));
+    var out = facts.slice(0, nf).concat(judg.slice(0, n - nf));
+    if (out.length < n) out = out.concat(facts.slice(nf, nf + (n - out.length)));
+    return shuffle(out).map(function (q) { return q.id; });
   };
 
   CAA.dueCards = function (filter) {

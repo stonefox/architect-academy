@@ -28,6 +28,12 @@
     L('after quick answers=' + CAA.state().answers);
     CAA.start('adaptive'); await wait(50); guard = 0; while ($('#qbody') && guard++ < 40) { await answerCurrent(); }
     L('after adaptive answers=' + CAA.state().answers);
+    var fact0 = CAA.state().answers;
+    CAA.start('facts'); await wait(50); guard = 0; var allFact = true;
+    while ($('#qbody') && guard++ < 20) { var cid = curId(); if (cid && CAA.idx.Q[cid].kind !== 'fact') allFact = false; await answerCurrent(); }
+    L('facts drill answered=' + (CAA.state().answers - fact0) + ' allFact=' + allFact);
+    var dq = (CAA.store.events.filter(function (e) { return e.k === 'a' && e.m === 'diag'; }).map(function (e) { return CAA.idx.Q[e.q].kind; }));
+    L('diag fact share=' + dq.filter(function (k) { return k === 'fact'; }).length + '/' + dq.length);
     CAA.start('boss', 'S1'); await wait(50); guard = 0; while ($('#qbody') && guard++ < 20) { await answerCurrent(); }
     L('boss events=' + CAA.store.events.filter(function (e) { return e.k === 'b'; }).length);
     CAA.start('boss', 'P3'); await wait(50); guard = 0; while ($('#qbody') && guard++ < 20) { await answerCurrent(); }

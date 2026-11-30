@@ -177,6 +177,7 @@ h3 { font-size: 16px; margin: 16px 0 8px; }
 .tag.strong { background: var(--good-soft); color: var(--good); }
 .tag.verify { background: var(--warn-soft); color: var(--warn); }
 .tag.pro { background: var(--pro-soft); color: var(--pro); }
+.tag.fact { background: var(--good-soft); color: var(--good); }
 .tag.dom { background: var(--bg2); color: var(--ink2); border: 1px solid var(--line); }
 
 /* quiz */

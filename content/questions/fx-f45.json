@@ -1,0 +1,1172 @@
+[
+ {
+  "id": "F4.1-51",
+  "track": "F",
+  "task": "F4.1",
+  "scenario": "S5",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Developers dismiss about a third of the review bot's findings. You want to learn which kinds of code trigger the dismissed findings. The bot reports through the tool below. What should you add?",
+  "artifact": {
+   "lang": "json",
+   "title": "report_finding tool",
+   "code": "{\n  \"name\": \"report_finding\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"file\": {\"type\": \"string\"},\n      \"line\": {\"type\": \"integer\"},\n      \"severity\": {\"enum\": [\"low\", \"medium\", \"high\"]},\n      \"message\": {\"type\": \"string\"}\n    },\n    \"required\": [\"file\", \"line\", \"severity\", \"message\"]\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "A `detected_pattern` string naming the construct behind each finding",
+    "why": "Recording the triggering construct per finding lets you group dismissed findings and spot systematic false-positive patterns."
+   },
+   {
+    "t": "A `confidence` number from 0 to 1, then drop every finding below 0.8 from the report",
+    "why": "Self-reported confidence is poorly calibrated and tells you nothing about which constructs cause dismissals."
+   },
+   {
+    "t": "A `dismissed` boolean the model sets when it expects developers to reject it",
+    "why": "The model cannot know the developer's reaction at generation time. Dismissals must be logged by your pipeline."
+   },
+   {
+    "t": "A longer `message` field so each finding explains its reasoning in full",
+    "why": "More prose does not make patterns countable. You need a structured field you can aggregate."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Add a `detected_pattern` field to structured findings so dismissals can be analysed by code construct.",
+  "verify": false,
+  "source": "F guide 4.1"
+ },
+ {
+  "id": "F4.1-52",
+  "track": "F",
+  "task": "F4.1",
+  "scenario": "S5",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "Your review criteria were put in the first message and the call now fails with a 400 error about an invalid role. Where do standing instructions go in a Messages API request?",
+  "artifact": {
+   "lang": "json",
+   "title": "request.json",
+   "code": "{\n  \"model\": \"claude-sonnet-4-5\",\n  \"max_tokens\": 1024,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"Report only bugs and security issues.\"},\n    {\"role\": \"user\", \"content\": \"<diff>...</diff>\"}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "In a top-level `system` parameter, separate from the `messages` array",
+    "why": "The Messages API takes system prompts as a top-level `system` parameter. The `messages` array only allows `user` and `assistant` roles."
+   },
+   {
+    "t": "In a message with `\"role\": \"developer\"` at the start of `messages`",
+    "why": "`developer` is not a role in the Messages API. Only `user` and `assistant` are accepted."
+   },
+   {
+    "t": "In a top-level `instructions` field next to `model`",
+    "why": "There is no `instructions` parameter on the Messages API. The field is called `system`."
+   },
+   {
+    "t": "In an `assistant` message placed first in the `messages` array",
+    "why": "The first message must come from the user, and an assistant turn is not a system prompt."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "System prompts go in the top-level `system` parameter, not as a message role.",
+  "verify": false,
+  "source": "F guide 4.1"
+ },
+ {
+  "id": "F4.2-51",
+  "track": "F",
+  "task": "F4.2",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Extraction of `delivery_date` returns null for invoices that say \"Delivered: 3rd of March\" or put the date in a footer. The field is already optional and the date is present on the page. What is the MOST effective fix?",
+  "options": [
+   {
+    "t": "Make `delivery_date` required so the model must always fill it in on every invoice",
+    "why": "Required fields push the model to fabricate when data is truly absent, and they do not teach it where to look."
+   },
+   {
+    "t": "Add examples of correct extraction from inline, spelled-out and footer dates",
+    "why": "Examples of varied formats show the model what a date can look like and where, which fixes the null extractions."
+   },
+   {
+    "t": "Raise `max_tokens` so the model has more output room to find the date",
+    "why": "The output is not truncated. Output budget has no effect on whether the model recognises a date."
+   },
+   {
+    "t": "Switch `tool_choice` to forced selection of the extraction tool",
+    "why": "The tool is already being called. Forcing it does not change how the model reads the document."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Few-shot examples of varied document formats fix empty or null extractions when the data is present.",
+  "verify": false,
+  "source": "F guide 4.2"
+ },
+ {
+  "id": "F4.2-52",
+  "track": "F",
+  "task": "F4.2",
+  "scenario": "S5",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "The review bot flags every empty `except` block, including harmless ones in test teardown, while missing real swallowed errors elsewhere. Which prompt change generalises BEST?",
+  "options": [
+   {
+    "t": "Add the rule \"never flag empty except blocks\"",
+    "why": "This removes the false positives but also hides the genuine swallowed-error bugs."
+   },
+   {
+    "t": "Add ten examples of obvious bugs so the model learns what real bugs look like",
+    "why": "Obvious cases are not where it is confused. The ambiguous cases need to be shown."
+   },
+   {
+    "t": "Show four acceptable and four genuine cases, each with a short reason",
+    "why": "Targeted examples of the ambiguous cases, with reasoning, teach the distinction and carry over to similar new code."
+   },
+   {
+    "t": "List twenty empty-except snippets labelled only OK or BUG with no reasons",
+    "why": "Labels without reasons teach the model to match surface forms and generalise poorly to new code."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Few-shot examples should target ambiguous cases and show why one verdict was chosen over the alternative.",
+  "verify": false,
+  "source": "F guide 4.2"
+ },
+ {
+  "id": "F4.3-51",
+  "track": "F",
+  "task": "F4.3",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "Extraction runs through a tool named `extract_invoice` with `tool_choice` forced. The response is shown. Where is the extracted data?",
+  "artifact": {
+   "lang": "json",
+   "title": "response.json",
+   "code": "{\n  \"type\": \"message\",\n  \"role\": \"assistant\",\n  \"content\": [\n    {\n      \"type\": \"tool_use\",\n      \"id\": \"toolu_01A9\",\n      \"name\": \"extract_invoice\",\n      \"input\": {\"vendor\": \"Acme Ltd\", \"total\": 128.0}\n    }\n  ],\n  \"stop_reason\": \"tool_use\"\n}"
+  },
+  "options": [
+   {
+    "t": "In the `tool_use` block's `input` object, already parsed as JSON",
+    "why": "The tool's arguments arrive in `input`, which follows the tool's `input_schema`. That is the structured result."
+   },
+   {
+    "t": "In the `text` of the first content block, after calling `json.loads()` on it",
+    "why": "A forced tool call returns a `tool_use` block, not text. There is no text block to parse."
+   },
+   {
+    "t": "In a follow-up message you get after sending back a `tool_result`",
+    "why": "For extraction you read `input` from this response. No execution round trip is needed."
+   },
+   {
+    "t": "In the block's `id`, which you use to fetch the result from the API",
+    "why": "The `id` only identifies this tool call for pairing with a `tool_result`. It is not a fetch key."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "With structured output via tool use, read the data from the `tool_use` block's `input`.",
+  "verify": false,
+  "source": "F guide 4.3"
+ },
+ {
+  "id": "F4.3-52",
+  "track": "F",
+  "task": "F4.3",
+  "scenario": "S6",
+  "type": "multi",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "About 5% of responses come back as prose (shown) with no tool call. Select TWO `tool_choice` settings that guarantee a tool call on every request.",
+  "artifact": {
+   "lang": "json",
+   "title": "request (excerpt)",
+   "code": "{\n  \"tools\": [\"extract_invoice\", \"extract_receipt\"],\n  \"tool_choice\": {\"type\": \"auto\"}\n}\n\n// response\n{\"content\": [{\"type\": \"text\",\n  \"text\": \"This looks like a receipt for $14.20.\"}],\n \"stop_reason\": \"end_turn\"}"
+  },
+  "options": [
+   {
+    "t": "`\"any\"`, when the document type is unknown",
+    "why": "`any` forces a call to some tool and lets the model choose which one."
+   },
+   {
+    "t": "`\"required\"`, which the Claude API uses to force a call",
+    "why": "`required` is an OpenAI-style value. The Claude API options are `auto`, `any` and a named tool."
+   },
+   {
+    "t": "`\"auto\"` plus a system prompt line saying to always use a tool",
+    "why": "Under `auto` the model may still answer in text. A prompt line is not a guarantee."
+   },
+   {
+    "t": "`{\"type\": \"tool\", \"name\": \"extract_receipt\"}`, when the type is known",
+    "why": "Naming one tool forces that exact tool to be called."
+   },
+   {
+    "t": "`\"auto\"` with a higher `max_tokens` so the model has room to call the tool",
+    "why": "Output budget does not change whether the model chooses text or a tool under `auto`."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "`auto` may return text, `any` must call some tool, and a named tool must call that tool.",
+  "verify": false,
+  "source": "F guide 4.3"
+ },
+ {
+  "id": "F4.3-53",
+  "track": "F",
+  "task": "F4.3",
+  "scenario": "S6",
+  "type": "bucket",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A strict tool schema is in place. Sort each problem by whether the schema stops it.",
+  "buckets": [
+   "Stopped by the schema",
+   "Still possible"
+  ],
+  "items": [
+   {
+    "t": "Output with a missing closing brace",
+    "b": 0,
+    "why": "Tool input always arrives as a parsed object, so JSON syntax errors are eliminated."
+   },
+   {
+    "t": "A trailing comma that breaks parsing",
+    "b": 0,
+    "why": "Syntax errors of this kind do not occur with tool use."
+   },
+   {
+    "t": "Line items that do not add up to the stated total",
+    "b": 1,
+    "why": "This is a semantic error. The schema checks shape, not arithmetic, so you need your own validation."
+   },
+   {
+    "t": "The vendor name placed in the `customer` field",
+    "b": 1,
+    "why": "A value in the wrong field is valid against the schema, so only semantic checks can catch it."
+   },
+   {
+    "t": "A string quote that is not escaped and invalidates the JSON",
+    "b": 0,
+    "why": "The API builds the structured input for you, so escaping mistakes cannot break parsing."
+   }
+  ],
+  "explain": "Schemas via tool use remove syntax errors but do not prevent semantic errors.",
+  "verify": false,
+  "source": "F guide 4.3"
+ },
+ {
+  "id": "F4.3-54",
+  "track": "F",
+  "task": "F4.3",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "A teammate sends the request below for invoice extraction. Which approach does the exam guide treat as the most reliable for schema-compliant output with Claude?",
+  "artifact": {
+   "lang": "json",
+   "title": "teammate-request.json",
+   "code": "{\n  \"model\": \"claude-sonnet-4-5\",\n  \"max_tokens\": 1024,\n  \"response_format\": {\n    \"type\": \"json_schema\",\n    \"json_schema\": {\"name\": \"invoice\", \"schema\": {}}\n  },\n  \"messages\": [{\"role\": \"user\", \"content\": \"...\"}]\n}"
+  },
+  "options": [
+   {
+    "t": "Add `\"strict\": true` inside the `response_format` block of the request",
+    "why": "`response_format` is an OpenAI-style parameter shown in the request. Adding flags to it does not make it the guide's mechanism."
+   },
+   {
+    "t": "Paste the schema into the system prompt and ask the model to reply with JSON only",
+    "why": "Prompted JSON can still arrive malformed or wrapped in prose. Tool use is the more reliable route."
+   },
+   {
+    "t": "Define a tool with the schema as `input_schema`, read its `tool_use` input",
+    "why": "A tool's `input_schema` constrains the arguments, and the guide names tool use as the most reliable structured-output route."
+   },
+   {
+    "t": "Ask for JSON in the prompt and retry the call until `json.loads()` finally succeeds",
+    "why": "A retry loop spends calls and still does not give a schema guarantee. Tool use removes the parsing failures."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Structured output with Claude is done by defining a tool with the JSON schema as `input_schema`.",
+  "verify": true,
+  "source": "F guide 4.3"
+ },
+ {
+  "id": "F4.4-51",
+  "track": "F",
+  "task": "F4.4",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Some supplier invoices carry no tax ID, yet the extractor returns plausible-looking IDs that appear nowhere on the page. The schema is shown. What is the MOST effective fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "extract_invoice input_schema",
+   "code": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"vendor\": {\"type\": \"string\"},\n    \"tax_id\": {\"type\": \"string\"}\n  },\n  \"required\": [\"vendor\", \"tax_id\"]\n}"
+  },
+  "options": [
+   {
+    "t": "Add a regex `pattern` so only well-formed tax IDs are accepted by the schema",
+    "why": "A pattern checks format, and a fabricated ID can match it perfectly."
+   },
+   {
+    "t": "Add \"never leave tax_id blank\" to the prompt",
+    "why": "This pushes harder toward invention when the value is not in the document."
+   },
+   {
+    "t": "Allow `null` for `tax_id` and drop it from `required`",
+    "why": "With an honest way to say it is absent, the model no longer has to make a value up to satisfy the schema."
+   },
+   {
+    "t": "Force the tool with `tool_choice` so the model must fill every field",
+    "why": "Forcing the tool call guarantees a call, not that every value is real."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Make fields optional or nullable when the source may not contain the data, so the model is not forced to fabricate.",
+  "verify": false,
+  "source": "F guide 4.4"
+ },
+ {
+  "id": "F4.4-52",
+  "track": "F",
+  "task": "F4.4",
+  "scenario": "S6",
+  "type": "multi",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "New purchase orders are being labelled `invoice`, and a few scans are too blurry to classify. Select TWO schema changes that fix this.",
+  "artifact": {
+   "lang": "json",
+   "title": "schema (excerpt)",
+   "code": "\"category\": {\n  \"enum\": [\"invoice\", \"receipt\",\n           \"contract\", \"statement\"]\n}"
+  },
+  "options": [
+   {
+    "t": "Add an `\"other\"` enum value and a `category_detail` string",
+    "why": "The extensible pattern lets new types be named honestly instead of forced into a wrong value."
+   },
+   {
+    "t": "Replace the enum with a free-text string that the model fills in itself",
+    "why": "This loses the fixed set your downstream code depends on and invites spelling drift."
+   },
+   {
+    "t": "Add an `\"unclear\"` enum value for documents that cannot be classified",
+    "why": "An explicit unclear value gives ambiguous documents a truthful label so they can go to review."
+   },
+   {
+    "t": "Add a `confidence` field and simply trust any labels scored above 0.9",
+    "why": "Self-reported confidence does not stop mislabelling and does not label the unknowns."
+   },
+   {
+    "t": "Mark `category` required and tell the model to pick the closest value",
+    "why": "This is what created the wrong `invoice` labels in the first place."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Use enums with `\"other\"` plus detail for extensible categories, and an `\"unclear\"` value for ambiguous cases.",
+  "verify": false,
+  "source": "F guide 4.4"
+ },
+ {
+  "id": "F4.4-53",
+  "track": "F",
+  "task": "F4.4",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Pydantic validation rejected an extraction with the error below. You will retry. Which follow-up request is MOST likely to succeed?",
+  "artifact": {
+   "lang": "text",
+   "title": "validation.log",
+   "code": "ValidationError: 1 error for Invoice\n  line_items -> sum\n    Value error: line items sum 118.00\n    does not equal total 128.00"
+  },
+  "options": [
+   {
+    "t": "The original document, the failed extraction and the exact validation error",
+    "why": "The model can re-read the source, see what it produced and see precisely what to correct."
+   },
+   {
+    "t": "The same request unchanged, since model output varies between calls",
+    "why": "An identical request has no new information, so the same mistake can recur."
+   },
+   {
+    "t": "The generic message \"Your output was invalid, please try again\" with nothing else",
+    "why": "A generic message does not say what is wrong or where."
+   },
+   {
+    "t": "Only the validation error text, to keep the retry request small and cheap",
+    "why": "Without the document the model cannot re-read the source to correct the numbers."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Retry with the document, the failed output and the specific error appended.",
+  "verify": false,
+  "source": "F guide 4.4"
+ },
+ {
+  "id": "F4.4-54",
+  "track": "F",
+  "task": "F4.4",
+  "scenario": "S6",
+  "type": "bucket",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Extraction failed validation. Sort each failure by whether a retry with error feedback can fix it.",
+  "buckets": [
+   "Retry can fix it",
+   "Retry cannot fix it"
+  ],
+  "items": [
+   {
+    "t": "Date returned as 03/04/25 where ISO 8601 is required",
+    "b": 0,
+    "why": "A format mismatch is fixed when the error says what format is needed."
+   },
+   {
+    "t": "The required `line_items` key is missing from the output",
+    "b": 0,
+    "why": "A structural error is correctable once the model is told what is missing."
+   },
+   {
+    "t": "The ship-to address says \"see attached PO\", and the PO was never sent",
+    "b": 1,
+    "why": "The information is not in the source provided. Retrying cannot produce it."
+   },
+   {
+    "t": "A currency symbol is included in a numeric field",
+    "b": 0,
+    "why": "A format error that the model can correct when told the field must be numeric."
+   },
+   {
+    "t": "The termination date sits only in an amendment that was not uploaded",
+    "b": 1,
+    "why": "The data lives in a document the model never received, so it must be supplied or marked null."
+   },
+   {
+    "t": "Page 3 with the signature date is missing from the upload",
+    "b": 1,
+    "why": "The date is absent from the input. A retry would only produce a guess."
+   }
+  ],
+  "explain": "Retries fix format and structural errors but not data that is absent from the source.",
+  "verify": false,
+  "source": "F guide 4.4"
+ },
+ {
+  "id": "F4.5-51",
+  "track": "F",
+  "task": "F4.5",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "A nightly batch job pairs the Nth result line with the Nth request, and values are landing on the wrong documents. The results file is shown. How should results be matched to requests?",
+  "artifact": {
+   "lang": "text",
+   "title": "results.jsonl (abridged)",
+   "code": "{\"custom_id\": \"doc-003\", \"result\": {\"type\": \"succeeded\"}}\n{\"custom_id\": \"doc-001\", \"result\": {\"type\": \"succeeded\"}}\n{\"custom_id\": \"doc-002\", \"result\": {\"type\": \"succeeded\"}}"
+  },
+  "options": [
+   {
+    "t": "By the `custom_id` you set on each request",
+    "why": "Results come back in any order, and `custom_id` is the field that ties a result to its request."
+   },
+   {
+    "t": "By line position, since the API keeps submission order",
+    "why": "Batch results are not guaranteed to be in submission order, as the file shows."
+   },
+   {
+    "t": "By the `batch_id` attached to each request",
+    "why": "A batch ID identifies the whole batch, not individual requests. You set `custom_id` per request."
+   },
+   {
+    "t": "By sorting both lists on timestamp and zipping them",
+    "why": "Completion times do not follow request order, so zipping mismatches rows."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Batch results are unordered. Correlate with `custom_id`.",
+  "verify": true,
+  "source": "F guide 4.5"
+ },
+ {
+  "id": "F4.5-52",
+  "track": "F",
+  "task": "F4.5",
+  "scenario": "S5",
+  "type": "bucket",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Choose the right API for each workload.",
+  "buckets": [
+   "Message Batches API",
+   "Synchronous Messages API"
+  ],
+  "items": [
+   {
+    "t": "Nightly test generation for all modules changed that day",
+    "b": 0,
+    "why": "Latency-tolerant and non-blocking, so batch saves 50%."
+   },
+   {
+    "t": "A pre-merge check that developers wait on",
+    "b": 1,
+    "why": "A blocked developer cannot wait up to 24 hours with no latency guarantee."
+   },
+   {
+    "t": "Weekly technical-debt audit across the repository",
+    "b": 0,
+    "why": "Results are needed later, which suits batch."
+   },
+   {
+    "t": "An agent that calls tools mid-request and feeds the results back to the model",
+    "b": 1,
+    "why": "A batch request cannot run a multi-turn tool loop, so tool-driven agents use the standard API."
+   },
+   {
+    "t": "A support chat reply while the customer is waiting",
+    "b": 1,
+    "why": "Interactive replies need a prompt response, which batch does not promise."
+   },
+   {
+    "t": "A one-off backfill of 50,000 archived documents needed next week",
+    "b": 0,
+    "why": "Large and not urgent, so batch fits and halves the cost."
+   }
+  ],
+  "explain": "Batch suits non-blocking, latency-tolerant work. Blocking or tool-looping work needs the synchronous API.",
+  "verify": false,
+  "source": "F guide 4.5"
+ },
+ {
+  "id": "F4.5-53",
+  "track": "F",
+  "task": "F4.5",
+  "scenario": "S6",
+  "type": "multi",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "A manager asks what to expect from the Message Batches API. Select TWO accurate statements.",
+  "options": [
+   {
+    "t": "It costs 50% less than the same requests sent individually",
+    "why": "A 50% saving is the documented trade for giving up immediacy."
+   },
+   {
+    "t": "Results are returned in the order requests were submitted",
+    "why": "Results can arrive in any order, so correlation uses `custom_id`."
+   },
+   {
+    "t": "Processing can take up to 24 hours, with no guaranteed latency",
+    "why": "Batches complete within a window of up to 24 hours and carry no faster SLA."
+   },
+   {
+    "t": "A single batch request can run a multi-turn tool loop to completion",
+    "why": "A batch request cannot execute tools mid-request and return results to the model."
+   },
+   {
+    "t": "Batches finish within 1 hour, guaranteed by an SLA",
+    "why": "There is no latency SLA. Using a 1-hour guarantee in a design will break it."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Batches: 50% cost, up to 24 hours, no latency SLA, `custom_id` matching, no multi-turn tool calling.",
+  "verify": false,
+  "source": "F guide 4.5"
+ },
+ {
+  "id": "F4.5-54",
+  "track": "F",
+  "task": "F4.5",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A batch of 5,000 documents finished. 4,960 succeeded. The 40 failures are shown by `custom_id`, all with an error saying the prompt is too long. What is the MOST efficient next step?",
+  "artifact": {
+   "lang": "text",
+   "title": "batch errors (abridged)",
+   "code": "{\"custom_id\": \"doc-0412\", \"result\": {\"type\": \"errored\",\n  \"error\": {\"type\": \"invalid_request_error\",\n   \"message\": \"prompt is too long\"}}}\n... 39 more with the same error"
+  },
+  "options": [
+   {
+    "t": "Resubmit the whole batch of 5,000 with shorter prompts",
+    "why": "This repays for the 4,960 documents that already succeeded."
+   },
+   {
+    "t": "Switch all 5,000 documents to the synchronous API and rerun them",
+    "why": "Loses the 50% saving on work that already succeeded."
+   },
+   {
+    "t": "Resubmit only the 40 failed `custom_id`s, with documents split into chunks",
+    "why": "Only failures are rerun, and chunking removes the cause of the context-length error."
+   },
+   {
+    "t": "Resubmit the 40 unchanged, since batch errors are usually transient and clear",
+    "why": "The error is deterministic. The same oversized prompt will fail again."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Resubmit only the failed `custom_id`s, changing what caused the failure.",
+  "verify": true,
+  "source": "F guide 4.5"
+ },
+ {
+  "id": "F4.6-51",
+  "track": "F",
+  "task": "F4.6",
+  "scenario": "S5",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A second-pass review reuses the generation conversation, as in the code below, and rarely finds problems in its own earlier work. What change makes the review MORE independent?",
+  "artifact": {
+   "lang": "python",
+   "title": "review.py",
+   "code": "messages = gen_messages + [\n    {\"role\": \"user\",\n     \"content\": \"Now review your code for bugs.\"}\n]\nreview = client.messages.create(\n    model=MODEL, max_tokens=2000, messages=messages)"
+  },
+  "options": [
+   {
+    "t": "Send a fresh request with only the code and requirements, no earlier turns",
+    "why": "A new request has no prior reasoning, so the reviewer judges the code without being anchored on its own earlier decisions."
+   },
+   {
+    "t": "Keep the history and add \"be extremely critical\" to the review prompt",
+    "why": "The reviewer still holds its reasoning from generation and is less likely to challenge it."
+   },
+   {
+    "t": "Keep the history and turn on extended thinking for the review call",
+    "why": "More reasoning in the same context does not remove the earlier reasoning that anchors it."
+   },
+   {
+    "t": "Keep the history and raise `max_tokens` so the review can be longer",
+    "why": "A longer review is not a more independent one."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "The Messages API is stateless, so an independent review is a new request without the generator's context.",
+  "verify": false,
+  "source": "F guide 4.6"
+ },
+ {
+  "id": "F4.6-52",
+  "track": "F",
+  "task": "F4.6",
+  "scenario": "S5",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A 14-file pull request is sent in one request. Findings are shallow on some files and contradict each other across files. What is the MOST effective restructure?",
+  "options": [
+   {
+    "t": "Review each file in its own request, then run a cross-file integration pass",
+    "why": "Focused per-file passes avoid attention dilution, and a dedicated pass handles cross-file data flow."
+   },
+   {
+    "t": "Move to a model with a larger context window so that all 14 files fit",
+    "why": "The files already fit. The problem is attention spread across too much, not window size."
+   },
+   {
+    "t": "Split into 14 per-file requests and merge results with no integration pass",
+    "why": "This removes cross-file issues entirely because no request sees how files interact."
+   },
+   {
+    "t": "Add \"review every file with equal depth\" to the system prompt text",
+    "why": "An instruction does not fix attention dilution in a large single pass."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Split large reviews into per-file passes plus an integration pass.",
+  "verify": false,
+  "source": "F guide 4.6"
+ },
+ {
+  "id": "F5.1-51",
+  "track": "F",
+  "task": "F5.1",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "In the support agent below, customers say it forgets the order number they gave two messages earlier. What is the root cause?",
+  "artifact": {
+   "lang": "python",
+   "title": "agent.py",
+   "code": "def reply(user_text):\n    return client.messages.create(\n        model=MODEL, max_tokens=1024,\n        system=SYSTEM, tools=TOOLS,\n        messages=[{\"role\": \"user\",\n                   \"content\": user_text}])"
+  },
+  "options": [
+   {
+    "t": "`max_tokens` is too low, so the model cannot hold on to earlier details",
+    "why": "`max_tokens` only caps the length of one reply. It has no effect on memory of earlier turns."
+   },
+   {
+    "t": "The code sends only the latest message, and the API keeps no state between calls",
+    "why": "The Messages API is stateless. Each request must carry the complete conversation history."
+   },
+   {
+    "t": "The API remembers sessions automatically but needs a `conversation_id` field",
+    "why": "There is no such parameter. Continuity comes from the `messages` array you send."
+   },
+   {
+    "t": "The system prompt must restate the order number on every reply",
+    "why": "The model should see the order number in the history. Manual restating treats the symptom."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Claude does not remember prior requests. Pass the full conversation history on every call.",
+  "verify": false,
+  "source": "F guide 5.1"
+ },
+ {
+  "id": "F5.1-52",
+  "track": "F",
+  "task": "F5.1",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A synthesis agent receives 12 subagent reports in one prompt. Findings from reports 5 to 8 are often missing from the output. What is the MOST effective change?",
+  "options": [
+   {
+    "t": "Switch to a model with a larger context window so the whole input is held",
+    "why": "The reports already fit. Position in the input, not size, causes omission in the middle."
+   },
+   {
+    "t": "Put a key-findings summary first and give each report a clear section header",
+    "why": "Content at the start and end is processed most reliably, and headers help the model locate each section."
+   },
+   {
+    "t": "Add \"do not skip any report or section\" to the synthesis system prompt",
+    "why": "An instruction does not remove the positional effect on long inputs."
+   },
+   {
+    "t": "Send the reports in alphabetical order by source name instead of by topic",
+    "why": "Reordering only moves which reports land in the middle."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Models may omit findings from the middle of long inputs. Lead with a summary and use explicit section headers.",
+  "verify": false,
+  "source": "F guide 5.1"
+ },
+ {
+  "id": "F5.2-51",
+  "track": "F",
+  "task": "F5.2",
+  "scenario": "S1",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "A customer asks for a refund and the lookup returns the result below. What should the agent do?",
+  "artifact": {
+   "lang": "json",
+   "title": "get_customer result",
+   "code": "{\"matches\": [\n  {\"id\": \"C-1042\", \"name\": \"Sam Lee\", \"city\": \"Hamilton\"},\n  {\"id\": \"C-2210\", \"name\": \"Sam Lee\", \"city\": \"Napier\"}\n]}"
+  },
+  "options": [
+   {
+    "t": "Select the account with the most recent activity",
+    "why": "Choosing by heuristic risks refunding the wrong customer."
+   },
+   {
+    "t": "Use the first record returned, which is usually the older account",
+    "why": "The first record is arbitrary and the refund could hit the wrong person."
+   },
+   {
+    "t": "Escalate to a human because the customer's identity is unclear",
+    "why": "A simple clarifying question can resolve this, so escalation is premature."
+   },
+   {
+    "t": "Ask the customer for another identifier, such as email or phone",
+    "why": "Multiple matches call for clarification, not a guess."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "When a tool returns multiple matches, ask for more identifiers rather than guessing.",
+  "verify": false,
+  "source": "F guide 5.2"
+ },
+ {
+  "id": "F5.2-52",
+  "track": "F",
+  "task": "F5.2",
+  "scenario": "S1",
+  "type": "multi",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "You are writing escalation rules for the support agent. Select TWO situations that justify handing off to a human.",
+  "options": [
+   {
+    "t": "A sentiment score marks the customer as very angry or upset",
+    "why": "Sentiment is a poor proxy for case complexity, and an angry customer with a simple issue can be resolved."
+   },
+   {
+    "t": "The customer asks for a human agent",
+    "why": "An explicit request is honoured immediately, without investigating first."
+   },
+   {
+    "t": "The agent reports its own confidence as below 7 out of 10 for the case",
+    "why": "Self-reported confidence is poorly calibrated and does not track real difficulty."
+   },
+   {
+    "t": "A competitor price match is requested and policy covers only own-site changes",
+    "why": "The policy is silent on the request, so the agent should not improvise a ruling."
+   },
+   {
+    "t": "The conversation has already run on for well past five turns",
+    "why": "Length is not complexity. Many long cases resolve without a human."
+   }
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explain": "Escalate on explicit customer request and on policy gaps. Sentiment and self-reported confidence are unreliable triggers.",
+  "verify": false,
+  "source": "F guide 5.2"
+ },
+ {
+  "id": "F5.3-51",
+  "track": "F",
+  "task": "F5.3",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A research subagent's JSON fails to parse. The wrapper returns an empty findings list as success. The response is shown. What should happen instead?",
+  "artifact": {
+   "lang": "json",
+   "title": "subagent response",
+   "code": "{\n  \"content\": [{\"type\": \"text\",\n    \"text\": \"{\\\"findings\\\": [{\\\"source\\\": \\\"A\\\",\\n  \\\"claim\\\": \\\"Revenue grew 12%\\\"},\\n  {\\\"source\\\": \\\"B\\\", \\\"claim\\\": \\\"Mar\"}],\n  \"stop_reason\": \"max_tokens\"\n}"
+  },
+  "options": [
+   {
+    "t": "Close the open brackets and then treat the output as complete, valid JSON",
+    "why": "This presents a cut-off list as complete and silently loses findings."
+   },
+   {
+    "t": "Report the `max_tokens` cutoff to the coordinator as a failure, with partial findings",
+    "why": "`stop_reason` of `max_tokens` means truncation. The coordinator needs the failure type and partial results to decide whether to retry."
+   },
+   {
+    "t": "Keep returning an empty list so the coordinator can carry on with other work",
+    "why": "Empty success hides the failure and makes the gap look like \"nothing found\"."
+   },
+   {
+    "t": "Terminate the whole research workflow at this one error and report failure",
+    "why": "One truncated reply does not justify abandoning the other subagents' work."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "`stop_reason: \"max_tokens\"` means truncated output. Surface it as a failure with partial results.",
+  "verify": false,
+  "source": "F guide 5.3"
+ },
+ {
+  "id": "F5.3-52",
+  "track": "F",
+  "task": "F5.3",
+  "scenario": "S3",
+  "type": "bucket",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A search subagent reports back to the coordinator. Which outcomes are access failures and which are valid empty results?",
+  "buckets": [
+   "Access failure",
+   "Valid empty result"
+  ],
+  "items": [
+   {
+    "t": "The search API times out after 30 seconds",
+    "b": 0,
+    "why": "The query never completed, so the coordinator should hear about a failure and decide on retry."
+   },
+   {
+    "t": "The query ran and found zero papers on an obscure topic",
+    "b": 1,
+    "why": "A successful query with no matches is real information, not an error."
+   },
+   {
+    "t": "The document store returns a 503",
+    "b": 0,
+    "why": "This is an access failure, not evidence that nothing exists."
+   },
+   {
+    "t": "The dataset rejects the call with permission denied",
+    "b": 0,
+    "why": "The coordinator needs this failure and the alternatives, not silence."
+   },
+   {
+    "t": "The database query succeeds but no rows fall in the date range",
+    "b": 1,
+    "why": "The system worked and the answer is none, so it is reported as success with an empty result."
+   }
+  ],
+  "explain": "Separate access failures (report with context) from valid empty results (report as success).",
+  "verify": false,
+  "source": "F guide 5.3"
+ },
+ {
+  "id": "F5.4-51",
+  "track": "F",
+  "task": "F5.4",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 1,
+  "stem": "In an hour-long exploration session in Claude Code, verbose discovery output is filling the context. You want to keep working in the same session with the key findings kept. Which command fits?",
+  "options": [
+   {
+    "t": "`/clear`",
+    "why": "This wipes the conversation, so the findings you wanted to keep are gone."
+   },
+   {
+    "t": "`/memory`",
+    "why": "This opens the memory files such as CLAUDE.md for editing. It does not shrink the live context."
+   },
+   {
+    "t": "`/compact`",
+    "why": "This condenses the conversation to free space while carrying a summary forward."
+   },
+   {
+    "t": "`--resume`",
+    "why": "This reopens a previous session. It does not reduce the current context."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Use `/compact` to reduce context during extended exploration sessions.",
+  "verify": false,
+  "source": "F guide 5.4"
+ },
+ {
+  "id": "F5.4-52",
+  "track": "F",
+  "task": "F5.4",
+  "scenario": "S4",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Two hours into mapping a legacy system, the agent starts answering with \"typical patterns for this kind of repo\" instead of the specific classes it found earlier. What is the BEST countermeasure?",
+  "options": [
+   {
+    "t": "Tell it \"be specific and name the classes\" at the start of every question",
+    "why": "An instruction does not bring back details that have faded in a long context."
+   },
+   {
+    "t": "Have the agent log key findings in a scratchpad file and re-read it later",
+    "why": "A file persists findings outside the degrading context, and the agent can re-read it on demand."
+   },
+   {
+    "t": "Raise `max_tokens` so answers can name more classes",
+    "why": "Output length is not the issue. The earlier details are no longer reliably used."
+   },
+   {
+    "t": "Restart the session and ask the agent to rediscover everything from scratch",
+    "why": "This discards the work and the same degradation will return."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Scratchpad files carry key findings across context boundaries and counter context degradation.",
+  "verify": false,
+  "source": "F guide 5.4"
+ },
+ {
+  "id": "F5.5-51",
+  "track": "F",
+  "task": "F5.5",
+  "scenario": "S6",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "The extraction pipeline reports 97% accuracy overall, and the team wants to stop human review. The breakdown is shown. What should happen FIRST?",
+  "artifact": {
+   "lang": "text",
+   "title": "accuracy-by-type.txt",
+   "code": "segment             docs   accuracy\nprinted invoices    6400     99.5%\nreceipts            2800     98.0%\nhandwritten forms    800     78.0%\nOVERALL            10000     97.0%"
+  },
+  "options": [
+   {
+    "t": "Stop review everywhere, since 97% overall accuracy exceeds the 95% target",
+    "why": "The overall figure hides a weak segment, handwritten forms at 78%."
+   },
+   {
+    "t": "Measure accuracy per document type and field before reducing review anywhere",
+    "why": "The aggregate hides the weak segment, so segment-level accuracy has to be verified before any review is reduced."
+   },
+   {
+    "t": "Randomly sample 50 documents and decide from that result",
+    "why": "A small unstratified sample may contain almost no handwritten forms."
+   },
+   {
+    "t": "Raise the overall target to 99% and keep full review until it is reached",
+    "why": "This treats the average as the thing to improve. The weak segment still hides in it."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Validate accuracy by document type and field before automating, because aggregates mask weak segments.",
+  "verify": false,
+  "source": "F guide 5.5"
+ },
+ {
+  "id": "F5.5-52",
+  "track": "F",
+  "task": "F5.5",
+  "scenario": "S6",
+  "type": "multi",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "You will let high-confidence extractions skip review. Select TWO practices that make this safe.",
+  "options": [
+   {
+    "t": "Use the model's stated confidence as-is, with a fixed 0.9 cutoff for approval",
+    "why": "Raw self-reported confidence is uncalibrated. 0.9 may not mean 90% correct."
+   },
+   {
+    "t": "Calibrate field confidence thresholds on a labelled validation set",
+    "why": "Calibration shows what each score really means for each field, so the thresholds are evidence-based."
+   },
+   {
+    "t": "Review the first 100 documents each month and assume the remainder match",
+    "why": "A fixed block is not random and ignores most segments."
+   },
+   {
+    "t": "Randomly sample each segment's high-confidence output to measure error",
+    "why": "Stratified sampling measures the real error rate per segment and can reveal new error patterns."
+   },
+   {
+    "t": "Skip sampling because high-confidence items are assumed to need no checking",
+    "why": "Without sampling you can never learn that high confidence is misleading."
+   }
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explain": "Calibrate confidence on labelled data and run stratified random sampling of high-confidence output.",
+  "verify": false,
+  "source": "F guide 5.5"
+ },
+ {
+  "id": "F5.6-51",
+  "track": "F",
+  "task": "F5.6",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Two credible sources give different growth figures for the same market, 12% and 15%. How should the synthesis agent report them?",
+  "options": [
+   {
+    "t": "Report both values, each attributed to its source, and note the conflict",
+    "why": "Conflicts are annotated with source attribution so the reader can judge, rather than hiding one."
+   },
+   {
+    "t": "Report the higher figure on the assumption that it is the more recent news",
+    "why": "Choosing arbitrarily hides that credible sources disagree."
+   },
+   {
+    "t": "Report the average of the two as the finding",
+    "why": "An average is a number no source stated and misrepresents both."
+   },
+   {
+    "t": "Drop both figures and tell the reader that the data is simply inconclusive",
+    "why": "Discarding both loses evidence the reader would want to see."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Annotate conflicting statistics with sources rather than silently picking one.",
+  "verify": false,
+  "source": "F guide 5.6"
+ },
+ {
+  "id": "F5.6-52",
+  "track": "F",
+  "task": "F5.6",
+  "scenario": "S3",
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "The report says one analyst puts the market at $4.1B and another at $5.3B, yet both are true for their year. The subagents returned claims with no dates. What is the BEST change?",
+  "options": [
+   {
+    "t": "Require a publication or collection date in each subagent's structured output",
+    "why": "With dates, a difference over time is not mistaken for a contradiction."
+   },
+   {
+    "t": "Always prefer the figure that comes from the longer and more detailed report",
+    "why": "Length says nothing about which period or accuracy applies."
+   },
+   {
+    "t": "Ask the synthesis step to flag every numeric mismatch as a contradiction",
+    "why": "This is how time differences become false conflicts."
+   },
+   {
+    "t": "Average the figures from the different sources before reporting a number",
+    "why": "Averaging different years produces a number that was never true."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Require dates in structured outputs so temporal differences are not read as contradictions.",
+  "verify": false,
+  "source": "F guide 5.6"
+ }
+]

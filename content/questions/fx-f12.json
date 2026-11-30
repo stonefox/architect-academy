@@ -1,0 +1,1334 @@
+[
+ {
+  "id": "F1.1-51",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "This loop never finishes: after Claude gives its final answer, it keeps calling the API. What is the bug?",
+  "artifact": {
+   "lang": "python",
+   "title": "agent_loop.py",
+   "code": "while True:\n    resp = client.messages.create(\n        model=MODEL, tools=TOOLS, messages=messages)\n    if resp.stop_reason == \"complete\":\n        break\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n    results = run_tools(resp.content)\n    messages.append({\"role\": \"user\", \"content\": results})"
+  },
+  "options": [
+   {
+    "t": "It exits on `\"end_turn\"`, which the API never returns, so a normal final answer slips past the check.",
+    "why": "Wrong: `\"end_turn\"` is exactly what the API returns when Claude finishes. This option has it reversed."
+   },
+   {
+    "t": "It checks `stop_reason == \"complete\"`, but the API's value for a finished turn is `\"end_turn\"`.",
+    "why": "Right. `\"complete\"` is not a real `stop_reason`, so the exit never fires and the loop keeps going."
+   },
+   {
+    "t": "It reads `stop_reason` from `resp.content` instead of from the top level of the response.",
+    "why": "Wrong: `stop_reason` is a top-level field of the response object, and the code reads it correctly."
+   },
+   {
+    "t": "It needs a `done: true` flag in the request so that Claude reports completion at the end.",
+    "why": "Invented: the Messages API has no `done` request flag. Completion is reported through `stop_reason`."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "A finished turn has `stop_reason` `\"end_turn\"`. A request for a tool has `\"tool_use\"`. Anything else (e.g. `\"complete\"`) is not an API value.",
+  "verify": false,
+  "source": "F guide appendix (stop_reason values)"
+ },
+ {
+  "id": "F1.1-52",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "The API rejects the follow-up request after your agent runs `lookup_order`. What is missing from the tool result block?",
+  "artifact": {
+   "lang": "json",
+   "title": "follow-up message",
+   "code": "{\n  \"role\": \"user\",\n  \"content\": [\n    {\n      \"type\": \"tool_result\",\n      \"content\": \"{\\\"order_id\\\": \\\"A-1042\\\", \\\"status\\\": \\\"shipped\\\"}\"\n    }\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "A `name` field matching the tool, here `\"lookup_order\"`.",
+    "why": "Wrong: `tool_result` blocks do not carry the tool name. They are linked by ID."
+   },
+   {
+    "t": "A `tool_use_id` matching the `id` of Claude's `tool_use` block.",
+    "why": "Right. Each `tool_result` must reference the `id` of the `tool_use` block it answers."
+   },
+   {
+    "t": "A `role: \"tool\"` wrapper around the message that holds the result.",
+    "why": "Wrong: that is another vendor's convention. Claude takes tool results as content blocks in a `user` message."
+   },
+   {
+    "t": "A `stop_reason: \"tool_result\"` value to mark the block as complete.",
+    "why": "Wrong: `stop_reason` appears only on Claude's responses and `\"tool_result\"` is not one of its values."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Tool output goes back as a `tool_result` content block, in a `user` message, with `tool_use_id` set to the `id` of the matching `tool_use` block.",
+  "verify": false,
+  "source": "F guide 1.1 (tool results appended to history) + general API knowledge"
+ },
+ {
+  "id": "F1.1-53",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S1",
+  "type": "bucket",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Sort each situation by what the agentic loop should do.",
+  "buckets": [
+   "Run tools and loop",
+   "Return final answer",
+   "Handle truncation"
+  ],
+  "items": [
+   {
+    "t": "`stop_reason` is `\"tool_use\"`",
+    "b": 0,
+    "why": "Claude is waiting for tool output. Execute it, append results, call again."
+   },
+   {
+    "t": "`stop_reason` is `\"end_turn\"`",
+    "b": 1,
+    "why": "Claude has finished its turn, so present the answer."
+   },
+   {
+    "t": "`stop_reason` is `\"max_tokens\"`",
+    "b": 2,
+    "why": "The reply was cut off at the token limit. It is not a finished answer."
+   },
+   {
+    "t": "Response holds two `tool_use` blocks",
+    "b": 0,
+    "why": "Both calls need running and both results returning before the next request."
+   },
+   {
+    "t": "Reply stops mid-sentence at the output limit",
+    "b": 2,
+    "why": "Truncation means `max_tokens`. Raise the limit or continue, do not treat it as done."
+   }
+  ],
+  "explain": "`tool_use` means keep looping, `end_turn` means done, and `max_tokens` means the output was truncated and needs handling.",
+  "verify": false,
+  "source": "F guide appendix (stop_reason, max_tokens)"
+ },
+ {
+  "id": "F1.1-54",
+  "track": "F",
+  "task": "F1.1",
+  "scenario": "S1",
+  "type": "multi",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "One response has `stop_reason` of `\"tool_use\"` and contains two `tool_use` blocks, `get_customer` and `lookup_order`. Select TWO correct ways to handle it.",
+  "options": [
+   {
+    "t": "Run both tools, then send both results back as `tool_result` blocks in one `user` message.",
+    "why": "Correct. All results for one assistant turn go back together, each in its own block."
+   },
+   {
+    "t": "Run only the first block and drop the second, since a turn can carry one tool call.",
+    "why": "Wrong: Claude can request several tools in one response and expects results for each of them."
+   },
+   {
+    "t": "Send each result in its own consecutive `user` message so Claude reads them one by one.",
+    "why": "Wrong: the results must be in the single `user` message that follows the assistant turn."
+   },
+   {
+    "t": "Match each result to its call with that block's own `tool_use_id`, not a shared ID.",
+    "why": "Correct. Each `tool_use` block has a unique `id`, and its result must echo that exact ID."
+   },
+   {
+    "t": "Reuse the response's message `id` as the `tool_use_id` on every result block.",
+    "why": "Wrong: the message ID identifies the whole response. The `tool_use_id` is per block."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "Every `tool_use` block gets a `tool_result` with its own `tool_use_id`, all returned together in the next `user` message.",
+  "verify": false,
+  "source": "General API knowledge + F guide 1.1"
+ },
+ {
+  "id": "F1.2-51",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "The web search subagent finishes and the synthesis subagent needs its findings. In hub-and-spoke, how do they reach it?",
+  "options": [
+   {
+    "t": "Search results are written to shared memory, which the synthesis subagent reads when it starts.",
+    "why": "Wrong: subagents share no memory between invocations. Nothing is passed unless you pass it."
+   },
+   {
+    "t": "The coordinator receives the search result and includes it in the synthesis subagent's prompt.",
+    "why": "Right. The coordinator routes all inter-subagent information, which gives it control over errors and observability."
+   },
+   {
+    "t": "The synthesis subagent inherits the search subagent's conversation history on spawn.",
+    "why": "Wrong: subagents start with isolated context and inherit no one's history automatically."
+   },
+   {
+    "t": "The search subagent calls the synthesis subagent directly through the Task tool.",
+    "why": "Wrong: in hub-and-spoke the coordinator manages all subagent communication, not peers."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Subagents talk through the coordinator. It takes one subagent's output and places it in the next subagent's prompt.",
+  "verify": false,
+  "source": "F guide 1.2"
+ },
+ {
+  "id": "F1.2-52",
+  "track": "F",
+  "task": "F1.2",
+  "scenario": "S3",
+  "type": "multi",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Select TWO true statements about a subagent's context in the Agent SDK.",
+  "options": [
+   {
+    "t": "It starts with its own fresh context, not the coordinator's conversation history.",
+    "why": "Correct. Subagents operate with isolated context."
+   },
+   {
+    "t": "It reads the coordinator's earlier messages when you set `inherit_context: true`.",
+    "why": "Invented: there is no `inherit_context` option. Context must be put in the prompt."
+   },
+   {
+    "t": "It keeps its notes between separate invocations through a shared memory store.",
+    "why": "Wrong: subagents do not share memory between invocations."
+   },
+   {
+    "t": "It sees what the parent's prompt gives it, so needed facts must be written there.",
+    "why": "Correct. The prompt is the channel for context passing."
+   },
+   {
+    "t": "It automatically receives every tool result the coordinator collected earlier.",
+    "why": "Wrong: no tool results are inherited. They have to be included explicitly."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "No automatic inheritance and no shared memory: whatever a subagent needs goes in its prompt.",
+  "verify": false,
+  "source": "F guide 1.2 and 1.3"
+ },
+ {
+  "id": "F1.3-51",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "The coordinator never delegates; it answers everything itself. What is missing from its configuration?",
+  "artifact": {
+   "lang": "json",
+   "title": "coordinator-options.json",
+   "code": "{\n  \"allowedTools\": [\"Read\", \"Grep\", \"WebSearch\"],\n  \"agents\": {\n    \"web-search\": { \"description\": \"...\", \"prompt\": \"...\" },\n    \"synthesis\":  { \"description\": \"...\", \"prompt\": \"...\" }\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "`\"Task\"` in `allowedTools`, since that is the tool that spawns subagents.",
+    "why": "Right. Without `\"Task\"` in `allowedTools` the coordinator cannot invoke a subagent."
+   },
+   {
+    "t": "`\"Agent\"` in `allowedTools`, because subagents are spawned by the Agent tool.",
+    "why": "Wrong: the guide names the Task tool as the spawning mechanism, and no `\"Agent\"` entry is needed."
+   },
+   {
+    "t": "A `subagents: true` setting at the top level of the options object.",
+    "why": "Invented: there is no such switch. Subagents are enabled by agent definitions plus the Task tool."
+   },
+   {
+    "t": "`\"Read\"` in `allowedTools`, so the coordinator can read the subagent files.",
+    "why": "Wrong: Read is a file tool and has nothing to do with spawning subagents."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "The Task tool spawns subagents, and `allowedTools` must include `\"Task\"` for the coordinator to use it.",
+  "verify": false,
+  "source": "F guide 1.3 + appendix"
+ },
+ {
+  "id": "F1.3-52",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Which `AgentDefinition` field does the coordinator rely on to decide when to delegate to that subagent?",
+  "options": [
+   {
+    "t": "`description`, which states what the subagent is for and when to use it.",
+    "why": "Right. The description is what the delegating agent reads to pick a subagent."
+   },
+   {
+    "t": "`prompt`, because it is the subagent's system prompt and sits first in the definition.",
+    "why": "Wrong: `prompt` shapes the subagent's own behaviour once it runs, not the delegation choice."
+   },
+   {
+    "t": "`when_to_use`, a trigger expression that the SDK matches against each user message.",
+    "why": "Invented: there is no `when_to_use` field in `AgentDefinition`."
+   },
+   {
+    "t": "`tools`, because the coordinator picks the subagent whose tool list matches the query.",
+    "why": "Wrong: `tools` restricts what the subagent may call. It is not a routing field."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "`AgentDefinition` has a `description` (when to delegate), a `prompt` (the subagent's system prompt) and `tools` (its allowed tools).",
+  "verify": false,
+  "source": "F guide 1.3 (AgentDefinition)"
+ },
+ {
+  "id": "F1.3-53",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "multi",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "The coordinator must run three research subagents at the same time. Select TWO correct statements.",
+  "options": [
+   {
+    "t": "Emit all three Task calls as separate blocks in one coordinator response.",
+    "why": "Correct. Multiple Task tool calls in a single response run in parallel."
+   },
+   {
+    "t": "Add `parallel: true` to each `AgentDefinition` so the SDK runs them together.",
+    "why": "Invented: `AgentDefinition` has no `parallel` field."
+   },
+   {
+    "t": "Issue the Task calls in three consecutive turns and they will overlap automatically.",
+    "why": "Wrong: separate turns run one after another, so there is no latency gain."
+   },
+   {
+    "t": "Each Task call hands back the subagent's result to the coordinator for aggregation.",
+    "why": "Correct. Results return to the coordinator, which then synthesises or re-delegates."
+   },
+   {
+    "t": "Subagents trade findings among themselves, so the coordinator need not pass data.",
+    "why": "Wrong: the coordinator routes all information. Subagents do not message each other."
+   }
+  ],
+  "answer": [
+   0,
+   3
+  ],
+  "explain": "Parallelism comes from several Task calls in one response. Results flow back to the coordinator.",
+  "verify": false,
+  "source": "F guide 1.3"
+ },
+ {
+  "id": "F1.3-54",
+  "track": "F",
+  "task": "F1.3",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "The synthesis subagent returns a report with no citations and says it has no findings to work from. What fixes it?",
+  "artifact": {
+   "lang": "python",
+   "title": "coordinator.py",
+   "code": "# coordinator's Task call\nTask(\n    subagent_type=\"synthesis\",\n    prompt=\"Synthesize the findings into a report.\"\n)"
+  },
+  "options": [
+   {
+    "t": "Resume the coordinator's session in the subagent so it inherits the search history.",
+    "why": "Wrong: Task spawns a fresh context, and resuming the coordinator's session is not how context is passed."
+   },
+   {
+    "t": "Switch the synthesis subagent to a larger model that can recall the earlier searches.",
+    "why": "Wrong: a bigger model cannot recall text it was never given."
+   },
+   {
+    "t": "Add `inherit_context: true` to the synthesis `AgentDefinition` so it sees prior results.",
+    "why": "Invented: no such option exists, and context never transfers automatically."
+   },
+   {
+    "t": "Put the findings, with source URLs and page numbers, directly in the Task prompt.",
+    "why": "Right. Complete findings go in the prompt, ideally in a structured format that keeps source metadata."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Subagents get no parent context automatically. Pass full findings in the Task prompt, with content kept apart from source metadata.",
+  "verify": false,
+  "source": "F guide 1.3"
+ },
+ {
+  "id": "F1.4-51",
+  "track": "F",
+  "task": "F1.4",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Refunds must never run before `get_customer` returns a verified ID. Which setting guarantees the order?",
+  "options": [
+   {
+    "t": "Setting `tool_choice` to `{\"type\": \"tool\", \"name\": \"get_customer\"}` on every request.",
+    "why": "Wrong: forcing one tool on every request would stop Claude calling `process_refund` at all."
+   },
+   {
+    "t": "A line in the system prompt: \"Always call get_customer before process_refund.\"",
+    "why": "Wrong: prompt instructions have a non-zero failure rate, which matters when money is involved."
+   },
+   {
+    "t": "Code in your tool executor that rejects `process_refund` until a verified ID exists.",
+    "why": "Right. A programmatic prerequisite blocks the downstream call every time, regardless of what the model does."
+   },
+   {
+    "t": "Setting `tool_choice` to `\"any\"` so that Claude must pick a tool every turn.",
+    "why": "Wrong: `\"any\"` only forces some tool call and says nothing about their order."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "For required ordering use code (a hook or a gate in the tool executor). `tool_choice` controls whether a tool is called, not the sequence.",
+  "verify": false,
+  "source": "F guide 1.4 + 2.3"
+ },
+ {
+  "id": "F1.4-52",
+  "track": "F",
+  "task": "F1.4",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Your gate blocks a `process_refund` call. What should your loop send back to Claude for that call?",
+  "options": [
+   {
+    "t": "A `tool_result` with `is_error: true` and text saying the customer must be verified first.",
+    "why": "Right. Claude gets an answer for its `tool_use` block and can recover by calling `get_customer`."
+   },
+   {
+    "t": "Nothing, and the loop simply sends the next request without a result for that block.",
+    "why": "Wrong: every `tool_use` block needs a matching `tool_result`, so the API will reject the request."
+   },
+   {
+    "t": "A new `assistant` message that contains the refusal text, so Claude sees the block.",
+    "why": "Wrong: results go in a `user` message as a `tool_result`, and the assistant turn is Claude's own."
+   },
+   {
+    "t": "An HTTP 403 that ends the loop, since a blocked call means the workflow has failed.",
+    "why": "Wrong: ending the run discards recoverable work. The agent should be told why and redirected."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A blocked call still gets a `tool_result`, flagged as an error, with an explanation Claude can act on.",
+  "verify": false,
+  "source": "General API knowledge + F guide 1.4"
+ },
+ {
+  "id": "F1.5-51",
+  "track": "F",
+  "task": "F1.5",
+  "scenario": "S1",
+  "type": "bucket",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Which hook pattern fits each need?",
+  "buckets": [
+   "PostToolUse hook",
+   "Tool call interception hook"
+  ],
+  "items": [
+   {
+    "t": "Convert Unix timestamps and ISO 8601 dates from different MCP tools into one format",
+    "b": 0,
+    "why": "Runs on the tool result before the model processes it, so it normalises data."
+   },
+   {
+    "t": "Block any `process_refund` call above $500",
+    "b": 1,
+    "why": "Intercepts the outgoing call before it runs to enforce a rule."
+   },
+   {
+    "t": "Map numeric status codes in a tool result to readable text",
+    "b": 0,
+    "why": "A result transformation, which is PostToolUse territory."
+   },
+   {
+    "t": "Redirect an over-limit refund to the human escalation workflow",
+    "b": 1,
+    "why": "Interception can deny the call and send the flow to another path."
+   },
+   {
+    "t": "Reject a policy-violating call before the tool executes",
+    "b": 1,
+    "why": "Only a hook on the outgoing call can stop the action itself."
+   }
+  ],
+  "explain": "PostToolUse transforms results after a tool runs. Interception hooks gate calls before they run.",
+  "verify": false,
+  "source": "F guide 1.5"
+ },
+ {
+  "id": "F1.5-52",
+  "track": "F",
+  "task": "F1.5",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "When does a `PostToolUse` hook run?",
+  "options": [
+   {
+    "t": "After a tool returns and before the model processes the result.",
+    "why": "Right. That is why it can normalise data formats first."
+   },
+   {
+    "t": "Before the tool executes, with the power to cancel the call.",
+    "why": "Wrong: that describes tool call interception, a different hook pattern."
+   },
+   {
+    "t": "Once at the start of the session, to set up every tool's defaults.",
+    "why": "Wrong: it fires around each tool call, not once per session."
+   },
+   {
+    "t": "After Claude's final `end_turn` reply, to clean up the finished answer.",
+    "why": "Wrong: it works on tool results mid-loop, not on the final reply."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "`PostToolUse` sits between tool output and the model, ideal for normalising timestamps or status codes.",
+  "verify": false,
+  "source": "F guide 1.5"
+ },
+ {
+  "id": "F1.5-53",
+  "track": "F",
+  "task": "F1.5",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "What makes a hook a stronger way to enforce a refund limit than a system prompt rule?",
+  "options": [
+   {
+    "t": "The SDK trains Claude on each hook so that it obeys the rule more often.",
+    "why": "Wrong: hooks involve no training and do not change the model's behaviour."
+   },
+   {
+    "t": "Hooks are listed in `CLAUDE.md`, which Claude weights above the system prompt.",
+    "why": "Wrong: hooks are not defined in `CLAUDE.md`, and they do not depend on Claude's attention."
+   },
+   {
+    "t": "A hook is code your app runs at that point, so Claude cannot skip it.",
+    "why": "Right. It is deterministic code, while prompt compliance is probabilistic."
+   },
+   {
+    "t": "Claude asks whether to run the hook and picks it when the rule seems important.",
+    "why": "Wrong: the application triggers hooks. The model does not choose whether they run."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Hooks give deterministic guarantees. Prompt instructions give probabilistic compliance.",
+  "verify": false,
+  "source": "F guide 1.5"
+ },
+ {
+  "id": "F1.6-51",
+  "track": "F",
+  "task": "F1.6",
+  "scenario": "S5",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Your review does these steps in fixed order, each from code you wrote: per-file analysis, then cross-file pass. What is this pattern called?",
+  "options": [
+   {
+    "t": "Dynamic decomposition, because the pass count depends on the file count.",
+    "why": "Wrong: dynamic decomposition means subtasks are generated from what is discovered, which is not the case here."
+   },
+   {
+    "t": "Prompt chaining, where the application calls fixed sequential steps.",
+    "why": "Right. Predictable multi-aspect reviews suit a fixed chain of focused passes."
+   },
+   {
+    "t": "Fork-based exploration, since each file is analysed on its own branch.",
+    "why": "Wrong: fork_session branches a session to compare approaches. It is a session feature."
+   },
+   {
+    "t": "Model-driven routing, since Claude decides the order of passes at runtime.",
+    "why": "Wrong: here your code fixes the order and Claude does not choose it."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Prompt chaining is a fixed sequence for predictable work. Dynamic decomposition adapts subtasks to what is found.",
+  "verify": false,
+  "source": "F guide 1.6"
+ },
+ {
+  "id": "F1.6-52",
+  "track": "F",
+  "task": "F1.6",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Your coordinator invokes all four subagents with Task for every query, even a one-line fact check. What is the right change?",
+  "options": [
+   {
+    "t": "Remove the `\"Task\"` entry from `allowedTools` so only simple queries get through.",
+    "why": "Wrong: that would disable delegation entirely, including for broad research topics."
+   },
+   {
+    "t": "Merge the four subagents into one general agent that holds all of their tools.",
+    "why": "Wrong: it removes specialisation and widens each agent's tool set, which hurts tool selection."
+   },
+   {
+    "t": "Add a code router that maps keywords in the query to a fixed list of subagents.",
+    "why": "Wrong: a brittle router is over-engineered next to letting the coordinator reason about the query."
+   },
+   {
+    "t": "Prompt the coordinator to judge query complexity and call only the subagents it needs.",
+    "why": "Right. Coordinators should dynamically select subagents rather than always running the full pipeline."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "The coordinator, not a fixed pipeline, decides which Task calls to make based on the query.",
+  "verify": false,
+  "source": "F guide 1.2 and 1.6"
+ },
+ {
+  "id": "F1.7-51",
+  "track": "F",
+  "task": "F1.7",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "You named a session `auth-refactor` yesterday. Which is the way to continue that specific conversation?",
+  "options": [
+   {
+    "t": "`claude --continue`, which reopens the session with the matching name.",
+    "why": "Wrong: `--continue` resumes the most recent conversation, not a named one."
+   },
+   {
+    "t": "`claude --resume auth-refactor`, which continues the named session.",
+    "why": "Right. `--resume <session-name>` continues a specific earlier session."
+   },
+   {
+    "t": "`claude --session-load auth-refactor`, which restores saved context by name.",
+    "why": "Invented: no `--session-load` flag exists."
+   },
+   {
+    "t": "`claude --fork_session auth-refactor`, which reattaches to the same session.",
+    "why": "Wrong: forking creates a new branch from the baseline and does not reattach."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Use `--resume <session-name>` to return to a named session.",
+  "verify": false,
+  "source": "F guide 1.7"
+ },
+ {
+  "id": "F1.7-52",
+  "track": "F",
+  "task": "F1.7",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "From one shared codebase analysis, you want to try two refactoring approaches without either affecting the other. What do you use?",
+  "options": [
+   {
+    "t": "`fork_session`, which makes independent branches from the shared baseline.",
+    "why": "Right. Each branch starts from the same analysis and then diverges on its own."
+   },
+   {
+    "t": "`--resume` twice on the same session, so both approaches append to one history.",
+    "why": "Wrong: both approaches would pile into a single history and contaminate each other."
+   },
+   {
+    "t": "A shared `CLAUDE.md` that records both approaches for later comparison.",
+    "why": "Wrong: `CLAUDE.md` holds standing instructions, not divergent session branches."
+   },
+   {
+    "t": "Two Task calls, each inheriting the full analysis from the parent's context.",
+    "why": "Wrong: subagents inherit nothing automatically, and this is not branching a session."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "`fork_session` gives parallel exploration branches from a common baseline.",
+  "verify": false,
+  "source": "F guide 1.7"
+ },
+ {
+  "id": "F1.7-53",
+  "track": "F",
+  "task": "F1.7",
+  "scenario": "S4",
+  "type": "multi",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "You resume a session after teammates changed several files it analysed. Select TWO sound actions.",
+  "options": [
+   {
+    "t": "Tell the resumed session which files changed, so it re-analyses just those.",
+    "why": "Correct. Targeted re-analysis is cheaper than full re-exploration."
+   },
+   {
+    "t": "Assume Claude re-reads changed files, because resuming refreshes earlier tool results.",
+    "why": "Wrong: old tool results stay in history as they were. Claude is unaware of changes."
+   },
+   {
+    "t": "Start a fresh session seeded with a structured summary if the old results are stale.",
+    "why": "Correct. A clean session plus summary beats resuming with stale tool output."
+   },
+   {
+    "t": "Use `fork_session` to refresh the file contents on the new branch.",
+    "why": "Wrong: a fork copies the same stale history. It does not refresh anything."
+   },
+   {
+    "t": "Pass `--refresh-files` so the CLI re-reads every file the session touched.",
+    "why": "Invented: there is no such flag."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "After code changes, either inform the resumed session what changed or start fresh with an injected summary.",
+  "verify": false,
+  "source": "F guide 1.7"
+ },
+ {
+  "id": "F2.1-51",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Two tools take similar inputs and Claude picks the wrong one. Which part of the tool definition does Claude mainly use to choose?",
+  "options": [
+   {
+    "t": "The order in which the tools appear in the `tools` array.",
+    "why": "Wrong: Claude does not select by array position."
+   },
+   {
+    "t": "The `description`, which should state purpose, inputs and when to use it.",
+    "why": "Right. Descriptions are the primary mechanism for tool selection."
+   },
+   {
+    "t": "The `title` keys inside the `input_schema` properties.",
+    "why": "Wrong: these label fields and do not decide which tool is chosen."
+   },
+   {
+    "t": "The length of the tool `name`, since shorter names are matched first.",
+    "why": "Wrong: no such rule exists. A clear name helps, but the description does the work."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Minimal descriptions cause misrouting. Write inputs, examples, edge cases and boundaries into each tool's `description`.",
+  "verify": false,
+  "source": "F guide 2.1"
+ },
+ {
+  "id": "F2.1-52",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "The API says this tool definition is invalid. What is wrong with it?",
+  "artifact": {
+   "lang": "json",
+   "title": "tools.json",
+   "code": "{\n  \"name\": \"lookup_order\",\n  \"description\": \"Fetch an order by ID, e.g. A-1042.\",\n  \"parameters\": {\n    \"type\": \"object\",\n    \"properties\": { \"order_id\": { \"type\": \"string\" } },\n    \"required\": [\"order_id\"]\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "The schema belongs under `input_schema`, which is the Anthropic field name.",
+    "why": "Right. `parameters` is another vendor's field. Claude tools use `input_schema`."
+   },
+   {
+    "t": "The `description` must sit inside the schema object, not beside it.",
+    "why": "Wrong: `description` is a top-level field of the tool definition."
+   },
+   {
+    "t": "The `type` of the schema must be `\"function\"` rather than `\"object\"`.",
+    "why": "Wrong: `input_schema` is a JSON Schema of type `object`."
+   },
+   {
+    "t": "The tool needs a `handler` field naming the function that runs it.",
+    "why": "Invented: the API never runs your code. Your loop executes the tool."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A Claude tool definition has `name`, `description` and `input_schema` (a JSON Schema).",
+  "verify": false,
+  "source": "General API knowledge"
+ },
+ {
+  "id": "F2.2-51",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Your MCP tool hits a timeout. How does it tell the agent the call failed?",
+  "options": [
+   {
+    "t": "Return a result with `isError: true` and a message describing the failure.",
+    "why": "Right. The `isError` flag marks a tool-level failure in the result Claude reads."
+   },
+   {
+    "t": "Return a normal result whose text starts with \"ERROR:\" and rely on Claude to notice.",
+    "why": "Wrong: a text convention has no standard meaning and hides the failure from the protocol."
+   },
+   {
+    "t": "Return an empty result, since no data means the failure speaks for itself.",
+    "why": "Wrong: empty looks like a valid successful query with no matches."
+   },
+   {
+    "t": "Crash the MCP server process so the client sees the connection drop.",
+    "why": "Wrong: that removes every tool and gives the agent no information to act on."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "MCP tools report failures via the `isError` flag plus descriptive content so the agent can choose a recovery.",
+  "verify": false,
+  "source": "F guide 2.2 + appendix"
+ },
+ {
+  "id": "F2.2-52",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S1",
+  "type": "multi",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Select TWO fields that let the agent decide whether to retry a failed tool call.",
+  "options": [
+   {
+    "t": "`errorCategory`, such as transient, validation or permission.",
+    "why": "Correct. The category tells the agent what kind of failure occurred."
+   },
+   {
+    "t": "`stack_trace`, the full server-side traceback of the failure.",
+    "why": "Wrong: it is noisy and rarely helps the agent choose a recovery."
+   },
+   {
+    "t": "`isRetryable`, a boolean saying whether trying again can succeed.",
+    "why": "Correct. It stops the agent wasting retries on errors that cannot succeed."
+   },
+   {
+    "t": "`status_text`, set to the same \"Operation failed\" for every error.",
+    "why": "Wrong: uniform generic messages stop the agent making appropriate recovery decisions."
+   },
+   {
+    "t": "`severity: \"high\"` on every failure so that Claude takes each one seriously.",
+    "why": "Wrong: a constant value carries no information about retry or recovery."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Return structured error metadata (`errorCategory`, `isRetryable`, a readable description), not a uniform failure message.",
+  "verify": false,
+  "source": "F guide 2.2"
+ },
+ {
+  "id": "F2.2-53",
+  "track": "F",
+  "task": "F2.2",
+  "scenario": "S3",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Which of these two results should be flagged `isError: true`?",
+  "artifact": {
+   "lang": "json",
+   "title": "two tool results",
+   "code": "// result 1\n{ \"content\": [{ \"type\": \"text\", \"text\": \"0 articles matched 'zorblax'\" }] }\n\n// result 2\n{ \"content\": [{ \"type\": \"text\", \"text\": \"Search timed out after 30s\" }] }"
+  },
+  "options": [
+   {
+    "t": "Both, since neither one returned any articles for the agent to use.",
+    "why": "Wrong: a query that ran and found nothing is a valid empty result."
+   },
+   {
+    "t": "Only the first, since a search that matched nothing is the failure case.",
+    "why": "Wrong: this is a successful query with no matches, so it is not an error."
+   },
+   {
+    "t": "Neither, since the timeout is already described in the text of the second.",
+    "why": "Wrong: describing it in text is not enough. The flag is what marks it as a failure."
+   },
+   {
+    "t": "Only the second, because the search could not run at all.",
+    "why": "Right. A timeout is an access failure. An empty result set is a successful answer."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Separate access failures (set `isError`, give retry info) from valid empty results (success with no matches).",
+  "verify": false,
+  "source": "F guide 2.2 and 5.3"
+ },
+ {
+  "id": "F2.3-51",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S6",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Which `tool_choice` value forces Claude to call some tool, but lets it pick which one?",
+  "options": [
+   {
+    "t": "`{\"type\": \"any\"}`, which guarantees a tool call over plain text.",
+    "why": "Right. `any` means a tool must be called and Claude chooses which."
+   },
+   {
+    "t": "`{\"type\": \"auto\"}`, which lets Claude return text or call a tool.",
+    "why": "Wrong: `auto` is the default and permits a text-only reply."
+   },
+   {
+    "t": "`\"required\"`, which is the standard value for forcing a tool call.",
+    "why": "Wrong: `\"required\"` is another vendor's term and is not a Claude `tool_choice` value."
+   },
+   {
+    "t": "`{\"type\": \"tool\"}`, with no name, so Claude selects among the tools.",
+    "why": "Wrong: the `tool` type needs a `name` and forces exactly that one tool."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "`auto` may return text, `any` must call some tool, and `{\"type\": \"tool\", \"name\": ...}` must call that tool.",
+  "verify": false,
+  "source": "F guide 2.3 and 4.3"
+ },
+ {
+  "id": "F2.3-52",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S6",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Which request setting makes sure `extract_metadata` is called first, before any enrichment tools?",
+  "options": [
+   {
+    "t": "`tool_choice: \"extract_metadata\"`, naming the tool as a plain string.",
+    "why": "Wrong: the value must be an object with a `type`, not a bare tool name."
+   },
+   {
+    "t": "`tool_choice: {\"type\": \"tool\", \"name\": \"extract_metadata\"}`.",
+    "why": "Right. This forces that named tool, and later steps follow in further turns."
+   },
+   {
+    "t": "`tool_choice: {\"type\": \"function\", \"name\": \"extract_metadata\"}`.",
+    "why": "Wrong: `\"function\"` is another vendor's type. Claude uses `\"tool\"`."
+   },
+   {
+    "t": "`tool_choice: {\"type\": \"any\", \"first\": \"extract_metadata\"}`.",
+    "why": "Invented: `any` takes no `first` field."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Force a specific tool with `{\"type\": \"tool\", \"name\": \"...\"}`, then handle the following steps in later turns.",
+  "verify": false,
+  "source": "F guide 2.3 and 4.3"
+ },
+ {
+  "id": "F2.3-53",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S6",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Documents arrive in unknown types, with one extraction tool per type. Claude sometimes replies in plain text. Which setting fixes it?",
+  "options": [
+   {
+    "t": "`tool_choice` of `any`, so Claude must call a tool and choose the matching one.",
+    "why": "Right. It guarantees structured output when the document type is unknown."
+   },
+   {
+    "t": "`tool_choice` forced to one named tool, which then handles every document type.",
+    "why": "Wrong: forcing one tool would use the wrong schema for most documents."
+   },
+   {
+    "t": "`tool_choice` of `auto`, which tells Claude to always prefer tools over text.",
+    "why": "Wrong: `auto` lets Claude choose text. It does not prefer tools."
+   },
+   {
+    "t": "`stop_reason: \"tool_use\"` in the request, which tells Claude to stop on a tool.",
+    "why": "Wrong: `stop_reason` is an output field of responses, not a request parameter."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Use `any` when a tool call is required but the right tool is not known up front.",
+  "verify": false,
+  "source": "F guide 4.3"
+ },
+ {
+  "id": "F2.3-54",
+  "track": "F",
+  "task": "F2.3",
+  "scenario": "S3",
+  "type": "multi",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "The synthesis agent misuses web search and has 18 tools. Select TWO sensible changes.",
+  "options": [
+   {
+    "t": "Limit its `AgentDefinition` `tools` list to what its role needs.",
+    "why": "Correct. Scoped access cuts misuse and decision complexity."
+   },
+   {
+    "t": "Give it every tool in the system, since a larger toolset always improves its choices.",
+    "why": "Wrong: more tools raise decision complexity and degrade selection reliability."
+   },
+   {
+    "t": "Add a scoped `verify_fact` tool; hard checks still go via the coordinator.",
+    "why": "Correct. A narrow cross-role tool covers frequent needs without full web access."
+   },
+   {
+    "t": "Leave the tools as they are and tell it in the prompt to avoid web search tools.",
+    "why": "Wrong: a prompt instruction is weaker than limiting access to the tools."
+   },
+   {
+    "t": "Set `tools: \"minimal\"` so the SDK trims the list to what the agent uses.",
+    "why": "Invented: there is no automatic trimming value."
+   }
+  ],
+  "answer": [
+   0,
+   2
+  ],
+  "explain": "Give each agent only the tools its role needs, plus narrow cross-role tools for frequent needs.",
+  "verify": false,
+  "source": "F guide 2.3"
+ },
+ {
+  "id": "F2.4-51",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "bucket",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Where does each MCP server setting belong?",
+  "buckets": [
+   "`.mcp.json` (project)",
+   "`~/.claude.json` (user)"
+  ],
+  "items": [
+   {
+    "t": "The team's shared GitHub server",
+    "b": 0,
+    "why": "Shared team tooling lives in the project file, which is committed to version control."
+   },
+   {
+    "t": "Your personal experimental server",
+    "b": 1,
+    "why": "User-scoped servers are personal and not shared with teammates."
+   },
+   {
+    "t": "A server every teammate gets on clone or pull",
+    "b": 0,
+    "why": "Version-controlled project config reaches the whole team."
+   },
+   {
+    "t": "A server you want in all your projects, only for you",
+    "b": 1,
+    "why": "User scope applies to you alone, across projects."
+   },
+   {
+    "t": "A server whose auth token comes from `${GITHUB_TOKEN}`",
+    "b": 0,
+    "why": "Environment variable expansion lets the shared file avoid committed secrets."
+   }
+  ],
+  "explain": "`.mcp.json` is the shared, version-controlled project file. `~/.claude.json` holds personal servers.",
+  "verify": false,
+  "source": "F guide 2.4"
+ },
+ {
+  "id": "F2.4-52",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "This `.mcp.json` is committed to the repo. How do you keep the token out of version control?",
+  "artifact": {
+   "lang": "json",
+   "title": ".mcp.json",
+   "code": "{\n  \"mcpServers\": {\n    \"github\": {\n      \"command\": \"npx\",\n      \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"],\n      \"env\": { \"GITHUB_TOKEN\": \"ghp_a1b2c3d4e5\" }\n    }\n  }\n}"
+  },
+  "options": [
+   {
+    "t": "Move the file to `.claude/mcp.yaml` so that Claude Code reads it privately.",
+    "why": "Invented: no `.claude/mcp.yaml` is read. The project file is `.mcp.json`."
+   },
+   {
+    "t": "Encrypt the token string in place, since Claude Code decrypts values on start.",
+    "why": "Wrong: there is no built-in decryption of values in `.mcp.json`."
+   },
+   {
+    "t": "Write `\"${GITHUB_TOKEN}\"` so the value is expanded from the environment.",
+    "why": "Right. `.mcp.json` supports environment variable expansion, so the secret stays out of git."
+   },
+   {
+    "t": "Move the server to `~/.claude.json` so that teammates can see it as well.",
+    "why": "Wrong: user scope is personal and is not shared with teammates."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Use environment variable expansion in `.mcp.json` for credentials, and keep the file free of secrets.",
+  "verify": false,
+  "source": "F guide 2.4"
+ },
+ {
+  "id": "F2.4-53",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "Your project has a Jira server in `.mcp.json` and a GitHub server in `~/.claude.json`. Which tools can the agent use?",
+  "options": [
+   {
+    "t": "Only the Jira tools, because project scope hides user-scope servers.",
+    "why": "Wrong: neither scope hides the other."
+   },
+   {
+    "t": "Only the GitHub tools, since a user-level entry takes priority over a project one.",
+    "why": "Wrong: there is no such override of one scope's tools by the other."
+   },
+   {
+    "t": "One server at a time, switched with a `/mcp switch` command between tasks.",
+    "why": "Invented: there is no switch command, and both servers stay connected."
+   },
+   {
+    "t": "Tools from both servers, discovered at connection time and available together.",
+    "why": "Right. Tools from all configured servers are available simultaneously."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "All configured MCP servers connect at startup, and their tools are available at once.",
+  "verify": false,
+  "source": "F guide 2.4"
+ },
+ {
+  "id": "F2.4-54",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "You want agents to see a catalog of database schemas without making exploratory calls. What should the MCP server expose?",
+  "options": [
+   {
+    "t": "The catalog as an MCP resource, which offers content for the agent to read.",
+    "why": "Right. Resources expose content catalogs such as schemas, issue summaries or doc hierarchies."
+   },
+   {
+    "t": "A `list_everything` tool the agent must call, since tools are the only MCP feature.",
+    "why": "Wrong: tools are for actions. Resources exist for exposing content."
+   },
+   {
+    "t": "The catalog inside every tool's `description`, repeated for each tool.",
+    "why": "Wrong: this bloats context and goes stale. Resources hold the content once."
+   },
+   {
+    "t": "A second MCP server that only runs the SQL the agent writes.",
+    "why": "Wrong: this adds exploration steps instead of giving visibility up front."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "MCP resources expose content catalogs. MCP tools perform actions.",
+  "verify": false,
+  "source": "F guide 2.4 + appendix"
+ },
+ {
+  "id": "F2.5-51",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 1,
+  "kind": "fact",
+  "stem": "You need every file matching `**/*.test.tsx`. Which built-in tool?",
+  "options": [
+   {
+    "t": "Grep, which matches patterns in file contents.",
+    "why": "Wrong: Grep searches inside files and does not list files by name pattern."
+   },
+   {
+    "t": "Read, which loads the full contents of a file.",
+    "why": "Wrong: Read needs a known path and does no pattern matching."
+   },
+   {
+    "t": "Glob, which finds files by path or name pattern.",
+    "why": "Right. Glob handles patterns like `**/*.test.tsx`."
+   },
+   {
+    "t": "Edit, which modifies text using a unique match.",
+    "why": "Wrong: Edit changes file contents. It does not search for files."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Glob finds files by name pattern. Grep finds text inside files.",
+  "verify": false,
+  "source": "F guide 2.5"
+ },
+ {
+  "id": "F2.5-52",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "An Edit call fails because the text you gave appears six times in the file. What is the reliable fallback?",
+  "options": [
+   {
+    "t": "Run Edit again with `replace_all: false` so it picks the first match.",
+    "why": "Wrong: the match must be unique, and this is not a documented way round that."
+   },
+   {
+    "t": "Use Grep to rewrite every match in place with the new text.",
+    "why": "Wrong: Grep searches and reports. It does not modify files."
+   },
+   {
+    "t": "Read the whole file, then Write it back with the change made.",
+    "why": "Right. Read plus Write is the fallback when Edit cannot find unique anchor text."
+   },
+   {
+    "t": "Use Glob on the file name, which makes the target text unique.",
+    "why": "Wrong: Glob matches file paths. It cannot make text unique."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Edit needs unique anchor text. When it has none, Read then Write the full file.",
+  "verify": false,
+  "source": "F guide 2.5"
+ },
+ {
+  "id": "F2.5-53",
+  "track": "F",
+  "task": "F2.5",
+  "scenario": "S4",
+  "type": "bucket",
+  "difficulty": 2,
+  "kind": "fact",
+  "stem": "Which built-in tool approach fits each job?",
+  "buckets": [
+   "Grep",
+   "Glob",
+   "Edit",
+   "Read then Write"
+  ],
+  "items": [
+   {
+    "t": "Find all callers of `processRefund`",
+    "b": 0,
+    "why": "Content search for a function name is Grep's job."
+   },
+   {
+    "t": "List every `*.config.js` file in the repo",
+    "b": 1,
+    "why": "Matching file names by pattern is Glob."
+   },
+   {
+    "t": "Change one unique line in a file",
+    "b": 2,
+    "why": "A targeted change with a unique match suits Edit."
+   },
+   {
+    "t": "Locate the string \"Rate limit exceeded\"",
+    "b": 0,
+    "why": "Error messages live in file contents, so use Grep."
+   },
+   {
+    "t": "Update a line that appears six times in a file",
+    "b": 3,
+    "why": "No unique anchor, so Edit fails. Read the file and Write it back."
+   }
+  ],
+  "explain": "Grep searches contents, Glob matches paths, Edit makes unique targeted changes, Read plus Write is the fallback.",
+  "verify": false,
+  "source": "F guide 2.5"
+ }
+]

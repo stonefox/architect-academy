@@ -1,0 +1,1481 @@
+[
+ {
+  "id": "P1.6-51",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A retailer runs its AI workloads on Amazon Bedrock for IAM, billing and regional controls. Product asks to adopt a newly announced Claude beta capability next week. What should the architect plan for?",
+  "options": [
+   {
+    "t": "Call the beta through Bedrock by adding the beta header from the Anthropic docs to the Bedrock request.",
+    "why": "Beta headers documented for the first-party API do not make a feature appear on another surface."
+   },
+   {
+    "t": "Expect the feature on Bedrock the same day, because all surfaces serve the same models and share one common release train.",
+    "why": "Surfaces do not ship in lockstep. Same-day parity is a common false assumption."
+   },
+   {
+    "t": "Check the feature is offered on Bedrock in the chosen region first, as betas usually reach the Anthropic API earlier.",
+    "why": "Correct. Cloud surfaces run inside the provider's boundary and their feature availability can lag the first-party API."
+   },
+   {
+    "t": "Switch the whole workload to the Anthropic API, since first-party API calls are the only ones billed through a cloud account.",
+    "why": "Wrong on billing. Cloud surfaces exist so that billing, IAM and regions stay in the provider's account."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Bedrock, Vertex AI and Foundry run Claude inside that cloud's boundary and tooling, and new or beta features can arrive there later than on the Anthropic API.",
+  "verify": true,
+  "source": "P guide P1.6 + general knowledge"
+ },
+ {
+  "id": "P1.6-52",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A European insurer enables zero data retention (ZDR) on its Anthropic API account and tells its regulator that customer data now 'stays in the EU'. A reviewer objects. What is the reviewer's strongest point?",
+  "options": [
+   {
+    "t": "ZDR governs how long data is retained, not where it is processed, so it cannot evidence a residency claim.",
+    "why": "Correct. Residency needs a deployment choice with the right region and boundary, and ZDR can be added for retention."
+   },
+   {
+    "t": "ZDR applies only to model outputs, so inputs are still stored in the US until the monthly retention job runs.",
+    "why": "Invented detail. The issue is scope of the control, and retention periods are not a processing location."
+   },
+   {
+    "t": "ZDR keeps processing in-region only for Bedrock, so on the Anthropic API the claim is true only for Opus models.",
+    "why": "ZDR has no model-specific residency effect. It does not move processing on any surface."
+   },
+   {
+    "t": "ZDR also disables prompt caching, so the claim fails on performance grounds before it fails on compliance grounds.",
+    "why": "Caching behaviour is a separate matter and does not address where inference runs."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Zero data retention is a retention control. Data residency is satisfied by where inference is deployed and processed, so the two must be argued separately.",
+  "verify": true,
+  "source": "P guide sample 1 + general knowledge"
+ },
+ {
+  "id": "P1.6-53",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Sort each requirement to the agent runtime that fits it best.",
+  "buckets": [
+   "Own Messages API loop",
+   "Self-hosted Agent SDK / headless Claude Code",
+   "Claude Managed Agents"
+  ],
+  "items": [
+   {
+    "t": "Anthropic should run the agent loop, a managed sandbox and session state",
+    "b": 2,
+    "why": "This is the defining value of Managed Agents, an Anthropic-hosted loop with managed sandbox and sessions."
+   },
+   {
+    "t": "Claude Code's file tools and hooks must run inside the firm's own CI container",
+    "b": 1,
+    "why": "The Agent SDK or headless Claude Code runs where you host it, and you own the container."
+   },
+   {
+    "t": "Bespoke routing across several models with a custom state store",
+    "b": 0,
+    "why": "Full control of every turn and state decision points to writing the loop on the Messages API."
+   },
+   {
+    "t": "Run agent code execution in an isolated sandbox without operating containers",
+    "b": 2,
+    "why": "A managed sandbox is part of the hosted runtime, so there is nothing to operate."
+   },
+   {
+    "t": "Agent must sit beside private data inside the company's own VPC",
+    "b": 1,
+    "why": "Self-hosting keeps the loop and tools on your network. A hosted runtime sits with Anthropic."
+   },
+   {
+    "t": "Strict per-turn logging and a custom approval step between every model call",
+    "b": 0,
+    "why": "Owning the loop gives hooks at every turn boundary without framework limits."
+   }
+  ],
+  "explain": "Pick the runtime by who must own the loop, the sandbox and the session state. Hosted removes operations and gives up custody, self-hosting keeps both.",
+  "verify": true,
+  "source": "P guide P1.6 + general knowledge"
+ },
+ {
+  "id": "P1.6-54",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A health-tech team wants Anthropic to host and scale its agent loop. The agent's tools query an on-premises clinical database reachable only from the hospital network. Which statement best describes the design implication?",
+  "options": [
+   {
+    "t": "Managed Agents deploys into the customer's VPC by default, so the database is reachable with no extra network design needed.",
+    "why": "False. The managed sandbox and loop are Anthropic-hosted, not placed in your network."
+   },
+   {
+    "t": "The hosted runtime sits in Anthropic's environment, so private data needs a controlled endpoint, or the loop is self-hosted.",
+    "why": "Correct. A hosted loop is not placed in your VPC, so reaching private systems needs an exposed interface or a self-hosted runtime."
+   },
+   {
+    "t": "Moving to a larger model tier lets the agent reach private networks through its own reasoning about routes.",
+    "why": "Model tier has no effect on network reachability."
+   },
+   {
+    "t": "Managed Agents can only call public internet tools, so the database has to be copied into the Anthropic API workspace first.",
+    "why": "Too absolute and unnecessary. Tools can be reached through a controlled, authenticated interface."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "A hosted agent runtime trades custody and network placement for less operations work. Private resources then need an authenticated endpoint, or the loop moves in-house.",
+  "verify": true,
+  "source": "P guide P1.6 + general knowledge"
+ },
+ {
+  "id": "P1.6-55",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A team will self-host the Claude Agent SDK to run support agents on its own infrastructure. Select TWO responsibilities that become the team's own.",
+  "options": [
+   {
+    "t": "Hosting the model weights on GPUs in the team's own data centre",
+    "why": "Claude is served by the chosen API surface. Self-hosting the SDK does not mean hosting the model."
+   },
+   {
+    "t": "Scaling and restarting the agent loop automatically when a worker crashes",
+    "why": "This describes a hosted runtime. Self-hosting means your orchestration handles it."
+   },
+   {
+    "t": "Isolating the environment in which agent-run code and file tools execute",
+    "why": "Correct. With a self-hosted loop you provide the sandbox and its limits."
+   },
+   {
+    "t": "Persisting session state so conversations survive restarts and can be resumed",
+    "why": "Correct. Session storage and resume logic live in your infrastructure."
+   },
+   {
+    "t": "Rotating the model provider's internal inference credentials",
+    "why": "Not a customer task on any surface."
+   }
+  ],
+  "answer": [
+   2,
+   3
+  ],
+  "explain": "Self-hosting the Agent SDK moves sandboxing, state and scaling onto you. The model itself is still consumed through an API surface.",
+  "verify": true,
+  "source": "P guide P1.6 + general knowledge"
+ },
+ {
+  "id": "P1.6-56",
+  "track": "P",
+  "task": "P1.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A platform team is GCP-native and policy forbids long-lived API keys in application config. Which deployment surface fits the authentication requirement most directly?",
+  "options": [
+   {
+    "t": "Claude on Bedrock, with a cross-cloud role assumed by the GCP workloads",
+    "why": "Possible but adds a second cloud's IAM. It is not the most direct fit for a GCP-native team."
+   },
+   {
+    "t": "Claude on Vertex AI, with workloads authenticating through Google Cloud IAM service accounts",
+    "why": "Correct. Vertex runs inside Google Cloud and uses its IAM, so no separate Anthropic key is needed."
+   },
+   {
+    "t": "The Anthropic API, with the key kept in Secret Manager and rotated on a quarterly schedule",
+    "why": "Still a long-lived key. Storing it securely does not remove it."
+   },
+   {
+    "t": "The Anthropic API through a public proxy that injects the key at the edge",
+    "why": "Moves the key rather than removing it, and adds a component to secure."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Cloud surfaces use that cloud's native identity, billing and regions. A GCP-native shop gets IAM-based access without an Anthropic API key by using Vertex AI.",
+  "verify": true,
+  "source": "P guide P1.6 + general knowledge"
+ },
+ {
+  "id": "P1.3-51",
+  "track": "P",
+  "task": "P1.3",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A consultancy has a 40-step procedure for producing client status reports, with templates and a formatting script. Only some conversations need it, and the team wants one maintained copy shared by many agents. Which pattern fits?",
+  "options": [
+   {
+    "t": "Build an MCP server that returns the procedure text as a tool result whenever any agent asks for it",
+    "why": "MCP is a connection mechanism for tools and data. A procedure package is what Skills are for."
+   },
+   {
+    "t": "Fine-tune the procedure into the model so no instructions are needed",
+    "why": "Over-engineered and not how Claude procedures are normally shared."
+   },
+   {
+    "t": "Package it as an Agent Skill with a SKILL.md, loaded only when the task needs it",
+    "why": "Correct. Skills carry reusable procedures and resources and are loaded on demand."
+   },
+   {
+    "t": "Paste the full procedure into every agent's system prompt so it is always available to each of them",
+    "why": "Pays the token cost on every call and creates many copies to maintain."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Skills package procedures, scripts and reference files as SKILL.md folders that are discovered cheaply and loaded when relevant.",
+  "verify": true,
+  "source": "P guide P1.3 + general knowledge"
+ },
+ {
+  "id": "P1.3-52",
+  "track": "P",
+  "task": "P1.3",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 1,
+  "stem": "An architect installs 30 Agent Skills for a team. What is in the model's context at the start of a session, before any skill is invoked?",
+  "options": [
+   {
+    "t": "The full SKILL.md body of every installed skill, so the model can compare each of them directly",
+    "why": "Would defeat the purpose and burn context."
+   },
+   {
+    "t": "Nothing at all until the user types a slash command naming the skill",
+    "why": "Skills can be chosen by the model from their descriptions, not only by slash command."
+   },
+   {
+    "t": "Every file in every skill folder, including scripts, templates and reference documents in full",
+    "why": "Supporting files are opened only when the skill instructs it."
+   },
+   {
+    "t": "Only each skill's name and description, with the body read on a match",
+    "why": "Correct. This is progressive disclosure: metadata first, body on demand."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Skills use progressive disclosure. A short description is always visible, and the body and bundled files enter context only when needed.",
+  "verify": true,
+  "source": "P guide P1.3 + general knowledge"
+ },
+ {
+  "id": "P1.3-53",
+  "track": "P",
+  "task": "P1.3",
+  "scenario": null,
+  "kind": "fact",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Match each need to the mechanism that fits it best.",
+  "buckets": [
+   "Agent Skill",
+   "MCP server",
+   "Subagent"
+  ],
+  "items": [
+   {
+    "t": "Company brand-writing procedure with templates, loaded only for document tasks",
+    "b": 0,
+    "why": "A reusable procedure with resources is a Skill."
+   },
+   {
+    "t": "Live read access to a ticketing system through a standard tool interface",
+    "b": 1,
+    "why": "A connection to an external system is what MCP provides."
+   },
+   {
+    "t": "Explore a huge codebase without filling the main conversation's context",
+    "b": 2,
+    "why": "A subagent works in its own context window and returns a summary."
+   },
+   {
+    "t": "Step-by-step runbook for rotating certificates, with a helper script",
+    "b": 0,
+    "why": "Instructions plus a script fit a Skill."
+   },
+   {
+    "t": "Expose a company database to many different AI clients with one integration",
+    "b": 1,
+    "why": "MCP is the shared protocol for connecting many clients to one system."
+   }
+  ],
+  "explain": "Skills package know-how, MCP connects systems, subagents isolate context. Choosing among them starts with what is being supplied.",
+  "verify": true,
+  "source": "P guide P1.3 + general knowledge"
+ },
+ {
+  "id": "P2.1-51",
+  "track": "P",
+  "task": "P2.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 1,
+  "stem": "A bank routes 2 million inbound emails a day into 12 categories before humans see them. The label is simple, answers are needed within a second, and cost per call matters most. Which tier should be tried first?",
+  "options": [
+   {
+    "t": "Opus for the first month and Haiku afterwards, to build confidence",
+    "why": "Paying for the most expensive tier to avoid running an eval is poor practice."
+   },
+   {
+    "t": "Haiku, the fastest and cheapest tier, validated against a labelled sample",
+    "why": "Correct. Simple, high-volume, latency-bound work suits the smallest tier, provided an eval confirms quality."
+   },
+   {
+    "t": "Sonnet with extended thinking turned on, to maximise label accuracy",
+    "why": "Thinking adds latency and output tokens, working against the binding constraints."
+   },
+   {
+    "t": "Opus, because classification at bank scale warrants the highest capability",
+    "why": "Slowest and most expensive. Capability beyond what the task needs wastes both constraints."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Choose the cheapest, fastest tier that clears the quality bar on your own eval. Haiku suits simple high-volume work.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.1-52",
+  "track": "P",
+  "task": "P2.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Assign each workload to the model tier that most likely satisfies its binding constraints.",
+  "buckets": [
+   "Haiku",
+   "Sonnet",
+   "Opus"
+  ],
+  "items": [
+   {
+    "t": "Tag 50 million product reviews with sentiment overnight at minimum cost",
+    "b": 0,
+    "why": "Simple, huge volume, cost-bound."
+   },
+   {
+    "t": "Real-time autocomplete suggestions that must appear in under a second",
+    "b": 0,
+    "why": "Latency decides, and the task is shallow."
+   },
+   {
+    "t": "Customer-facing support agent balancing quality, speed and spend",
+    "b": 1,
+    "why": "The balanced tier is the usual default for general agents."
+   },
+   {
+    "t": "Everyday code review comments and drafting of client emails",
+    "b": 1,
+    "why": "Mainstream quality work without extreme difficulty."
+   },
+   {
+    "t": "Multi-document legal risk analysis where errors are costly and time is flexible",
+    "b": 2,
+    "why": "Maximum capability matters most, and slower, dearer calls are acceptable."
+   },
+   {
+    "t": "Planning a complex migration across a large codebase with subtle dependencies",
+    "b": 2,
+    "why": "The hardest reasoning tasks are where the top tier earns its cost."
+   }
+  ],
+  "explain": "Haiku for speed and cost, Sonnet for balance, Opus for the hardest reasoning when latency and price allow. Confirm with an eval.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.1-53",
+  "track": "P",
+  "task": "P2.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team runs every request, including FAQ lookups, through Opus. Cost is high and chat latency is poor. Quality evals show Opus is needed only for about 10% of requests. What is the most effective change?",
+  "options": [
+   {
+    "t": "Keep Opus for all traffic and add prompt caching, since caching removes the latency gap",
+    "why": "Caching helps repeated prefixes. It does not make the largest tier as fast or as cheap as a smaller one."
+   },
+   {
+    "t": "Move all traffic to Haiku and accept lower quality on the hard 10%",
+    "why": "Fails the quality floor on the cases that matter."
+   },
+   {
+    "t": "Route by difficulty: Haiku or Sonnet for routine requests and Opus for the hard minority",
+    "why": "Correct. Matching tier to workload relieves cost and latency while keeping quality where needed."
+   },
+   {
+    "t": "Raise max_tokens so Opus finishes answers in fewer turns",
+    "why": "Output limits do not change per-token price or speed."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Tier selection is per workload, not per product. Routing the easy majority to cheaper tiers relieves cost and latency without losing quality on hard cases.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.1-54",
+  "track": "P",
+  "task": "P2.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A research team needs the strongest reasoning for a nightly batch of difficult due-diligence analyses. Results are read the next morning and an error is expensive. Which choice satisfies the constraints?",
+  "options": [
+   {
+    "t": "Haiku, because overnight batch jobs should always use the cheapest tier available",
+    "why": "Cost is not the binding constraint here, and quality on hard analyses matters more."
+   },
+   {
+    "t": "Whichever tier is fastest, so that the batch finishes well before the team arrives",
+    "why": "Finishing early offers no value if answers are worse."
+   },
+   {
+    "t": "Sonnet with a lower reasoning effort to keep the batch fast",
+    "why": "Speed is not binding overnight, so reducing effort gives up quality for nothing."
+   },
+   {
+    "t": "Opus, as latency is irrelevant overnight",
+    "why": "Correct. The binding constraint is quality, and the slower, pricier tier fits."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "When latency is relaxed and errors are costly, the most capable tier is the proportionate choice.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.3-51",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An engineer enables extended thinking on a hard planning task and keeps a prompt line saying 'think step by step and show your reasoning first'. Output is long and costs rose. What is the most sensible adjustment?",
+  "options": [
+   {
+    "t": "Add few-shot examples of reasoning so thinking is shorter",
+    "why": "Examples may help style but do not target the duplicated reasoning cost."
+   },
+   {
+    "t": "Drop the prompted chain-of-thought line and rely on native thinking",
+    "why": "Correct. Native thinking already reasons before answering, so the prompt instruction duplicates tokens."
+   },
+   {
+    "t": "Keep both, since prompted reasoning always improves on top of native thinking",
+    "why": "Duplicates reasoning and adds output tokens without a demonstrated gain."
+   },
+   {
+    "t": "Disable thinking and ask for much longer visible reasoning in the answer instead",
+    "why": "Not needed. Native thinking is designed for hard tasks."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "With native thinking on, prompted chain-of-thought is mostly redundant. Control depth through the thinking budget or effort setting.",
+  "verify": true,
+  "source": "P guide P2.3 + general knowledge"
+ },
+ {
+  "id": "P2.3-52",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A finance team's monthly bill shows output tokens up 60% after switching on extended thinking, though visible answers are the same length. Why?",
+  "options": [
+   {
+    "t": "Thinking tokens are free on the first-party API and only charged on the cloud surfaces",
+    "why": "Invented. Thinking is billed on usage."
+   },
+   {
+    "t": "Thinking requests are billed at the input rate but priced per call rather than per token",
+    "why": "Billing is token-based, and thinking counts as output."
+   },
+   {
+    "t": "The model re-sent the whole prompt to itself, doubling the input charges on every call",
+    "why": "Not how thinking works, and the rise is in output tokens."
+   },
+   {
+    "t": "Thinking tokens are billed as output, even when not shown in full",
+    "why": "Correct. Reasoning consumes output budget and is billed accordingly."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Extended thinking spends output tokens on reasoning. Use it where task difficulty justifies the cost and set a sensible budget or effort.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.3-53",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "kind": "fact",
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A pipeline extracts invoice fields into a fixed schema. Extended thinking is on by default, latency is high, and accuracy is already 99%. Select TWO changes that cut cost and latency without hurting quality.",
+  "options": [
+   {
+    "t": "Add 'think step by step' to the prompt to replace native thinking",
+    "why": "Moves the same reasoning into visible output tokens."
+   },
+   {
+    "t": "Raise the thinking budget so the model checks every field twice",
+    "why": "Increases cost and latency for no accuracy gain."
+   },
+   {
+    "t": "Turn off extended thinking for this task, since extraction is shallow",
+    "why": "Correct. Reasoning is wasted on a simple, well-specified extraction."
+   },
+   {
+    "t": "Use structured output with the schema so the format is enforced by the API",
+    "why": "Correct. Schema enforcement handles format and avoids retries or verbose reasoning for formatting."
+   },
+   {
+    "t": "Switch to the most capable tier for extra margin on accuracy",
+    "why": "Adds cost and latency to a task already at target."
+   }
+  ],
+  "answer": [
+   2,
+   3
+  ],
+  "explain": "Match technique to task complexity. Simple extraction needs no reasoning budget, and structured output handles the format.",
+  "verify": true,
+  "source": "P guide P2.3 + general knowledge"
+ },
+ {
+  "id": "P2.4-51",
+  "track": "P",
+  "task": "P2.4",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A support bot sends the same 30,000-token knowledge base with every question, about 200 calls an hour. Spend is dominated by input tokens. What is the biggest lever that keeps all the content?",
+  "options": [
+   {
+    "t": "Summarise the knowledge base down to a tenth of its size on every single request",
+    "why": "Loses task-relevant content and adds a call each time."
+   },
+   {
+    "t": "Use a larger context tier so the very same tokens cost less per token",
+    "why": "Context size does not change the per-token price of repeated content."
+   },
+   {
+    "t": "Cache the stable knowledge-base prefix, as cache reads bill well below base input",
+    "why": "Correct. Repeated identical prefixes are exactly what caching discounts."
+   },
+   {
+    "t": "Move all requests to the Batches API to halve the price of every call",
+    "why": "Batches suit non-urgent work. This bot is interactive."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When a large stable prefix repeats across calls, caching cuts input cost without removing information.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.4-52",
+  "track": "P",
+  "task": "P2.4",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A batch job processes 5,000 documents, each about 20,000 tokens and each seen once, behind a shared 2,000-token instruction block. An engineer adds a cache breakpoint after every document. What is the effect?",
+  "options": [
+   {
+    "t": "Large savings, since each document is cached and then reused across the whole batch",
+    "why": "Each document is unique, so there are no reads."
+   },
+   {
+    "t": "The job fails, because only one breakpoint is allowed per request",
+    "why": "Several breakpoints are allowed. The problem is economic."
+   },
+   {
+    "t": "No effect, because cache writes are billed at the same rate as ordinary input tokens",
+    "why": "Writes carry a premium over base input."
+   },
+   {
+    "t": "Extra cost: each document pays the write premium and is never read again",
+    "why": "Correct. Writes cost more than normal input, and one-time content gives no reads to repay it."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Cache only content that will be re-read. A shared instruction block earns reads, while one-off documents just pay the write premium.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.4-53",
+  "track": "P",
+  "task": "P2.4",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 1,
+  "stem": "A call returns this usage block. What does it tell you?",
+  "artifact": {
+   "lang": "json",
+   "title": "usage",
+   "code": "{\n  \"input_tokens\": 412,\n  \"cache_creation_input_tokens\": 0,\n  \"cache_read_input_tokens\": 18230,\n  \"output_tokens\": 300\n}"
+  },
+  "options": [
+   {
+    "t": "About 18,000 tokens came from cache at the read rate, only a few hundred at full price",
+    "why": "Correct. Cached reads are reported separately from uncached input."
+   },
+   {
+    "t": "The prompt was only 412 tokens long, so the cache fields can safely be ignored here",
+    "why": "Total prompt size includes cache read tokens."
+   },
+   {
+    "t": "Caching failed, because the cache_creation_input_tokens value is zero on this call",
+    "why": "Zero creation with a large read means the cache already existed and was hit."
+   },
+   {
+    "t": "The model produced 18,230 tokens of reasoning from its memory",
+    "why": "cache_read_input_tokens counts input, not output."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Read usage fields together: uncached input, cache creation and cache reads each bill differently.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.5-51",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A team places a cache breakpoint on its 12,000-token policy manual but sees zero cache reads. Look at the request. What is the most likely cause?",
+  "artifact": {
+   "lang": "json",
+   "title": "request.json",
+   "code": "{\n  \"system\": [{\n    \"type\": \"text\",\n    \"text\": \"Current time: 2026-11-30T09:14:02Z\\n<policy manual, 12,000 tokens>\",\n    \"cache_control\": {\"type\": \"ephemeral\"}\n  }],\n  \"messages\": [{\"role\": \"user\", \"content\": \"Can I claim this?\"}]\n}"
+  },
+  "options": [
+   {
+    "t": "A timestamp at the start of the cached block changes the prefix every call",
+    "why": "Correct. A cache hit needs an identical prefix, so dynamic content must come after the breakpoint."
+   },
+   {
+    "t": "Cache reads only occur once a one-hour warm-up period has passed after the first write",
+    "why": "No warm-up exists. A hit can occur on the next matching request."
+   },
+   {
+    "t": "The breakpoint was placed on the system prompt, and system prompts cannot be cached at all",
+    "why": "System content is cacheable."
+   },
+   {
+    "t": "The manual exceeds the maximum size that a single breakpoint is allowed to cover",
+    "why": "The size is fine. The block simply never repeats."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Caching is prefix based. Put stable content first and anything that varies, such as time or user data, after the last breakpoint.",
+  "verify": true,
+  "source": "P guide P2.5 + general knowledge"
+ },
+ {
+  "id": "P2.5-52",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A prompt with a breakpoint is only 800 tokens. Responses show cache_creation_input_tokens and cache_read_input_tokens both at 0, and no error. Which explanation is most plausible?",
+  "options": [
+   {
+    "t": "The breakpoint must sit on the last user message of the request for it to register",
+    "why": "A breakpoint can mark a stable system or tool prefix."
+   },
+   {
+    "t": "The prefix is under the model's minimum cacheable length, so it is silently skipped",
+    "why": "Correct. Below the minimum, the request works but nothing is cached."
+   },
+   {
+    "t": "The API rejects short prompts that carry cache_control and returns a validation error",
+    "why": "No error is raised. Caching is simply skipped."
+   },
+   {
+    "t": "Cache reads are only ever recorded on Bedrock and Vertex AI, never on the first-party API",
+    "why": "Usage fields are reported on the API."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Each model has a minimum prefix length for caching. Shorter prompts run normally and report zero cache activity.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.5-53",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "kind": "fact",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "The team caches tools, system prompt and earlier turns. For each change, decide whether the existing cache still hits.",
+  "buckets": [
+   "Cache hit continues",
+   "Cache miss from the change onward"
+  ],
+  "items": [
+   {
+    "t": "Append a new user message after the last breakpoint",
+    "b": 0,
+    "why": "Content after the breakpoint is not part of the cached prefix."
+   },
+   {
+    "t": "Reword one sentence in the middle of the system prompt",
+    "b": 1,
+    "why": "Everything from that point on no longer matches, including cached messages."
+   },
+   {
+    "t": "Reorder two tool definitions",
+    "b": 1,
+    "why": "Tools come first in the prefix, so a change there invalidates everything after it."
+   },
+   {
+    "t": "Resend the identical prefix 2 minutes later, within the default lifetime",
+    "b": 0,
+    "why": "The entry is still live and the prefix matches."
+   },
+   {
+    "t": "Insert a per-user ID at the start of the system prompt",
+    "b": 1,
+    "why": "The variation sits before the stable content, so no request matches."
+   },
+   {
+    "t": "Change only the final user question, leaving earlier cached turns untouched",
+    "b": 0,
+    "why": "The shared prefix up to the breakpoint is identical."
+   }
+  ],
+  "explain": "Order is tools, then system, then messages. Anything that changes invalidates itself and all content after it, so keep stable material first.",
+  "verify": true,
+  "source": "P guide P2.5 + general knowledge"
+ },
+ {
+  "id": "P2.5-54",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A compliance assistant's 20,000-token prefix is cached, but traffic arrives once every 20 minutes and most calls show cache misses. What change best fits?",
+  "options": [
+   {
+    "t": "Disable caching, since a 20-minute gap makes it unusable",
+    "why": "A longer lifetime may still pay back if reads follow each write."
+   },
+   {
+    "t": "Use the longer cache lifetime option, accepting its higher write cost",
+    "why": "Correct. The default lifetime is short, and a longer TTL option exists for sparse traffic."
+   },
+   {
+    "t": "Switch to a larger model so entries persist longer",
+    "why": "Model size has no effect on cache lifetime."
+   },
+   {
+    "t": "Add a second breakpoint at the end of the user message to refresh the cache",
+    "why": "Breakpoints mark prefixes. They do not extend how long entries live."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "The default cache lifetime is short. When calls are spaced out, a longer TTL option can keep the prefix warm at a higher write price.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.6-51",
+  "track": "P",
+  "task": "P2.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "bucket",
+  "difficulty": 2,
+  "stem": "Match each symptom to the context lifecycle strategy that addresses it best.",
+  "buckets": [
+   "Context editing",
+   "Memory tool",
+   "Compaction"
+  ],
+  "items": [
+   {
+    "t": "Large old tool results fill the window while recent steps still matter",
+    "b": 0,
+    "why": "Context editing clears stale tool results automatically."
+   },
+   {
+    "t": "The agent must recall a user's preferences in a brand-new session next week",
+    "b": 1,
+    "why": "Persisting information outside the context window is what memory is for."
+   },
+   {
+    "t": "One very long conversation nears the limit and must continue with its gist",
+    "b": 2,
+    "why": "Compaction summarises the history into a shorter form."
+   },
+   {
+    "t": "Findings from step 3 must survive when earlier context is later cleared",
+    "b": 1,
+    "why": "Writing notes to memory protects them from clearing."
+   },
+   {
+    "t": "Repeated file reads from an hour ago add noise to every turn",
+    "b": 0,
+    "why": "Dropping stale tool output reduces noise without a rewrite of the conversation."
+   }
+  ],
+  "explain": "Context editing removes stale content, the memory tool stores information beyond the window, and compaction condenses a long history.",
+  "verify": true,
+  "source": "P guide P2.6 + general knowledge"
+ },
+ {
+  "id": "P2.6-52",
+  "track": "P",
+  "task": "P2.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An architect plans to use the memory tool so an agent keeps notes across sessions. Who executes the memory operations such as creating and reading files?",
+  "options": [
+   {
+    "t": "The cloud surface, which synchronises memory automatically between Bedrock regions for you",
+    "why": "No such feature, and storage stays under your control."
+   },
+   {
+    "t": "Anthropic, which stores memory files in a managed vault that is tied to the API key",
+    "why": "The tool does not provide a managed vault. Storage is yours."
+   },
+   {
+    "t": "The model itself, by writing the new facts into its own weights at the end of each session",
+    "why": "Models do not learn from sessions this way."
+   },
+   {
+    "t": "Your application, since the memory tool is client-side and you choose where data lives",
+    "why": "Correct. Claude issues the commands and your implementation performs and stores them."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "The memory tool lets Claude request reads and writes, and your application implements them, so you control location, retention and access.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P2.6-53",
+  "track": "P",
+  "task": "P2.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A support agent answers simple FAQ questions with a two-second latency target. It currently runs with maximum reasoning effort. What adjustment is most sensible?",
+  "options": [
+   {
+    "t": "Lower effort for FAQ requests, and keep high effort for hard multi-step cases",
+    "why": "Correct. Effort is a cost and latency dial that should follow task difficulty."
+   },
+   {
+    "t": "Raise effort further still, since more reasoning always gives better FAQ answers",
+    "why": "Shallow tasks gain little and pay in latency."
+   },
+   {
+    "t": "Keep maximum effort and add a loading spinner to hide the delay from users in the chat window",
+    "why": "Leaves the root cause in place."
+   },
+   {
+    "t": "Remove the system prompt entirely so that the model has less to think about",
+    "why": "The system prompt does not drive reasoning time and is needed for behaviour."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Allocate reasoning effort by task. High effort suits hard multi-step work, and low effort fits fast, simple requests.",
+  "verify": true,
+  "source": "P guide P2.6 + general knowledge"
+ },
+ {
+  "id": "P2.6-54",
+  "track": "P",
+  "task": "P2.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A coding agent runs 200 turns. Early turns pulled large file dumps that are no longer relevant, but the plan and decisions must stay visible. Which strategy is the closest fit?",
+  "options": [
+   {
+    "t": "Compaction of the whole history into a single summary every 20 turns of the session",
+    "why": "Condenses decisions as well, risking loss of detail the agent still needs."
+   },
+   {
+    "t": "Context editing, clearing old tool results",
+    "why": "Correct. It targets stale tool output and leaves reasoning and decisions in place."
+   },
+   {
+    "t": "Restart the session from scratch every time the window becomes half full",
+    "why": "Throws away working state and progress."
+   },
+   {
+    "t": "Memory tool only, with the context window left to keep filling up",
+    "why": "Memory stores facts, yet bulk tool output would keep filling the window."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "When the bloat is stale tool output, clear that output. Use compaction when the whole history needs condensing.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P3.6-51",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A startup's single agent calls one internal REST service with a stable schema. Latency matters and no other team will reuse the integration. What is the proportionate connection choice?",
+  "options": [
+   {
+    "t": "Paste the service's documentation into the prompt and let Claude produce curl commands",
+    "why": "Fragile and still needs an execution path."
+   },
+   {
+    "t": "Stand up an MCP server and a gateway so the integration is future proof",
+    "why": "Adds a hop and a service to run for reuse that does not exist yet."
+   },
+   {
+    "t": "Route calls through a second agent that owns the integration via handoff",
+    "why": "Adds latency and cost with no benefit here."
+   },
+   {
+    "t": "Define the endpoint as a tool in the agent's own request and call the API directly",
+    "why": "Correct. For one agent and one stable service, a direct tool avoids extra moving parts."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "MCP shines for reusable, standardised connections across clients. A single stable integration can be a direct tool.",
+  "verify": true,
+  "source": "P guide P3.6 + general knowledge"
+ },
+ {
+  "id": "P3.6-52",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team wants the Messages API to reach an MCP server directly, using the MCP connector feature. Their server runs as a local stdio process on a developer laptop. What is the problem?",
+  "options": [
+   {
+    "t": "The connector requires every tool to be converted into an Agent Skill before it will connect",
+    "why": "Skills and MCP are separate mechanisms."
+   },
+   {
+    "t": "The connector needs a remote HTTP server, so a local stdio process is unreachable",
+    "why": "Correct. A server must be network accessible for the API to connect to it."
+   },
+   {
+    "t": "stdio servers work, but only after zero data retention has been enabled on the account",
+    "why": "Retention settings have no bearing on server transport."
+   },
+   {
+    "t": "MCP servers can only be used from Claude Code and can never be connected from the API",
+    "why": "MCP is usable beyond Claude Code, including remote connections from the API."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "API-side MCP connection needs a remotely reachable server. Local stdio servers suit clients that run on the same machine.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P3.7-51",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An agent is connected to 60 MCP tools. Tool definitions take about 25,000 tokens on every call, and accuracy on tool choice has dropped. Which approach best applies progressive discovery?",
+  "options": [
+   {
+    "t": "Move to a larger context tier so that all of the definitions fit comfortably",
+    "why": "Space is not the only problem. A big list still hurts selection."
+   },
+   {
+    "t": "Load a few core tools up front and discover the rest on demand",
+    "why": "Correct. Deferring definitions cuts overhead and the choice set the model faces."
+   },
+   {
+    "t": "Keep all 60 definitions and add a cache breakpoint so that they cost less on each call",
+    "why": "Caching lowers price but the definitions still occupy context and crowd tool choice."
+   },
+   {
+    "t": "Shorten all tool names to single letters to save tokens",
+    "why": "Cuts few tokens and harms clarity."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Progressive discovery loads capability when it is needed. Caching reduces cost without shrinking context or the selection problem.",
+  "verify": true,
+  "source": "P guide P3.7 + general knowledge"
+ },
+ {
+  "id": "P3.7-52",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "kind": "fact",
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A platform team has 60 tools in one agent and wants less context overhead and better tool choice. Select TWO changes that fit.",
+  "options": [
+   {
+    "t": "Upgrade to Opus so a stronger model sorts through the list",
+    "why": "Raises cost and latency without removing the overhead."
+   },
+   {
+    "t": "Mark all tool definitions with cache_control and keep every tool loaded",
+    "why": "Reduces cost only. Context overhead and choice difficulty remain."
+   },
+   {
+    "t": "Split work into subagents, each with only the tools for its job",
+    "why": "Correct. Scoped tool sets keep each context lean and the selection simple."
+   },
+   {
+    "t": "Raise max_tokens so tool schemas are not truncated",
+    "why": "Max tokens limits output and does not change tool overhead."
+   },
+   {
+    "t": "Defer rarely used tool definitions and load them on demand",
+    "why": "Correct. Smaller up-front context and a smaller choice set."
+   }
+  ],
+  "answer": [
+   2,
+   4
+  ],
+  "explain": "Reduce what is in context by loading on demand or by scoping tools per subagent. A bigger model or a cache does not shrink the list.",
+  "verify": true,
+  "source": "P guide P3.7 + general knowledge"
+ },
+ {
+  "id": "P3.8-51",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "During a surge, an integration logs HTTP 429 responses. Which handling is correct?",
+  "artifact": {
+   "lang": "text",
+   "title": "gateway.log",
+   "code": "09:14:02 POST /v1/messages 429 rate_limit_error\n09:14:02 retry-after: 12\n09:14:03 POST /v1/messages 429 rate_limit_error\n09:14:03 retry-after: 11"
+  },
+  "options": [
+   {
+    "t": "Wait for the retry-after period, then retry with backoff and jitter",
+    "why": "Correct. The server tells you when capacity returns, and jitter avoids synchronised retries."
+   },
+   {
+    "t": "Retry immediately in a tight loop until one of the requests finally succeeds",
+    "why": "Amplifies load and prolongs throttling."
+   },
+   {
+    "t": "Treat the 429 as a permanent failure and surface an error straight to the user",
+    "why": "It is transient and retryable."
+   },
+   {
+    "t": "Switch to the Batches API for these requests to avoid rate limits altogether",
+    "why": "Batches are asynchronous, so they do not suit interactive calls."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A 429 means you exceeded a limit. Honour retry-after, back off with jitter, and make side-effecting tools idempotent.",
+  "verify": true,
+  "source": "P guide P3.8 + general knowledge"
+ },
+ {
+  "id": "P3.8-52",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A client sees intermittent overloaded errors (HTTP 529) with no quota breaches in its dashboard. Which interpretation and response fit?",
+  "options": [
+   {
+    "t": "The request body is invalid, so fix the validation and do not retry the call",
+    "why": "Invalid requests return 4xx errors that are not intermittent."
+   },
+   {
+    "t": "You exceeded your rate limit, so request a higher usage tier from Anthropic",
+    "why": "That is the 429 pattern, and the dashboard shows no breach."
+   },
+   {
+    "t": "The API key has expired, so rotate it and redeploy the service",
+    "why": "Expired credentials yield authentication errors, consistently."
+   },
+   {
+    "t": "Service-side capacity pressure, so retry with backoff and add a fallback",
+    "why": "Correct. This is not your quota, so raising limits will not help."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "429 signals your limit. Overloaded errors signal service capacity, so use backoff and fallback. Neither removes the need for idempotency on side effects.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P5.5-51",
+  "track": "P",
+  "task": "P5.5",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "An auditor requires that all model access be authorised through the company's existing cloud IAM roles and logged in the cloud provider's audit trail. Which design most directly produces that evidence?",
+  "options": [
+   {
+    "t": "Use the Anthropic API with ZDR enabled and show the auditor the signed ZDR agreement",
+    "why": "ZDR concerns retention. It gives no cloud IAM or cloud audit records."
+   },
+   {
+    "t": "Use the cloud provider's own Claude surface, with its IAM and audit trail",
+    "why": "Correct. Calls then run under the provider's identity and are recorded in its native trail."
+   },
+   {
+    "t": "Use the Anthropic API and ask developers to log their own prompts to a team wiki page",
+    "why": "Manual, incomplete and not an audit trail."
+   },
+   {
+    "t": "Use the Anthropic API behind a VPN so that all of the access is private",
+    "why": "Network privacy does not map access to cloud IAM roles."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Cloud surfaces bring that cloud's IAM, billing and audit logging with them. Retention controls and access evidence are separate questions.",
+  "verify": true,
+  "source": "P guide P5.5 + general knowledge"
+ },
+ {
+  "id": "P5.5-52",
+  "track": "P",
+  "task": "P5.5",
+  "scenario": null,
+  "kind": "fact",
+  "type": "multi",
+  "difficulty": 2,
+  "stem": "A bank asks what zero data retention does. Select TWO accurate statements.",
+  "options": [
+   {
+    "t": "It limits Claude to a single cloud marketplace surface",
+    "why": "Surface choice is independent of ZDR."
+   },
+   {
+    "t": "Processing region remains a separate deployment decision",
+    "why": "Correct. ZDR does not move or pin where inference happens."
+   },
+   {
+    "t": "It extends to the bank's own application logs and traces",
+    "why": "Own logging stays under the bank's control."
+   },
+   {
+    "t": "It pins inference to the region of the calling application",
+    "why": "This is residency, which ZDR does not provide."
+   },
+   {
+    "t": "It limits how long inputs and outputs are retained",
+    "why": "Correct. It is a retention control."
+   }
+  ],
+  "answer": [
+   1,
+   4
+  ],
+  "explain": "ZDR concerns retention at the provider. Residency, region and your own logging need their own controls.",
+  "verify": true,
+  "source": "P guide P5.5 sample 1 + general knowledge"
+ },
+ {
+  "id": "P7.1-51",
+  "track": "P",
+  "task": "P7.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A team shares a Claude Code plugin, but its commands do not appear after install. Review the tree. What is wrong?",
+  "artifact": {
+   "lang": "text",
+   "title": "plugin tree",
+   "code": "review-tools/\n  .claude-plugin/\n    plugin.json\n    commands/\n      review.md\n    skills/\n      style-check/\n        SKILL.md\n  README.md"
+  },
+  "options": [
+   {
+    "t": "Components sit inside .claude-plugin/, which should hold only the manifest",
+    "why": "Correct. Only plugin.json belongs in .claude-plugin. Commands, skills and agents belong at the root."
+   },
+   {
+    "t": "Plugins cannot contain both skills and slash commands together in a single package",
+    "why": "A plugin can bundle skills, commands, hooks, agents and MCP config."
+   },
+   {
+    "t": "The manifest should sit at the repo root as plugin.json, outside of any folder",
+    "why": "The manifest is expected in .claude-plugin/plugin.json."
+   },
+   {
+    "t": "The hooks folder must be named after the plugin itself in order to be loaded",
+    "why": "Hooks use a defined location and configuration, not the plugin name."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A plugin manifest lives in .claude-plugin/. Skills, commands, agents, hooks and MCP config live at the plugin root.",
+  "verify": true,
+  "source": "General knowledge"
+ },
+ {
+  "id": "P7.1-52",
+  "track": "P",
+  "task": "P7.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A 300-developer firm wants its approved plugins discoverable and pre-enabled for everyone. Which mechanism distributes them?",
+  "options": [
+   {
+    "t": "Ship the plugin inside the model prompt so that every session loads it automatically",
+    "why": "Plugins are installed in Claude Code. They are not injected via the model prompt."
+   },
+   {
+    "t": "Email each developer a zip and ask them to copy it into their home directory",
+    "why": "Not enforceable or auditable and drifts quickly."
+   },
+   {
+    "t": "Publish a plugin marketplace, then use managed settings to register it",
+    "why": "Correct. A marketplace is the catalogue, and managed settings apply it org-wide."
+   },
+   {
+    "t": "Put the plugin contents in the CLAUDE.md of each repo, as plain written instructions",
+    "why": "CLAUDE.md carries instructions, not installable components like hooks or MCP config."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Marketplaces catalogue plugins, and managed settings can register them and enable chosen plugins across an organisation.",
+  "verify": true,
+  "source": "P guide P7.1 + general knowledge"
+ },
+ {
+  "id": "P7.1-53",
+  "track": "P",
+  "task": "P7.1",
+  "scenario": null,
+  "kind": "fact",
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "A workflow is proven on one team and will run unattended in CI across the firm. Select TWO controls that belong in managed settings rather than being left to teams.",
+  "options": [
+   {
+    "t": "The wording of each team's slash command descriptions",
+    "why": "Local detail that carries no enforcement value."
+   },
+   {
+    "t": "Deny rules for reading credentials files and force-pushing",
+    "why": "Correct. Safety boundaries must hold regardless of team preferences."
+   },
+   {
+    "t": "Which editor theme developers use in the terminal",
+    "why": "Cosmetic personal preference."
+   },
+   {
+    "t": "Disabling bypassPermissions mode for unattended runs",
+    "why": "Correct. A central setting stops unattended runs from skipping all permission checks."
+   },
+   {
+    "t": "Each team's preferred test command and branch naming",
+    "why": "Team-specific conventions can stay with the repo."
+   }
+  ],
+  "answer": [
+   1,
+   3
+  ],
+  "explain": "Enforce safety guardrails centrally, since managed settings take precedence over user and project settings. Leave local conventions to teams.",
+  "verify": true,
+  "source": "P guide P7.1 + general knowledge"
+ },
+ {
+  "id": "P7.2-51",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A nightly job runs Claude Code headless on a runner that holds deploy secrets. A teammate proposes the setting below because 'prompts block the pipeline'. What is the best revision?",
+  "artifact": {
+   "lang": "json",
+   "title": "settings.json",
+   "code": "{\n  \"permissionMode\": \"bypassPermissions\"\n}"
+  },
+  "options": [
+   {
+    "t": "Keep bypassPermissions but add a sentence to CLAUDE.md asking Claude to take extra care",
+    "why": "Instructions are not enforcement. All checks remain off."
+   },
+   {
+    "t": "Switch to default mode and have the pipeline auto-answer yes to every single prompt it sees",
+    "why": "Auto-approving everything reproduces the bypass in disguise."
+   },
+   {
+    "t": "Use dontAsk with an explicit allow list, denying all else without prompting",
+    "why": "Correct. The job never stalls waiting for input and cannot run unapproved tools."
+   },
+   {
+    "t": "Use plan mode so the job can safely apply the changes it proposes",
+    "why": "Plan mode is for read-only analysis, so it does not apply changes."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Unattended runs need modes that never prompt but also never over-grant. dontAsk with a tight allow list gives that.",
+  "verify": true,
+  "source": "P guide P7.2 + general knowledge"
+ },
+ {
+  "id": "P7.2-52",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "kind": "fact",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A lead wants Claude Code to analyse a risky refactor across the repository and propose steps, with no file edits until a human approves the plan. Which permission mode fits?",
+  "options": [
+   {
+    "t": "acceptEdits, which auto-approves file edits so the plan can be tried out quickly",
+    "why": "Allows edits to proceed without waiting for plan review."
+   },
+   {
+    "t": "bypassPermissions, because the analysis needs access to every file in the repo",
+    "why": "Skips permission checks entirely, which is the opposite of the intent."
+   },
+   {
+    "t": "plan, read-only analysis until the plan is approved",
+    "why": "Correct. Plan mode prevents changes while the approach is reviewed."
+   },
+   {
+    "t": "auto, which acts without waiting for approval so the plan is ready sooner",
+    "why": "It reduces prompting, so it can change files before approval."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Match the mode to the situation. plan for review before changes, acceptEdits for trusted editing, dontAsk for fixed unattended runs.",
+  "verify": true,
+  "source": "P guide P7.2 + general knowledge"
+ }
+]

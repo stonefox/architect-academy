@@ -178,6 +178,7 @@
         ${!diagDone ? `<a class="tile hero" onclick="CAA.start('diag')"><span class="t-icon">🧭</span><span class="t-title">Diagnostic (20 questions, ~15 min)</span><span class="t-sub">Calibrates your starting point across both exams. Worth doing first.</span></a>`
         : `<a class="tile hero" onclick="CAA.start('adaptive')"><span class="t-icon">🎯</span><span class="t-title">Adaptive session · 15</span><span class="t-sub">Targets your weakest ${trackName(focus)} tasks and anything due for review.</span></a>`}
         <a class="tile" onclick="CAA.start('quick')"><span class="t-icon">⚡</span><span class="t-title">Quick 5</span><span class="t-sub">Two minutes. Perfect for the couch.</span></a>
+        <a class="tile" onclick="CAA.start('facts')"><span class="t-icon">🔩</span><span class="t-title">Product facts · 10</span><span class="t-sub">Flags, files, API fields, frontmatter. Pure Claude knowledge.</span></a>
         <a class="tile" href="#/cards"><span class="t-icon">🃏</span><span class="t-title">Flashcards</span><span class="t-sub">${due} due now</span></a>
         <a class="tile" onclick="CAA.start('lightning')"><span class="t-icon">⏱️</span><span class="t-title">Lightning 60s</span><span class="t-sub">Best: ${s.lightningBest}. Wrong answers cost 5s.</span></a>
         <a class="tile" onclick="CAA.go('#/zone/${bossSuggest}')"><span class="t-icon">⚔️</span><span class="t-title">Boss battle</span><span class="t-sub">Suggested: ${esc(zoneName(bossSuggest))}</span></a>
@@ -314,7 +315,7 @@
     diag: { title: 'Diagnostic', n: 20 }, adaptive: { title: 'Adaptive session', n: 15 }, quick: { title: 'Quick 5', n: 5 },
     zone: { title: 'Zone practice', n: 10 }, boss: { title: 'Boss battle', n: 10, lives: 3 }, task: { title: 'Task drill', n: 8 },
     domain: { title: 'Domain drill', n: 12 }, lightning: { title: 'Lightning round', seconds: 60 }, mock: { title: 'Mock exam' },
-    ids: { title: 'Retry' }, mistakes: { title: 'Mistakes review', n: 15 }, review: { title: 'Mock review' }
+    ids: { title: 'Retry' }, facts: { title: 'Product facts', n: 10 }, mistakes: { title: 'Mistakes review', n: 15 }, review: { title: 'Mock review' }
   };
 
   CAA.start = function (mode, arg) {
@@ -327,6 +328,7 @@
     else if (mode === 'domain') { sess.filter = { domain: arg }; sess.title = I.DOMAIN[arg].name; }
     else if (mode === 'lightning') { sess.filter = { track: focus, lightning: true }; sess.endAt = Date.now() + 60e3; }
     else if (mode === 'ids') { sess.queue = JSON.parse(arg); sess.n = sess.queue.length; }
+    else if (mode === 'facts') { sess.filter = { track: focus, kind: 'fact' }; }
     else if (mode === 'mistakes') {
       const s = CAA.state(); const ids = Object.keys(s.q).filter(id => !s.q[id].lastC && I.Q[id]);
       if (!ids.length) { toast('No mistakes to review. Nice.'); return; }
@@ -340,13 +342,19 @@
 
   function diagQueue() {
     const out = [];
-    const pickFrom = (filter, k) => {
-      const pool = CAA.shuffle(CAA.pool(filter).filter(q => q.difficulty === 2 && (q.type === 'single' || q.type === 'multi')));
-      const seen = new Set();
-      for (const q of pool) { if (out.length && seen.size >= k) break; if (!seen.has(q.task)) { seen.add(q.task); out.push(q.id); } if (seen.size >= k) break; }
+    // Per domain: one product-fact item first, then judgement items, each from a different task.
+    const pickFrom = (filter, k, nFacts) => {
+      const base = CAA.pool(filter).filter(q => q.difficulty <= 2 && (q.type === 'single' || q.type === 'multi'));
+      const facts = CAA.shuffle(base.filter(q => q.kind === 'fact'));
+      const judg = CAA.shuffle(base.filter(q => q.kind !== 'fact' && q.difficulty === 2));
+      const seen = new Set(); let got = 0, gotF = 0;
+      const take = (q) => { if (got < k && !seen.has(q.task) && out.indexOf(q.id) < 0) { seen.add(q.task); out.push(q.id); got++; return true; } return false; };
+      facts.forEach(q => { if (gotF < nFacts && take(q)) gotF++; });
+      judg.forEach(take); facts.forEach(take);
     };
-    TR.F.domains.forEach(d => pickFrom({ domain: d.id }, 3));
-    ['P1', 'P2', 'P3', 'P4', 'P5'].forEach(d => pickFrom({ domain: d }, 1));
+    // about 40% product-fact items overall: 1 of 3 per Foundations domain, and 3 of the 5 Pro picks
+    TR.F.domains.forEach(d => pickFrom({ domain: d.id }, 3, 1));
+    ['P1', 'P2', 'P3', 'P4', 'P5'].forEach((d, i) => pickFrom({ domain: d }, 1, i % 2 === 0 ? 1 : 0));
     return out;
   }
 
@@ -363,7 +371,9 @@
       if (dueRetry >= 0 && s.mode !== 'lightning' && s.mode !== 'boss') { qid = s.retry[dueRetry].id; s.retry.splice(dueRetry, 1); }
       else {
         const pool = CAA.pool(s.filter);
-        const q = CAA.pick(pool, s.asked, { hard: s.mode === 'boss' });
+        const nFact = s.asked.filter(id => I.Q[id] && I.Q[id].kind === 'fact').length;
+        const wantKind = s.mode === 'facts' ? null : s.mode === 'lightning' ? 'fact' : (s.asked.length < 2 ? null : (nFact / s.asked.length < 0.4 ? 'fact' : null));
+        const q = CAA.pick(pool, s.asked, { hard: s.mode === 'boss', wantKind });
         qid = q && q.id;
       }
     }
@@ -430,6 +440,7 @@
     const bits = [];
     if (q.scenario && I.SCEN[q.scenario] && showScenario) bits.push(`<span class="tag dom">${SCEN_ICON[I.SCEN[q.scenario].icon] || ''} ${esc(I.SCEN[q.scenario].name)}</span>`);
     bits.push(`<span class="tag ${q.track === 'P' ? 'pro' : 'dom'}">${q.track === 'P' ? 'PRO ' : ''}${q.task}</span>`);
+    if (q.kind === 'fact') bits.push(`<span class="tag fact" title="Needs specific product knowledge">product fact</span>`);
     bits.push(`<span class="tag dom" title="difficulty">${'●'.repeat(q.difficulty)}${'○'.repeat(3 - q.difficulty)}</span>`);
     if (q.verify) bits.push(`<span class="tag verify" title="Relies on product details beyond the exam guide. Double-check against current docs.">verify</span>`);
     return `<div class="qmeta">${bits.join('')}</div>`;
@@ -795,14 +806,14 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
       scenarios = CAA.shuffle(TR.F.scenarios.map(x => x.id)).slice(0, 4);
       const per = Math.ceil(N / 4);
       const used = new Set();
-      scenarios.forEach(sc => { CAA.shuffle(CAA.pool({ scenario: sc })).slice(0, per).forEach(q => { qids.push(q.id); used.add(q.id); }); });
+      scenarios.forEach(sc => { CAA.mixPick(CAA.pool({ scenario: sc }), per, 0.4).forEach(id => { qids.push(id); used.add(id); }); });
       if (qids.length < N) CAA.shuffle(CAA.pool({ track: 'F' }).filter(q => !used.has(q.id) && scenarios.indexOf(q.scenario) >= 0)).slice(0, N - qids.length).forEach(q => qids.push(q.id));
       if (qids.length < N) CAA.shuffle(CAA.pool({ track: 'F' }).filter(q => qids.indexOf(q.id) < 0)).slice(0, N - qids.length).forEach(q => qids.push(q.id));
       qids = qids.slice(0, N);
       const ord = {}; scenarios.forEach((s, i) => ord[s] = i);
       qids.sort((a, b) => (ord[I.Q[a].scenario] ?? 9) - (ord[I.Q[b].scenario] ?? 9));
     } else {
-      TR.P.domains.forEach(d => { const k = Math.max(1, Math.round(N * d.weight / 100)); CAA.shuffle(CAA.pool({ domain: d.id })).slice(0, k).forEach(q => qids.push(q.id)); });
+      TR.P.domains.forEach(d => { const k = Math.max(1, Math.round(N * d.weight / 100)); CAA.mixPick(CAA.pool({ domain: d.id }), k, 0.35).forEach(id => qids.push(id)); });
       if (qids.length < N) CAA.shuffle(CAA.pool({ track: 'P' }).filter(q => qids.indexOf(q.id) < 0)).slice(0, N - qids.length).forEach(q => qids.push(q.id));
       qids = CAA.shuffle(qids).slice(0, N);
     }
@@ -952,6 +963,7 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
     const items = [
       ['#/mock', '📝', 'Mock exam', 'Timed, full or half length'],
       ['js:lightning', '⏱️', 'Lightning round', '60 seconds, quick-fire'],
+      ['js:facts', '🔩', 'Product facts drill', 'Claude-specific knowledge only'],
       ['js:mistakes', '↻', 'Mistakes review', nm + ' questions you last got wrong'],
       ['#/sheets', '📄', 'Cheat sheets', '12 domains, phone-sized'],
       ['#/labs', '🧪', 'Labs', 'Python + Claude Code, on your laptop'],
@@ -983,6 +995,9 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
 | Picking questions | Weakest tasks first, weighted by exam domain weight, plus anything due for spaced review. Unseen questions rank high. Difficulty adapts: easier when a task is weak, harder when strong. |
 | Misses | A wrong answer re-queues the question three questions later in the same session, resets it to box 0, and pulls the task's mastery down so related questions appear more. |
 | Spaced repetition | Boxes: now, 20 min, 1 day, 3 days, 7 days, 16 days, 35 days. |
+
+## Product facts vs judgement
+Every question is tagged **product fact** (needs specific knowledge of Claude, Claude Code, the Agent SDK or MCP: flags, files, fields, frontmatter) or **judgement** (architecture and trade-off reasoning). The exam tests both. The diagnostic, mock exams and adaptive sessions keep about 40% product-fact items; the **Product facts** drill is 100%.
 
 ## Readiness light
 | Light | Rule |

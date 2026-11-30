@@ -14,6 +14,14 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+FACT_TERMS = (r"stop_reason|end_turn|tool_use|tool_result|tool_choice|allowedTools|AgentDefinition|\bTask\b|fork_session|--resume|"
+              r"PostToolUse|PreToolUse|isError|\.mcp\.json|claude\.json|CLAUDE\.md|\.claude/|SKILL\.md|context: fork|allowed-tools|"
+              r"argument-hint|paths:|/memory|/compact|Explore|plan mode|\s-p\b|--print|--output-format|--json-schema|Batches|custom_id|"
+              r"cache_control|Bedrock|Vertex|Foundry|Managed Agents|Haiku|Sonnet|Opus|acceptEdits|dontAsk|bypassPermissions|plugin|"
+              r"marketplace|managed settings|MCP resource|\bGrep\b|\bGlob\b|\bEdit\b|memory tool|context editing|compaction|extended thinking|"
+              r"max_tokens|input_schema|Skills?\b")
+
+
 def load(p):
     with open(p, encoding="utf-8") as f:
         return json.load(f)
@@ -37,6 +45,22 @@ def main():
             cards += load(p)
         except Exception as ex:  # noqa
             print("skip %s: %s" % (p, ex))
+
+    # Tag each question as a product "fact" item or a "judgement" item.
+    # Authored items carry an explicit kind; older items are classified by whether the
+    # keyed answer itself names a Claude-specific feature, flag, file or API field.
+    import re
+    fact_re = re.compile(FACT_TERMS)
+    for q in questions:
+        if q.get("kind") in ("fact", "judgement"):
+            continue
+        if q["type"] in ("single", "multi"):
+            txt = " ".join(q["options"][i]["t"] for i in q["answer"])
+        elif q["type"] == "bucket":
+            txt = " ".join(q["buckets"]) + " " + " ".join(i["t"] for i in q["items"])
+        else:
+            txt = " ".join(q["items"])
+        q["kind"] = "fact" if fact_re.search(txt) else "judgement"
 
     sheets = {}
     for p in sorted(glob.glob(os.path.join(ROOT, "content", "cheatsheets", "*.md"))):
@@ -84,7 +108,8 @@ def main():
 
     by_track = {}
     for q in questions:
-        by_track[q.get("track")] = by_track.get(q.get("track"), 0) + 1
+        key = "%s-%s" % (q.get("track"), q.get("kind"))
+        by_track[key] = by_track.get(key, 0) + 1
     print("\nBuilt %s (%d KB): questions %s, cards %d, sheets %d, labs %d, version %s" % (
         os.path.relpath(out, ROOT), os.path.getsize(out) // 1024, by_track, len(cards), len(sheets), len(labs), version))
     return 0
