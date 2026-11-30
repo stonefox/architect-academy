@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "parcel": {
+      "command": "python3",
+      "args": ["mcp/parcel_server.py"],
+      "env": {
+        "PARCEL_API_TOKEN": "${PARCEL_API_TOKEN}"
+      }
+    }
+  }
+}

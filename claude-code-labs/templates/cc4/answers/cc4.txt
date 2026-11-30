@@ -1,0 +1,9 @@
+# Fill in after you have tried the server in Claude Code (/mcp).
+# Which scope holds shared team tooling, and which file? (scope + file)
+shared-team-scope:
+# Which scope holds personal or experimental servers, and which file?
+personal-scope:
+# Paste the MCP tool names you saw in Claude (they look like mcp__<server>__<tool>).
+tools-seen:
+# One sentence: why use a resource for the parcel catalog instead of a third tool?
+resource-vs-tool:

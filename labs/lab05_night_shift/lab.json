@@ -1,0 +1,12 @@
+{
+  "id": "py5",
+  "num": 5,
+  "title": "Night Shift",
+  "tasks": [
+    "F4.5"
+  ],
+  "xp": 150,
+  "minutes": 20,
+  "summary": "Build, plan and recover Message Batches jobs: unique custom_ids, SLA maths, out-of-order results and failure-only resubmission.",
+  "track": "F"
+}

@@ -1,0 +1,121 @@
+{
+  "tracks": {
+    "F": {
+      "name": "Foundations",
+      "code": "CCARF",
+      "items": 60,
+      "minutes": 120,
+      "domains": [
+        {"id": "F1", "name": "Agentic Architecture & Orchestration", "weight": 27, "tasks": [
+          {"id": "F1.1", "name": "Agentic loops (stop_reason, tool results, termination)", "prior": "gap"},
+          {"id": "F1.2", "name": "Coordinator-subagent orchestration (hub-and-spoke)", "prior": "mid"},
+          {"id": "F1.3", "name": "Subagent invocation, context passing, spawning (Task tool, AgentDefinition)", "prior": "gap"},
+          {"id": "F1.4", "name": "Workflow enforcement and handoff (programmatic gates vs prompts)", "prior": "strong"},
+          {"id": "F1.5", "name": "Agent SDK hooks (PostToolUse, call interception, normalisation)", "prior": "mid"},
+          {"id": "F1.6", "name": "Task decomposition (prompt chaining vs dynamic)", "prior": "mid"},
+          {"id": "F1.7", "name": "Session state, --resume, fork_session", "prior": "mid"}
+        ]},
+        {"id": "F2", "name": "Tool Design & MCP Integration", "weight": 18, "tasks": [
+          {"id": "F2.1", "name": "Tool interfaces and descriptions", "prior": "mid"},
+          {"id": "F2.2", "name": "Structured MCP error responses (isError, categories, retryable)", "prior": "gap"},
+          {"id": "F2.3", "name": "Tool distribution across agents and tool_choice", "prior": "gap"},
+          {"id": "F2.4", "name": "MCP servers in Claude Code (.mcp.json, ~/.claude.json, resources)", "prior": "mid"},
+          {"id": "F2.5", "name": "Built-in tools (Read, Write, Edit, Bash, Grep, Glob)", "prior": "strong"}
+        ]},
+        {"id": "F3", "name": "Claude Code Configuration & Workflows", "weight": 20, "tasks": [
+          {"id": "F3.1", "name": "CLAUDE.md hierarchy, @import, .claude/rules/", "prior": "strong"},
+          {"id": "F3.2", "name": "Slash commands and skills (context: fork, allowed-tools, argument-hint)", "prior": "mid"},
+          {"id": "F3.3", "name": "Path-specific rules (paths: globs)", "prior": "mid"},
+          {"id": "F3.4", "name": "Plan mode vs direct execution, Explore subagent", "prior": "strong"},
+          {"id": "F3.5", "name": "Iterative refinement (examples, TDD, interview pattern)", "prior": "strong"},
+          {"id": "F3.6", "name": "Claude Code in CI/CD (-p, --output-format json, --json-schema)", "prior": "mid"}
+        ]},
+        {"id": "F4", "name": "Prompt Engineering & Structured Output", "weight": 20, "tasks": [
+          {"id": "F4.1", "name": "Explicit criteria to reduce false positives", "prior": "mid"},
+          {"id": "F4.2", "name": "Few-shot prompting", "prior": "mid"},
+          {"id": "F4.3", "name": "Structured output via tool_use and JSON schemas", "prior": "gap"},
+          {"id": "F4.4", "name": "Validation, retry and feedback loops", "prior": "gap"},
+          {"id": "F4.5", "name": "Batch processing (Message Batches API)", "prior": "gap"},
+          {"id": "F4.6", "name": "Multi-instance and multi-pass review", "prior": "mid"}
+        ]},
+        {"id": "F5", "name": "Context Management & Reliability", "weight": 15, "tasks": [
+          {"id": "F5.1", "name": "Preserving critical info in long interactions (case facts, trimming, lost-in-the-middle)", "prior": "mid"},
+          {"id": "F5.2", "name": "Escalation and ambiguity resolution", "prior": "strong"},
+          {"id": "F5.3", "name": "Error propagation across multi-agent systems", "prior": "gap"},
+          {"id": "F5.4", "name": "Context in large codebase exploration (scratchpads, /compact, manifests)", "prior": "strong"},
+          {"id": "F5.5", "name": "Human review workflows and confidence calibration", "prior": "mid"},
+          {"id": "F5.6", "name": "Provenance and uncertainty in multi-source synthesis", "prior": "mid"}
+        ]}
+      ],
+      "scenarios": [
+        {"id": "S1", "name": "Customer Support Resolution Agent", "icon": "headset", "blurb": "Agent SDK support agent with MCP tools get_customer, lookup_order, process_refund, escalate_to_human. Target: 80%+ first-contact resolution, knowing when to escalate."},
+        {"id": "S2", "name": "Code Generation with Claude Code", "icon": "code", "blurb": "Team uses Claude Code for generation, refactoring, debugging and docs. Custom slash commands, CLAUDE.md config, plan mode vs direct execution."},
+        {"id": "S3", "name": "Multi-Agent Research System", "icon": "flask", "blurb": "Coordinator delegates to web search, document analysis, synthesis and report subagents. Produces comprehensive, cited reports."},
+        {"id": "S4", "name": "Developer Productivity with Claude", "icon": "wrench", "blurb": "Agent SDK tools that explore unfamiliar codebases, explain legacy systems, generate boilerplate. Built-in tools plus MCP servers."},
+        {"id": "S5", "name": "Claude Code for Continuous Integration", "icon": "pipe", "blurb": "Claude Code in CI/CD: automated reviews, test generation, PR feedback. Actionable feedback with minimal false positives."},
+        {"id": "S6", "name": "Structured Data Extraction", "icon": "table", "blurb": "Extract structured data from unstructured documents, validate with JSON schemas, handle edge cases, feed downstream systems."}
+      ]
+    },
+    "P": {
+      "name": "Professional",
+      "code": "CCARP",
+      "items": 60,
+      "minutes": 120,
+      "domains": [
+        {"id": "P1", "name": "Solution Design and Architecture", "weight": 18, "tasks": [
+          {"id": "P1.1", "name": "Task delegation between Claude and humans (reversibility, stakes, accountability)", "prior": "strong"},
+          {"id": "P1.2", "name": "End-to-end architecture evaluation (what fails first)", "prior": "mid"},
+          {"id": "P1.3", "name": "Pattern selection (workflow, agentic, augmented LLM, Skills-based)", "prior": "gap"},
+          {"id": "P1.4", "name": "Orchestrator/subagent decomposition review", "prior": "mid"},
+          {"id": "P1.5", "name": "Value-based architectural decisions (cost/SLA ceilings, value pillars)", "prior": "strong"},
+          {"id": "P1.6", "name": "Deployment surface and agent runtime selection (API, Bedrock, Vertex, Foundry; Managed Agents)", "prior": "gap"}
+        ]},
+        {"id": "P2", "name": "Claude Models, Prompting, and Context Engineering", "weight": 13, "tasks": [
+          {"id": "P2.1", "name": "Model tier selection", "prior": "gap"},
+          {"id": "P2.2", "name": "System prompt diagnosis and revision", "prior": "mid"},
+          {"id": "P2.3", "name": "Prompting technique selection (zero/few-shot, prompted vs native thinking, structured output)", "prior": "gap"},
+          {"id": "P2.4", "name": "Context composition and token economics", "prior": "gap"},
+          {"id": "P2.5", "name": "Cache breakpoints and reusable packaging", "prior": "gap"},
+          {"id": "P2.6", "name": "Reasoning effort and context lifecycle (context editing, memory tool, compaction)", "prior": "gap"}
+        ]},
+        {"id": "P3", "name": "Integration", "weight": 21, "tasks": [
+          {"id": "P3.1", "name": "Least-privilege tool configuration", "prior": "mid"},
+          {"id": "P3.2", "name": "Authentication and authorization posture", "prior": "gap"},
+          {"id": "P3.3", "name": "Relieving the binding performance constraint", "prior": "gap"},
+          {"id": "P3.4", "name": "Instrumentation and monitoring gaps", "prior": "gap"},
+          {"id": "P3.5", "name": "Retrieval architecture selection (RAG, agentic search, full context, contextual retrieval)", "prior": "gap"},
+          {"id": "P3.6", "name": "Connection mechanism selection (MCP, direct API/CLI, agent handoff)", "prior": "gap"},
+          {"id": "P3.7", "name": "Progressive discovery vs monolithic context loading", "prior": "mid"},
+          {"id": "P3.8", "name": "Production reliability controls (rate limits, backoff, idempotency, fallback)", "prior": "gap"}
+        ]},
+        {"id": "P4", "name": "Evaluation, Testing, and Optimization", "weight": 17, "tasks": [
+          {"id": "P4.1", "name": "Evaluation coverage gaps", "prior": "gap"},
+          {"id": "P4.2", "name": "Deriving evaluations from business processes", "prior": "mid"},
+          {"id": "P4.3", "name": "LLM-as-judge design and bias", "prior": "gap"},
+          {"id": "P4.4", "name": "Experimental design for configuration comparison", "prior": "gap"},
+          {"id": "P4.5", "name": "Root-cause isolation from logs and traces", "prior": "mid"},
+          {"id": "P4.6", "name": "Cost and latency optimization", "prior": "gap"},
+          {"id": "P4.7", "name": "Model version migration", "prior": "gap"}
+        ]},
+        {"id": "P5", "name": "Governance, Safety, and Risk Management", "weight": 16, "tasks": [
+          {"id": "P5.1", "name": "Guardrail placement", "prior": "mid"},
+          {"id": "P5.2", "name": "Prompt injection surface and controls", "prior": "gap"},
+          {"id": "P5.3", "name": "Risk assessment and ranking", "prior": "mid"},
+          {"id": "P5.4", "name": "Human-in-the-loop checkpoints", "prior": "strong"},
+          {"id": "P5.5", "name": "Architectural controls for compliance (residency, ZDR, PII, audit, tenancy)", "prior": "gap"},
+          {"id": "P5.6", "name": "Bias source identification and mitigation", "prior": "mid"}
+        ]},
+        {"id": "P6", "name": "Stakeholder Communication and Lifecycle Management", "weight": 7, "tasks": [
+          {"id": "P6.1", "name": "Unsupportable commitments in requirements and SLAs", "prior": "strong"},
+          {"id": "P6.2", "name": "Architecture decision records", "prior": "strong"},
+          {"id": "P6.3", "name": "Operational handoff completeness", "prior": "strong"}
+        ]},
+        {"id": "P7", "name": "Developer Productivity and Operational Enablement", "weight": 8, "tasks": [
+          {"id": "P7.1", "name": "Packaging and distributing Claude Code workflows (plugins, marketplace, managed settings)", "prior": "gap"},
+          {"id": "P7.2", "name": "Agent SDK / Claude Code configuration (permission modes, hooks, headless)", "prior": "mid"},
+          {"id": "P7.3", "name": "Accountability for AI-generated code", "prior": "strong"}
+        ]}
+      ]
+    }
+  }
+}

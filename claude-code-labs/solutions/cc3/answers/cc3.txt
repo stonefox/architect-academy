@@ -1,0 +1,5 @@
+Codebase map (reference fixture, replace with your own real run)
+
+src/ - application code. src/api has parcel lookups and totals (parcels.ts, parcelTotals.ts, rates.ts).
+src/components - shared Button and ParcelCard. src/features - checkout, admin and tracking screens.
+src/payments - python ledger and refunds. terraform/ - queue module. docs/ - architecture and runbook.

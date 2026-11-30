@@ -1,0 +1,15 @@
+{
+  "id": "py8",
+  "num": 8,
+  "title": "Production Hardening",
+  "tasks": [
+    "P3.8",
+    "P2.5",
+    "P4.3",
+    "P4.4"
+  ],
+  "xp": 250,
+  "minutes": 40,
+  "summary": "Safe payment retries with idempotency keys, cache-friendly prompt ordering, and fair LLM-judge and config comparisons.",
+  "track": "P"
+}

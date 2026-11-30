@@ -1,0 +1,13 @@
+# Run `claude` in the sandbox, type /memory, and fill in each line below (one line per answer).
+# loaded-N: a memory file /memory showed as loaded (path or name). List at least 2.
+loaded-1:
+loaded-2:
+loaded-3:
+# Which file is shared with teammates through version control?
+shared-with-team:
+# Which file is personal to you and applies only to this project?
+personal-this-project-only:
+# Which file is personal to you and applies to every project?
+personal-all-projects:
+# A new teammate does not get your rules. At which level did you most likely put them (project / user / directory)?
+missing-rules-cause:

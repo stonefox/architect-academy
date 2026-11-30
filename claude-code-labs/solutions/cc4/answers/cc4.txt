@@ -1,0 +1,4 @@
+shared-team-scope: project scope, .mcp.json in the repo root
+personal-scope: user scope, ~/.claude.json
+tools-seen: mcp__parcel__get_parcel, mcp__parcel__track_parcel
+resource-vs-tool: A resource gives the agent a catalog of what exists up front, so it avoids exploratory tool calls guessing IDs.

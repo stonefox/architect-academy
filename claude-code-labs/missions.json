@@ -1,0 +1,10 @@
+[
+  {"id": "cc1", "num": 1, "title": "Who said that?", "tasks": ["F3.1"], "xp": 150, "minutes": 20, "summary": "Layer project CLAUDE.md, an @import and CLAUDE.local.md, then use /memory to see what loads.", "track": "F"},
+  {"id": "cc2", "num": 2, "title": "Rules of the road", "tasks": ["F3.3"], "xp": 150, "minutes": 20, "summary": "Write path-scoped rules in .claude/rules/ for test files and Terraform instead of subdirectory CLAUDE.md files.", "track": "F"},
+  {"id": "cc3", "num": 3, "title": "Command and skill", "tasks": ["F3.2"], "xp": 200, "minutes": 25, "summary": "Build a project slash command and a read-only forked skill with allowed-tools and argument-hint.", "track": "F"},
+  {"id": "cc4", "num": 4, "title": "Plug in a server", "tasks": ["F2.4", "F2.1", "F2.2"], "xp": 350, "minutes": 45, "summary": "Fix a stdlib MCP parcel server: sharper tool descriptions, structured errors, a resource catalog, and a safe .mcp.json.", "track": "F"},
+  {"id": "cc5", "num": 5, "title": "Headless", "tasks": ["F3.6"], "xp": 250, "minutes": 30, "summary": "Script a CI code review with claude -p, JSON output and a schema, and avoid duplicate findings on re-run.", "track": "F"},
+  {"id": "cc6", "num": 6, "title": "Hook line and sinker", "tasks": ["F1.5", "P7.2"], "xp": 250, "minutes": 30, "summary": "Block edits to a protected file with a PreToolUse hook and log activity with a PostToolUse hook.", "track": "F"},
+  {"id": "cc7", "num": 7, "title": "Plan first", "tasks": ["F3.4", "F3.5"], "xp": 200, "minutes": 25, "summary": "Choose plan mode or direct execution for three tasks, run plan mode on a migration and justify each choice.", "track": "F"},
+  {"id": "cc8", "num": 8, "title": "Lock it down", "tasks": ["P7.1", "P7.2", "P7.3"], "xp": 400, "minutes": 45, "summary": "Write permission rules, pick a CI permission mode, draft a plugin layout and decide what managed settings enforce.", "track": "P"}
+]

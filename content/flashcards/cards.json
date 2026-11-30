@@ -1,0 +1,1227 @@
+[
+ {
+  "id": "C-F1.1-01",
+  "task": "F1.1",
+  "front": "Agentic loop: which `stop_reason` means keep going, and which means stop?",
+  "back": "`tool_use`: run the requested tool, append the result, call again. `end_turn`: Claude is finished, so exit the loop and present the answer.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.1-02",
+  "task": "F1.1",
+  "front": "Distractor smell: 'end the loop when the reply text contains \"done\"'.",
+  "back": "Parsing natural language for termination is an anti-pattern. So are iteration caps as the main stop and checking for any assistant text. Control flow keys off `stop_reason`.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.1-03",
+  "task": "F1.1",
+  "front": "After a tool runs, where does its output go before the next call?",
+  "back": "Append it to the conversation history as a tool result message tied to the `tool_use` id, so Claude can reason over it on the next iteration.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.2-01",
+  "task": "F1.2",
+  "front": "Hub-and-spoke: who talks to whom?",
+  "back": "Subagents never talk to each other. The coordinator routes all communication, error handling and information flow, which gives observability and consistent error handling.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.2-02",
+  "task": "F1.2",
+  "front": "Do subagents inherit the coordinator's conversation history?",
+  "back": "No. Subagents run with isolated context. Anything they need must be passed explicitly in their prompt.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.2-03",
+  "task": "F1.2",
+  "front": "Final report covers only 3 of 6 sub-areas, and every subagent worked correctly. Root cause?",
+  "back": "The coordinator decomposed the topic too narrowly. Subagents did their assigned work, so fix the coordinator's decomposition, not downstream agents.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.3-01",
+  "task": "F1.3",
+  "front": "What must a coordinator's `allowedTools` include to spawn subagents?",
+  "back": "`\"Task\"`. The Task tool is the mechanism for spawning subagents. Without it in `allowedTools` the coordinator cannot invoke them.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.3-02",
+  "task": "F1.3",
+  "front": "How do you run subagents in parallel?",
+  "back": "Emit multiple Task tool calls in a single coordinator response, not across separate turns.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.3-03",
+  "task": "F1.3",
+  "front": "Synthesis subagent needs web search and document findings. How do they reach it?",
+  "back": "Put the complete findings directly in its prompt, as structured data that separates content from metadata (URLs, doc names, pages) to keep attribution.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.4-01",
+  "task": "F1.4",
+  "front": "Agent skips `get_customer` in 12% of cases. Best fix?",
+  "back": "A programmatic prerequisite gate that blocks `lookup_order` and `process_refund` until `get_customer` returns a verified ID. Prompts and few-shot are probabilistic.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.4-02",
+  "task": "F1.4",
+  "front": "Prompt instruction vs programmatic gate: when must you use the gate?",
+  "back": "When compliance must be deterministic (identity check before money moves). Prompt instructions have a non-zero failure rate.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.4-03",
+  "task": "F1.4",
+  "front": "What goes in a structured handoff to a human agent?",
+  "back": "Customer ID, root cause, refund amount, recommended action. The human lacks the conversation transcript, so the summary must stand alone.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.5-01",
+  "task": "F1.5",
+  "front": "What does a `PostToolUse` hook do?",
+  "back": "Intercepts tool results before the model sees them, e.g. normalising Unix timestamps, ISO 8601 and numeric status codes from different MCP tools into one format.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.5-02",
+  "task": "F1.5",
+  "front": "Refunds over $500 must never go through automatically. Which mechanism?",
+  "back": "A tool-call interception hook that blocks the call and redirects to human escalation. Hooks give deterministic guarantees, prompts do not.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.5-03",
+  "task": "F1.5",
+  "front": "Hooks vs prompt rules: one-line contrast.",
+  "back": "Hooks: deterministic, guaranteed compliance. Prompts: probabilistic guidance. Choose hooks when a business rule must always hold.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.6-01",
+  "task": "F1.6",
+  "front": "Prompt chaining vs dynamic decomposition: when each?",
+  "back": "Chaining for predictable multi-aspect work (review each file, then cross-file pass). Dynamic for open-ended investigation where subtasks depend on what you discover.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.6-02",
+  "task": "F1.6",
+  "front": "14-file PR review gives uneven depth and contradictory comments. Fix?",
+  "back": "Split into per-file local passes plus a separate cross-file integration pass. Cause is attention dilution. A bigger context window does not help.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.6-03",
+  "task": "F1.6",
+  "front": "'Add comprehensive tests to a legacy codebase': how to decompose?",
+  "back": "Map structure, identify high-impact areas, then build a prioritised plan that adapts as dependencies are discovered.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.7-01",
+  "task": "F1.7",
+  "front": "`--resume` vs `fork_session`: what is each for?",
+  "back": "`--resume <session-name>` continues a specific prior conversation. `fork_session` branches independently from a shared baseline to compare divergent approaches.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.7-02",
+  "task": "F1.7",
+  "front": "When resuming after code changed, what should you do?",
+  "back": "Tell the agent which files changed so it re-analyses those, rather than trusting stale tool results or re-exploring everything.",
+  "verify": false
+ },
+ {
+  "id": "C-F1.7-03",
+  "task": "F1.7",
+  "front": "Resume or start fresh with a summary?",
+  "back": "Resume when prior context is mostly valid. Start fresh with an injected structured summary when prior tool results are stale. That is more reliable.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.1-01",
+  "task": "F2.1",
+  "front": "What is the primary signal Claude uses to choose among tools?",
+  "back": "The tool description. Minimal descriptions like 'Retrieves order details' make similar tools get confused.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.1-02",
+  "task": "F2.1",
+  "front": "Two tools misroute. Cheapest effective first step?",
+  "back": "Expand the descriptions: input formats, example queries, edge cases and boundaries versus similar tools. Not a routing layer, not consolidation.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.1-03",
+  "task": "F2.1",
+  "front": "What can override good tool descriptions?",
+  "back": "Keyword-sensitive wording in the system prompt that creates unintended tool associations. Review the prompt too.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.2-01",
+  "task": "F2.2",
+  "front": "What does the MCP `isError` flag do?",
+  "back": "Tells the agent a tool call failed, so it can reason about recovery. Pair it with structured metadata, not a bare 'Operation failed'.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.2-02",
+  "task": "F2.2",
+  "front": "Four error categories and which are retryable?",
+  "back": "Transient (timeouts, outages) is retryable. Validation, business and permission errors are not. Return `errorCategory`, `isRetryable` and a readable description.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.2-03",
+  "task": "F2.2",
+  "front": "Search returns zero matches. Error or success?",
+  "back": "Valid empty result: a successful query with no matches. Distinguish it from an access failure (timeout) that needs a retry decision.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.3-01",
+  "task": "F2.3",
+  "front": "`tool_choice` options and guarantees?",
+  "back": "`auto`: may return text. `any`: must call some tool. `{\"type\":\"tool\",\"name\":\"x\"}`: must call that tool. Only the last two guarantee a tool call.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.3-02",
+  "task": "F2.3",
+  "front": "Why not give every agent all 18 tools?",
+  "back": "Too many tools raises decision complexity and degrades selection. Out-of-role tools get misused (synthesis agent web searching). Scope tools to role.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.3-03",
+  "task": "F2.3",
+  "front": "Synthesis agent needs quick fact checks without 2-3 coordinator round trips. Fix?",
+  "back": "Give it a scoped `verify_fact` tool for the simple 85% case. Route deep investigations through the coordinator. Least privilege, not all search tools.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.4-01",
+  "task": "F2.4",
+  "front": "`.mcp.json` vs `~/.claude.json`?",
+  "back": "`.mcp.json` is project scope, shared via version control. `~/.claude.json` is user scope for personal or experimental servers. Both are available at once.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.4-02",
+  "task": "F2.4",
+  "front": "How do you keep tokens out of a committed `.mcp.json`?",
+  "back": "Environment variable expansion, e.g. `$GITHUB_TOKEN`, so credentials are not committed.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.4-03",
+  "task": "F2.4",
+  "front": "MCP resources: what are they for?",
+  "back": "Exposing content catalogs (issue summaries, doc hierarchies, DB schemas) so the agent sees what exists without exploratory tool calls.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.5-01",
+  "task": "F2.5",
+  "front": "Grep vs Glob?",
+  "back": "Grep searches file contents (function names, error strings, imports). Glob matches file paths by pattern, e.g. `**/*.test.tsx`.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.5-02",
+  "task": "F2.5",
+  "front": "`Edit` fails because the anchor text is not unique. Fallback?",
+  "back": "Read the full file, then Write the modified version. Edit needs unique text matching.",
+  "verify": false
+ },
+ {
+  "id": "C-F2.5-03",
+  "task": "F2.5",
+  "front": "Efficient way to understand an unfamiliar codebase?",
+  "back": "Build incrementally: Grep for entry points, Read to follow imports and trace flows. Do not read every file upfront.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.1-01",
+  "task": "F3.1",
+  "front": "CLAUDE.md levels and who gets them?",
+  "back": "User `~/.claude/CLAUDE.md` (only you), project `.claude/CLAUDE.md` or root (team via git), directory-level (that subtree). New teammate missing rules usually means they sit at user level.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.1-02",
+  "task": "F3.1",
+  "front": "How do you keep a big CLAUDE.md modular?",
+  "back": "`@import` external standards files per package, or split topics into `.claude/rules/` files (testing.md, api-conventions.md).",
+  "verify": false
+ },
+ {
+  "id": "C-F3.1-03",
+  "task": "F3.1",
+  "front": "Which command shows which memory files are loaded?",
+  "back": "`/memory`. Use it to diagnose inconsistent behaviour across sessions.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.2-01",
+  "task": "F3.2",
+  "front": "Where do team-shared vs personal slash commands live?",
+  "back": "Team: `.claude/commands/` in the repo. Personal: `~/.claude/commands/`. Distractor: a `.claude/config.json` commands array does not exist.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.2-02",
+  "task": "F3.2",
+  "front": "What does `context: fork` do in skill frontmatter?",
+  "back": "Runs the skill in an isolated subagent context so verbose or exploratory output does not pollute the main conversation.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.2-03",
+  "task": "F3.2",
+  "front": "Skill vs CLAUDE.md: when each?",
+  "back": "Skills are on-demand, task-specific workflows. CLAUDE.md is always-loaded universal standards. Skill frontmatter: `allowed-tools`, `argument-hint`, `context`.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.3-01",
+  "task": "F3.3",
+  "front": "How do path-specific rules activate?",
+  "back": "`.claude/rules/` files with YAML frontmatter `paths:` globs load only when editing matching files, saving context.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.3-02",
+  "task": "F3.3",
+  "front": "Test files sit beside code everywhere. Best way to apply test conventions?",
+  "back": "A rule with `paths: [\"**/*.test.tsx\"]`. Subdirectory CLAUDE.md files are directory-bound and cannot cover scattered files.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.3-03",
+  "task": "F3.3",
+  "front": "Distractor smell: 'put each convention under headers in root CLAUDE.md and let Claude infer'.",
+  "back": "Relies on inference, not explicit path matching. It is unreliable and always loaded. Glob rules load deterministically by path.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.4-01",
+  "task": "F3.4",
+  "front": "Plan mode or direct execution: monolith to microservices across dozens of files?",
+  "back": "Plan mode. Large-scale, multiple valid approaches, architectural decisions. Exploring first avoids costly rework.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.4-02",
+  "task": "F3.4",
+  "front": "Plan mode or direct: single-file bug with a clear stack trace?",
+  "back": "Direct execution. Well-scoped, clear change. Planning adds overhead with no benefit.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.4-03",
+  "task": "F3.4",
+  "front": "What is the Explore subagent for?",
+  "back": "Isolating verbose discovery output and returning only a summary, so the main conversation context is preserved.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.5-01",
+  "task": "F3.5",
+  "front": "Prose instructions get interpreted inconsistently. Best fix?",
+  "back": "Give 2-3 concrete input/output examples. Examples communicate the transformation more reliably than description.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.5-02",
+  "task": "F3.5",
+  "front": "Interview pattern: what is it?",
+  "back": "Have Claude ask you questions first to surface considerations you had not thought of (cache invalidation, failure modes) before implementing.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.5-03",
+  "task": "F3.5",
+  "front": "Several issues to fix: one message or one at a time?",
+  "back": "One detailed message when the fixes interact. Sequential iteration when issues are independent.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.6-01",
+  "task": "F3.6",
+  "front": "Pipeline job hangs waiting for input. Fix?",
+  "back": "Run `claude -p \"...\"` (or `--print`). Distractors: `CLAUDE_HEADLESS`, `--batch`, stdin redirect.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.6-02",
+  "task": "F3.6",
+  "front": "Flags for machine-parseable CI output?",
+  "back": "`--output-format json` with `--json-schema` for structured findings you can post as inline PR comments.",
+  "verify": false
+ },
+ {
+  "id": "C-F3.6-03",
+  "task": "F3.6",
+  "front": "Why not let the same session that wrote code review it?",
+  "back": "It retains its generation reasoning and is less likely to question itself. Use an independent review instance. Re-runs should include prior findings to report only new ones.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.1-01",
+  "task": "F4.1",
+  "front": "'Be conservative' or 'only report high confidence'. Does it cut false positives?",
+  "back": "No. Vague or confidence-based instructions do not improve precision. Use explicit categorical criteria: report bugs and security, skip minor style.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.1-02",
+  "task": "F4.1",
+  "front": "One finding category has a high false-positive rate and developers are ignoring everything. Action?",
+  "back": "Temporarily disable that category to restore trust while you improve its prompt. False positives in one category undermine trust in accurate ones.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.1-03",
+  "task": "F4.1",
+  "front": "How do you get consistent severity labels?",
+  "back": "Define explicit severity criteria with a concrete code example for each level.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.2-01",
+  "task": "F4.2",
+  "front": "When are few-shot examples the best lever?",
+  "back": "When detailed instructions alone give inconsistent format or judgement. Use 2-4 targeted examples on ambiguous cases showing why one action beat the alternatives.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.2-02",
+  "task": "F4.2",
+  "front": "Few-shot for false positives: what to show?",
+  "back": "Pairs that distinguish acceptable code patterns from genuine issues. This lets the model generalise to novel patterns, not only match listed ones.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.2-03",
+  "task": "F4.2",
+  "front": "Extraction returns null for fields that exist in odd formats. Fix?",
+  "back": "Few-shot examples from varied document structures (inline citations vs bibliography, tables vs narrative) and informal measurements.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.3-01",
+  "task": "F4.3",
+  "front": "Most reliable way to get schema-valid JSON?",
+  "back": "Tool use with a JSON schema. It removes syntax errors, but not semantic ones like line items that do not sum to the total.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.3-02",
+  "task": "F4.3",
+  "front": "Document type unknown, several extraction schemas exist. `tool_choice`?",
+  "back": "`any`: guarantees a tool call while letting the model pick the schema. Force a named tool when one specific extraction must run first.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.3-03",
+  "task": "F4.3",
+  "front": "How to stop the model fabricating values for absent fields?",
+  "back": "Make those fields optional or nullable. Required fields push it to invent. Use enum `\"unclear\"` and `\"other\"` plus a detail string for extensible categories.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.4-01",
+  "task": "F4.4",
+  "front": "Retry-with-error-feedback: what do you send?",
+  "back": "The original document, the failed extraction, and the specific validation errors, so the model can self-correct.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.4-02",
+  "task": "F4.4",
+  "front": "When is retry pointless?",
+  "back": "When the information is absent from the source (e.g. in an external document not provided). Retry fixes format and structure errors only.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.4-03",
+  "task": "F4.4",
+  "front": "Self-check fields for semantic errors?",
+  "back": "Extract `calculated_total` next to `stated_total` and flag discrepancies. Add `conflict_detected`. Add `detected_pattern` to findings to analyse dismissals.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.5-01",
+  "task": "F4.5",
+  "front": "Message Batches API numbers?",
+  "back": "50% cost saving, up to 24h processing, no latency SLA, `custom_id` to correlate, no multi-turn tool calling in one request.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.5-02",
+  "task": "F4.5",
+  "front": "Batch or sync: pre-merge check vs overnight tech-debt report?",
+  "back": "Pre-merge is blocking, so sync. Overnight report tolerates latency, so batch. Distractor: batch both with a timeout fallback.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.5-03",
+  "task": "F4.5",
+  "front": "Some batch items failed. What now?",
+  "back": "Resubmit only the failed ones, found via `custom_id`, with fixes (e.g. chunk oversized documents). Refine the prompt on a sample first.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.6-01",
+  "task": "F4.6",
+  "front": "Why is self-review weak?",
+  "back": "The model keeps its reasoning context from generation and rarely questions its own decisions. An independent instance without that context catches more.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.6-02",
+  "task": "F4.6",
+  "front": "Distractor smell: 'run 3 passes and only flag issues found in 2 of 3'.",
+  "back": "Consensus filtering suppresses real bugs that surface only intermittently. Use per-file plus integration passes instead.",
+  "verify": false
+ },
+ {
+  "id": "C-F4.6-03",
+  "task": "F4.6",
+  "front": "What does a confidence-calibrated verification pass do?",
+  "back": "Model self-reports confidence per finding to route review. Only meaningful when calibrated against labelled data (see F5.5).",
+  "verify": false
+ },
+ {
+  "id": "C-F5.1-01",
+  "task": "F5.1",
+  "front": "What are 'case facts'?",
+  "back": "A persistent block of transactional facts (amounts, dates, order numbers, statuses) included in every prompt, outside summarised history.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.1-02",
+  "task": "F5.1",
+  "front": "'Lost in the middle': what is it and the fix?",
+  "back": "Models handle the start and end of long inputs best and may omit the middle. Put key-findings summary first and use explicit section headers.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.1-03",
+  "task": "F5.1",
+  "front": "Order lookup returns 40+ fields, 5 matter. Action?",
+  "back": "Trim tool output to relevant fields before it accumulates in context. Also have upstream agents return structured facts, not verbose reasoning.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.2-01",
+  "task": "F5.2",
+  "front": "Customer says 'get me a human'. What do you do?",
+  "back": "Escalate immediately, without investigating first. Honour explicit requests. If the issue is simple and they only sound frustrated, offer to resolve and escalate if they repeat the ask.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.2-02",
+  "task": "F5.2",
+  "front": "Two unreliable escalation triggers?",
+  "back": "Sentiment and self-reported confidence. Neither tracks case complexity. Use explicit criteria with few-shot examples.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.2-03",
+  "task": "F5.2",
+  "front": "`get_customer` returns several matches. What now?",
+  "back": "Ask for additional identifiers. Never pick by heuristic. Also escalate when policy is silent on the request (competitor price match).",
+  "verify": false
+ },
+ {
+  "id": "C-F5.3-01",
+  "task": "F5.3",
+  "front": "Subagent search times out. What flows back to the coordinator?",
+  "back": "Structured context: failure type, attempted query, partial results, alternatives. Local retry for transient faults first.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.3-02",
+  "task": "F5.3",
+  "front": "Two error anti-patterns?",
+  "back": "Silently returning empty success, and terminating the whole workflow on one failure. Generic 'search unavailable' also hides context.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.3-03",
+  "task": "F5.3",
+  "front": "How should the final report reflect a failed source?",
+  "back": "Add coverage annotations: which findings are well supported and which areas have gaps due to unavailable sources.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.4-01",
+  "task": "F5.4",
+  "front": "Signs of context degradation in a long exploration?",
+  "back": "Inconsistent answers and 'typical patterns' language instead of the specific classes found earlier.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.4-02",
+  "task": "F5.4",
+  "front": "Tools to counter it?",
+  "back": "Scratchpad files for key findings, subagents for verbose exploration, `/compact` when context fills, and summarise a phase before spawning the next.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.4-03",
+  "task": "F5.4",
+  "front": "Crash recovery design?",
+  "back": "Each agent exports state to a known location. The coordinator loads a manifest on resume and injects it into prompts.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.5-01",
+  "task": "F5.5",
+  "front": "97% overall accuracy: safe to automate?",
+  "back": "No. Aggregates can hide poor performance on specific document types or fields. Check accuracy by document type and field first.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.5-02",
+  "task": "F5.5",
+  "front": "How do you keep measuring quality after automating high-confidence items?",
+  "back": "Stratified random sampling of high-confidence extractions to measure error rates and catch novel patterns.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.5-03",
+  "task": "F5.5",
+  "front": "How to set review thresholds?",
+  "back": "Have the model output field-level confidence, then calibrate thresholds on labelled validation sets. Route low-confidence or contradictory sources to humans.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.6-01",
+  "task": "F5.6",
+  "front": "Summarisation drops source links. Prevention?",
+  "back": "Require structured claim-source mappings (URL, document, excerpt) that the synthesis agent must preserve and merge.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.6-02",
+  "task": "F5.6",
+  "front": "Two credible sources give different statistics. What does synthesis do?",
+  "back": "Keep both values with source attribution and annotate the conflict. Do not arbitrarily pick one.",
+  "verify": false
+ },
+ {
+  "id": "C-F5.6-03",
+  "task": "F5.6",
+  "front": "Why require publication dates in subagent output?",
+  "back": "So differences caused by time are not misread as contradictions. Also render content by type: tables for financials, prose for news.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.1-01",
+  "task": "P1.1",
+  "front": "What three tests decide delegate, retain or collaborate?",
+  "back": "Reversibility, stakes, accountability. Reversible, low-stakes steps go to Claude. Irreversible or high-stakes steps need human accountability or a deterministic gate.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.1-02",
+  "task": "P1.1",
+  "front": "Who stays accountable when Claude drafts a customer-impacting decision?",
+  "back": "A named human or role. Delegating execution does not delegate accountability. Collaborative mode fits judgement tasks: Claude drafts, human decides.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.2-01",
+  "task": "P1.2",
+  "front": "'What fails first under load or trust constraint?' How to approach it?",
+  "back": "Walk input, processing, output, feedback. Find the component with the tightest limit (rate limit, shared credential, single synchronous hop) and name that, not the most complex part.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.2-02",
+  "task": "P1.2",
+  "front": "Distractor smell: 'add more agents to improve scalability'.",
+  "back": "Adds coordination and failure surface without addressing the binding limit. Look for the actual bottleneck or trust gap first.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.3-01",
+  "task": "P1.3",
+  "front": "Workflow vs agentic: when each?",
+  "back": "Workflow (fixed, code-controlled steps) for predictable, auditable, low-risk-variance tasks. Agentic (model chooses steps) when the path cannot be known in advance, at the cost of predictability.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.3-02",
+  "task": "P1.3",
+  "front": "When does a Skills-based pattern fit?",
+  "back": "Reusable, governed procedures loaded on demand across many tasks or teams. It sets the delegation boundary by packaging know-how, not by adding autonomy.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.3-03",
+  "task": "P1.3",
+  "front": "Augmented LLM: what is it?",
+  "back": "A single model call enhanced with retrieval, tools or memory. Simplest pattern. Choose it before workflows or agents when one call plus context is enough.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.4-01",
+  "task": "P1.4",
+  "front": "Review an orchestrator/subagent design: what three things to check?",
+  "back": "Task boundaries (gaps and overlaps), control flow (who decides next), and result synthesis (provenance, conflicts). Check observability and error recovery requirements too.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.4-02",
+  "task": "P1.4",
+  "front": "Subagent fails silently and the orchestrator reports success. Which design flaw?",
+  "back": "No structured error propagation or coverage reporting. Fix with failure type, partial results and coverage annotations flowing to the orchestrator.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.5-01",
+  "task": "P1.5",
+  "front": "How do you choose between options under a cost or SLA ceiling?",
+  "back": "Eliminate options that break the ceiling, then pick the one with the highest measurable business outcome. Tie features to value pillars: efficiency, transformation, productivity, cost, SLA.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.5-02",
+  "task": "P1.5",
+  "front": "Distractor smell: 'use the most capable model everywhere'.",
+  "back": "Ignores the stated cost or latency ceiling. Value-based design matches model and pattern to the measurable outcome.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.6-01",
+  "task": "P1.6",
+  "front": "Residency attestation sits with the firm's cloud. Which surface and what trade-off?",
+  "back": "Deploy via that cloud's marketplace surface (Bedrock, Vertex or Foundry). Accept feature lag versus the first-party API and ownership of the agent runtime and session state.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.6-02",
+  "task": "P1.6",
+  "front": "Distractor smell: 'hosted runtime plus cloud surface satisfies everything, no trade-off'.",
+  "back": "Surface choice constrains runtime options and feature availability. An answer claiming no trade-off should be rejected.",
+  "verify": false
+ },
+ {
+  "id": "C-P1.6-03",
+  "task": "P1.6",
+  "front": "Claude Managed Agents: what does it offer versus self-hosting?",
+  "back": "Anthropic hosts and scales the agent loop, session state and sandbox. Cost: less control over custody and runtime, and availability depends on surface. Confirm current details.",
+  "verify": true
+ },
+ {
+  "id": "C-P2.1-01",
+  "task": "P2.1",
+  "front": "How do you pick a model tier?",
+  "back": "Find the binding constraint (latency, cost or quality), pick the cheapest tier that clears all three, and state why each rejected tier fails. Do not default to the top tier.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.1-02",
+  "task": "P2.1",
+  "front": "Distractor smell: 'upgrade to the largest model to fix inconsistent formatting'.",
+  "back": "Formatting inconsistency is a prompt or schema problem. A bigger model costs more and does not target the cause.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.2-01",
+  "task": "P2.2",
+  "front": "System prompt gives inconsistent output. What is the likely diagnosis?",
+  "back": "Underspecification of scope, format or behaviour. Revise to constrain those without over-constraining legitimate variation.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.2-02",
+  "task": "P2.2",
+  "front": "Distractor smell: 'add ALWAYS and NEVER in capitals'.",
+  "back": "Blunt emphasis over-constrains and does not fix missing specification. Add the missing criteria, format and boundary instead.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.3-01",
+  "task": "P2.3",
+  "front": "Zero-shot vs few-shot: when move to few-shot?",
+  "back": "When zero-shot fails on format or ambiguous judgement. Add a few targeted examples, not many, to limit token cost.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.3-02",
+  "task": "P2.3",
+  "front": "Prompted reasoning vs native thinking?",
+  "back": "Native extended thinking suits hard multi-step reasoning. Prompted chain-of-thought is a cheaper nudge for simple tasks. Match technique to task complexity, avoid unneeded tokens. Confirm current model support.",
+  "verify": true
+ },
+ {
+  "id": "C-P2.3-03",
+  "task": "P2.3",
+  "front": "Structured output: prompt for JSON or use tool schema?",
+  "back": "Use schema-enforced output (tool use with JSON schema) when downstream code parses it. It removes syntax errors but not semantic ones.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.4-01",
+  "task": "P2.4",
+  "front": "What do you analyse in context composition?",
+  "back": "Share of tokens by component (system prompt, tools, history, retrieved docs, outputs) times call volume. Cut or cache the large, stable or irrelevant parts without losing task-relevant info.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.4-02",
+  "task": "P2.4",
+  "front": "Rough caching price points?",
+  "back": "Cache read is about 10% of base input price. 5-minute cache write about 1.25x, 1-hour write about 2x. Check current pricing.",
+  "verify": true
+ },
+ {
+  "id": "C-P2.5-01",
+  "task": "P2.5",
+  "front": "Where do cache breakpoints go?",
+  "back": "After stable content, with dynamic content last. Order: tools, system prompt, stable docs, then per-call variable text. Any change before a breakpoint invalidates the cache after it.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.5-02",
+  "task": "P2.5",
+  "front": "Default cache TTL?",
+  "back": "5 minutes, refreshed on each hit. A 1-hour option exists at higher write cost. Fits call patterns that arrive within the window. Confirm current limits.",
+  "verify": true
+ },
+ {
+  "id": "C-P2.5-03",
+  "task": "P2.5",
+  "front": "Why package stable instructions as a Skill?",
+  "back": "Modular, reusable content that loads on demand and keeps a stable prefix, so reuse and caching are maximised across calls.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.6-01",
+  "task": "P2.6",
+  "front": "Three context lifecycle tools?",
+  "back": "Context editing (clear stale tool results), memory tool (persist facts outside the window), compaction (summarise history). Pick by session length and accuracy needs.",
+  "verify": false
+ },
+ {
+  "id": "C-P2.6-02",
+  "task": "P2.6",
+  "front": "Reasoning effort: how to allocate?",
+  "back": "Raise it for hard reasoning where accuracy matters, lower it for latency-sensitive simple tasks. Effort is a cost, latency and quality dial. Confirm current parameter names.",
+  "verify": true
+ },
+ {
+  "id": "C-P3.1-01",
+  "task": "P3.1",
+  "front": "Least privilege for an agent's tools?",
+  "back": "Remove tools it does not need, scope the rest (read-only, specific paths or tables), and replace broad connections with context-efficient access patterns.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.1-02",
+  "task": "P3.1",
+  "front": "Distractor smell: 'keep all 40 MCP tools connected in case they are needed'.",
+  "back": "Inflates context and tool-selection error and widens the attack surface. Remove, scope down or load on demand.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.2-01",
+  "task": "P3.2",
+  "front": "Biggest credential risk in an agent integration?",
+  "back": "Credentials exposed to the model or committed to config. Keep secrets in the integration layer, use scoped short-lived tokens, and authorise per user.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.2-02",
+  "task": "P3.2",
+  "front": "Privilege escalation via a shared service account. Mitigation?",
+  "back": "Pass the end user's identity and enforce authorisation downstream per user, so the agent cannot do more than the caller may.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.3-01",
+  "task": "P3.3",
+  "front": "Accuracy is the binding constraint. Which change fits?",
+  "back": "Increase retrieval depth or improve retrieval quality, or step up the model tier. Relieve the binding constraint at least cost to the other.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.3-02",
+  "task": "P3.3",
+  "front": "Latency is the binding constraint. Which change fits?",
+  "back": "Caching, parallel calls, a smaller tier or fewer round trips. Raising retrieval depth would worsen latency.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.4-01",
+  "task": "P3.4",
+  "front": "A failure went undetected at scale. What was missing?",
+  "back": "Instrumentation at the right level: per-step traces, tool error rates, quality and groundedness sampling, and alerts on drift. Aggregate success counts hide step-level failure.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.4-02",
+  "task": "P3.4",
+  "front": "Distractor smell: 'add more logging of final answers only'.",
+  "back": "Final-output logs cannot show which step failed. Trace each tool call, retrieval and subagent hop.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.5-01",
+  "task": "P3.5",
+  "front": "RAG vs agentic search vs full context?",
+  "back": "Full context for small corpora that fit. RAG for large stable corpora with latency limits. Agentic search for exploratory queries where iteration pays for itself.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.5-02",
+  "task": "P3.5",
+  "front": "Contextual retrieval: what is it?",
+  "back": "Prepend chunk-specific context to each chunk before indexing, combine embeddings with keyword (BM25) search and optionally rerank. Improves retrieval quality. Confirm current figures.",
+  "verify": true
+ },
+ {
+  "id": "C-P3.6-01",
+  "task": "P3.6",
+  "front": "MCP vs direct API/CLI vs agent handoff?",
+  "back": "MCP for reusable standard tool and resource access. Direct API or CLI when low latency, tight security or simple one-off calls win. Agent handoff for delegated stateful work.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.6-02",
+  "task": "P3.6",
+  "front": "Standard integration (Jira): build or reuse?",
+  "back": "Reuse an existing community or vendor MCP server. Build custom only for team-specific workflows.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.7-01",
+  "task": "P3.7",
+  "front": "Progressive discovery: what is it?",
+  "back": "Load only a small index first (names, descriptions), then pull detail on demand. Saves tokens when tasks use a small slice of a large body of knowledge.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.7-02",
+  "task": "P3.7",
+  "front": "When does loading everything up front win?",
+  "back": "When most content is needed on every task and latency tolerance is low, so repeated lookups would cost more than a cached monolith.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.8-01",
+  "task": "P3.8",
+  "front": "Retry + side effects causes duplicate payments. Fix?",
+  "back": "Idempotency key on each side-effecting call so a retried request returns the original result. Timeouts and retry counts only reduce the race.",
+  "verify": false
+ },
+ {
+  "id": "C-P3.8-02",
+  "task": "P3.8",
+  "front": "Rate-limit errors: correct handling?",
+  "back": "Retry with exponential backoff and jitter, honour the `retry-after` header, and add fallback routing. Never retry non-idempotent calls without a key. Confirm header names.",
+  "verify": true
+ },
+ {
+  "id": "C-P3.8-03",
+  "task": "P3.8",
+  "front": "Distractor smell: 'use batch to dodge rate limits on a synchronous action'.",
+  "back": "Batch is asynchronous with no latency SLA. It does not suit blocking side-effecting actions and does nothing about duplicates.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.1-01",
+  "task": "P4.1",
+  "front": "A failure reached production. How find the eval gap?",
+  "back": "Name the metric dimension missing: accuracy, groundedness, latency, cost, safety or security. Then specify the metric and test that would have caught it pre-release.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.1-02",
+  "task": "P4.1",
+  "front": "Distractor smell: 'raise the pass threshold on the existing accuracy eval'.",
+  "back": "If the failure was on a dimension not measured (e.g. groundedness), a stricter accuracy bar will not catch it.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.2-01",
+  "task": "P4.2",
+  "front": "How do you derive an eval from a business process?",
+  "back": "Pick the part that supports the decision (model change, prompt change, release gate), set the success criterion from the business outcome, and mix test methods to cover the deployed distribution.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.2-02",
+  "task": "P4.2",
+  "front": "Distractor smell: 'evaluate on a curated clean test set'.",
+  "back": "It will not match the deployed distribution. Include real edge cases and messy inputs in proportion.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.3-01",
+  "task": "P4.3",
+  "front": "Name four LLM-judge biases.",
+  "back": "Position, verbosity, self-preference, and judge drift. Fixes: randomise order, control length, use a different judge model, re-calibrate against human labels.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.3-02",
+  "task": "P4.3",
+  "front": "Judge disagrees with human review. First step?",
+  "back": "Identify the responsible bias, then apply the matching correction. Calibrate the judge on a human-labelled set. Do not just average more judge runs.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.4-01",
+  "task": "P4.4",
+  "front": "Compare two prompts fairly. What design?",
+  "back": "Same cases for both, multiple trials per case to separate configuration effect from run-to-run variance, and a fixed metric. Single runs mislead.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.4-02",
+  "task": "P4.4",
+  "front": "Distractor smell: 'run each config once on many cases and pick the higher score'.",
+  "back": "Run-to-run variance can exceed the difference. Repeat trials per case to get an interpretable comparison.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.5-01",
+  "task": "P4.5",
+  "front": "Root cause categories from logs?",
+  "back": "Prompt failure, retrieval failure, hallucination, tool or subagent error, model mismatch. Check retrieved context first: if the answer was not in it, it is retrieval, not the model.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.5-02",
+  "task": "P4.5",
+  "front": "Answer wrong but retrieved chunks lacked the fact. Fix?",
+  "back": "Fix retrieval (chunking, contextual retrieval, depth). Changing the prompt or model will not supply missing evidence.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.6-01",
+  "task": "P4.6",
+  "front": "Where do you look first to cut cost?",
+  "back": "Telemetry: where tokens and latency concentrate and cache hit rate. Then caching, batching non-urgent work, smaller tier or trimming context, without breaching the quality floor.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.6-02",
+  "task": "P4.6",
+  "front": "Low cache hit rate. Likely cause?",
+  "back": "Dynamic content placed before the stable prefix, or calls spaced beyond the TTL. Reorder so stable content comes first.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.7-01",
+  "task": "P4.7",
+  "front": "Model deprecation date approaches. Options?",
+  "back": "Pin the version while testing, re-tune prompts, re-baseline evals on the candidate, or defer within the timeline. Run regression evals before switching.",
+  "verify": false
+ },
+ {
+  "id": "C-P4.7-02",
+  "task": "P4.7",
+  "front": "Distractor smell: 'swap in the new model, old prompts will carry over'.",
+  "back": "Behavioural drift is expected. Re-run evals and re-tune prompts before migrating.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.1-01",
+  "task": "P5.1",
+  "front": "How do you place a guardrail?",
+  "back": "On the misuse path, at the layer that can enforce it (input, tool permission, output, action gate), without blocking the legitimate use case.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.1-02",
+  "task": "P5.1",
+  "front": "Distractor smell: 'add a system prompt warning'.",
+  "back": "A prompt instruction is advisory. Misuse that matters needs a deterministic control such as permissions, validation or a gate.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.2-01",
+  "task": "P5.2",
+  "front": "Where does injection come from?",
+  "back": "Anything untrusted in context: retrieved docs, tool results, MCP responses, third-party Skills, web pages. Treat as data, never instruction.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.2-02",
+  "task": "P5.2",
+  "front": "Core controls against injection?",
+  "back": "Separate untrusted content from instructions, least-privilege tools, human gates on high-impact actions, output validation. Do not rely on 'ignore instructions in documents' alone.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.3-01",
+  "task": "P5.3",
+  "front": "How do you rank deployment risks?",
+  "back": "By exposure: attack surface, failure modes, token and quota exhaustion, dependency and supply-chain risk. Rank by likelihood times impact given the described architecture.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.3-02",
+  "task": "P5.3",
+  "front": "What is a supply-chain risk in agent systems?",
+  "back": "Third-party MCP servers, Skills or plugins that can inject instructions or exfiltrate data. Vet and pin them.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.4-01",
+  "task": "P5.4",
+  "front": "Where do human gates go?",
+  "back": "Before irreversible or high-stakes actions (immediate charge), not before every call. Reads and reversible, audited steps run ungated.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.4-02",
+  "task": "P5.4",
+  "front": "Why not a confidence threshold as the gate?",
+  "back": "Self-reported confidence is unreliable. A gate for an irreversible step must be deterministic.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.4-03",
+  "task": "P5.4",
+  "front": "Distractor smell: 'review the plan only' or 'post-execution audit only'.",
+  "back": "Plan review can diverge from execution. Post-hoc review cannot undo an irreversible charge.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.5-01",
+  "task": "P5.5",
+  "front": "ZDR vs data residency?",
+  "back": "ZDR governs how long data is retained. Residency governs where it is processed. ZDR does not satisfy a residency obligation.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.5-02",
+  "task": "P5.5",
+  "front": "Control set for a compliance obligation?",
+  "back": "Match each obligation to evidence: residency to surface, retention to ZDR config, PII to detection and redaction, audit to logging, tenancy to isolation.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.5-03",
+  "task": "P5.5",
+  "front": "Multi-tenant SaaS: key control?",
+  "back": "Tenant isolation enforced outside the model: scoped credentials, per-tenant retrieval filters and separate audit trails.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.6-01",
+  "task": "P5.6",
+  "front": "Disparate outcomes across groups. First move?",
+  "back": "Evaluate the evidence, then locate the source: data bias, prompt-framing bias or evaluation-design bias. Mitigate to match the source.",
+  "verify": false
+ },
+ {
+  "id": "C-P5.6-02",
+  "task": "P5.6",
+  "front": "Distractor smell: 'add a fairness instruction to the prompt'.",
+  "back": "Only works if the source is prompt framing. If data or eval design is the cause, the prompt change leaves it in place.",
+  "verify": false
+ },
+ {
+  "id": "C-P6.1-01",
+  "task": "P6.1",
+  "front": "Spot an unsupportable SLA commitment.",
+  "back": "Look for guarantees Claude cannot give: 100% accuracy, fixed latency on batch, deterministic outputs. Fix by clarifying requirements or changing the architecture.",
+  "verify": false
+ },
+ {
+  "id": "C-P6.1-02",
+  "task": "P6.1",
+  "front": "Distractor smell: 'agree to 99.9% accuracy and tune later'.",
+  "back": "Model behaviour is probabilistic. Commit to measurable targets on a defined eval set, with a review path for failures.",
+  "verify": false
+ },
+ {
+  "id": "C-P6.2-01",
+  "task": "P6.2",
+  "front": "What makes an ADR good?",
+  "back": "States the decision, context and constraints, options, trade-off and residual risk, without overstating certainty about model behaviour. Addresses each stakeholder constraint.",
+  "verify": false
+ },
+ {
+  "id": "C-P6.2-02",
+  "task": "P6.2",
+  "front": "ADR claims 'the model will never hallucinate here'. Problem?",
+  "back": "Overstated certainty. Revise to state mitigations, residual risk and monitoring.",
+  "verify": false
+ },
+ {
+  "id": "C-P6.3-01",
+  "task": "P6.3",
+  "front": "What does a complete handoff include?",
+  "back": "Assumptions, dependencies, runbooks (incidents, rollback), monitoring and alert thresholds, eval suite and ownership. Find the missing element that blocks operation.",
+  "verify": false
+ },
+ {
+  "id": "C-P6.3-02",
+  "task": "P6.3",
+  "front": "Handoff has code and prompts but no eval or model-deprecation plan. Gap?",
+  "back": "Operations cannot detect drift or migrate. Add the eval suite, baselines and a version and deprecation runbook.",
+  "verify": false
+ },
+ {
+  "id": "C-P7.1-01",
+  "task": "P7.1",
+  "front": "What goes in a Claude Code plugin?",
+  "back": "Skills, hooks, subagents, commands and MCP configuration, distributed through a marketplace. Plugin format details: confirm in current docs.",
+  "verify": true
+ },
+ {
+  "id": "C-P7.1-02",
+  "task": "P7.1",
+  "front": "What to enforce centrally vs leave to teams?",
+  "back": "Enforce safety-critical controls (permissions, deny lists, required hooks) via managed settings. Leave workflow preferences to teams. Unattended runs need the central controls.",
+  "verify": false
+ },
+ {
+  "id": "C-P7.2-01",
+  "task": "P7.2",
+  "front": "List the permission modes.",
+  "back": "`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`. Exact behaviours of each: confirm in docs.",
+  "verify": true
+ },
+ {
+  "id": "C-P7.2-02",
+  "task": "P7.2",
+  "front": "Headless CI: which mode and why?",
+  "back": "Use headless `-p` with explicit allowed tools and a restrictive mode. Avoid `bypassPermissions` outside sandboxed environments. Confirm flags.",
+  "verify": true
+ },
+ {
+  "id": "C-P7.3-01",
+  "task": "P7.3",
+  "front": "Who owns AI-generated code?",
+  "back": "The human author and reviewer. Control: required human review, tests and CI gates before merge, with the engineer accountable for the merged change.",
+  "verify": false
+ },
+ {
+  "id": "C-P7.3-02",
+  "task": "P7.3",
+  "front": "Distractor smell: 'the AI reviewer approves its own code'.",
+  "back": "Self-review lacks independence. Preserve human ownership: a human reviews and approves what ships.",
+  "verify": false
+ }
+]

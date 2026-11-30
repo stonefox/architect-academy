@@ -1,0 +1,7 @@
+loaded-1: ./CLAUDE.md (project)
+loaded-2: ./CLAUDE.local.md (project local)
+loaded-3: ~/.claude/CLAUDE.md (user)
+shared-with-team: ./CLAUDE.md
+personal-this-project-only: ./CLAUDE.local.md
+personal-all-projects: ~/.claude/CLAUDE.md
+missing-rules-cause: user level

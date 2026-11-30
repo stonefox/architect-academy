@@ -1,0 +1,14 @@
+{
+  "id": "py6",
+  "num": 6,
+  "title": "The Coordinator",
+  "tasks": [
+    "F1.2",
+    "F1.3",
+    "F5.6"
+  ],
+  "xp": 200,
+  "minutes": 30,
+  "summary": "Run parallel research subagents with explicit context, and merge their findings without losing sources or hiding conflicts and gaps.",
+  "track": "F"
+}

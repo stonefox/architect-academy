@@ -1,0 +1,1 @@
+{"id": "py2", "num": 2, "title": "Gatekeeper", "tasks": ["F1.4", "F1.5"], "xp": 200, "minutes": 30, "summary": "Write pre- and post-tool-use hooks: verify identity first, cap refunds with a human handoff, normalise messy tool data."}

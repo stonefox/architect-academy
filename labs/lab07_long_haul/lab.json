@@ -1,0 +1,13 @@
+{
+  "id": "py7",
+  "num": 7,
+  "title": "Long Haul",
+  "tasks": [
+    "F5.1",
+    "F5.4"
+  ],
+  "xp": 200,
+  "minutes": 30,
+  "summary": "Keep a long support session accurate: case-facts block, trimmed tool output, prompt layout, scratchpad and crash-recovery manifest.",
+  "track": "F"
+}

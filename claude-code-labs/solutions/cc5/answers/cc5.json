@@ -1,0 +1,6 @@
+{"type": "result", "subtype": "success", "is_error": false, "result": "", "note": "reference fixture, not a real run",
+ "structured_output": {"findings": [
+  {"file": "src/api/parcelTotals.ts", "line": 5, "severity": "high", "issue": "Loop uses <= so the last iteration reads parcels[length] and throws", "suggestion": "Use i < parcels.length"},
+  {"file": "src/api/parcelTotals.ts", "line": 15, "severity": "critical", "issue": "SQL built by string concatenation allows injection", "suggestion": "Use a parameterised query"},
+  {"file": "src/api/parcelTotals.ts", "line": 11, "severity": "medium", "issue": "Division by zero on an empty list", "suggestion": "Return 0 when the list is empty"}
+]}}

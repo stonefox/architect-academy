@@ -1,0 +1,1446 @@
+[
+  {
+    "id": "F1.1-01",
+    "track": "F",
+    "task": "F1.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Your support agent sends a request to Claude and the response comes back with `stop_reason` set to `\"tool_use\"`. What should the agentic loop do next?",
+    "options": [
+      {
+        "t": "Return the response text to the customer, because Claude has produced its answer for this turn.",
+        "why": "\"tool_use\" means Claude is asking for a tool to be run, not that it has finished. Returning early abandons the task."
+      },
+      {
+        "t": "Treat the response as an error and retry the same request with a higher `max_tokens` value.",
+        "why": "\"tool_use\" is a normal, expected stop reason. Token limits are signalled by a different stop reason."
+      },
+      {
+        "t": "Execute the requested tool call(s), append the results to the conversation, and send another request to Claude.",
+        "why": "The loop continues because Claude is waiting for tool output before it can finish the task."
+      },
+      {
+        "t": "Resend the identical request unchanged so Claude can decide again whether it needs the tool.",
+        "why": "Without the tool result in history, Claude has no new information and will request the same tool call again."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Continue while `stop_reason` is `\"tool_use\"`: run the tools, return the results, call Claude again. Stop when it is `\"end_turn\"`.",
+    "pro": "At Professional level the same loop sits inside larger orchestration designs where stop conditions also include budgets and human checkpoints.",
+    "verify": false,
+    "source": "F guide 1.1"
+  },
+  {
+    "id": "F1.1-02",
+    "track": "F",
+    "task": "F1.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Customers report that the support agent sometimes replies with only \"Let me look up your order for you.\" and then stops. The loop below is in production. What is the root cause?",
+    "artifact": {
+      "lang": "python",
+      "title": "agent_loop.py",
+      "code": "messages = [{\"role\": \"user\", \"content\": user_request}]\nwhile True:\n    resp = client.messages.create(\n        model=MODEL, max_tokens=2048, tools=TOOLS, messages=messages\n    )\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n\n    texts = [b.text for b in resp.content if b.type == \"text\"]\n    if texts:\n        return texts[0]\n\n    results = []\n    for block in resp.content:\n        if block.type == \"tool_use\":\n            out = run_tool(block.name, block.input)\n            results.append({\"type\": \"tool_result\",\n                            \"tool_use_id\": block.id,\n                            \"content\": out})\n    messages.append({\"role\": \"user\", \"content\": results})"
+    },
+    "options": [
+      {
+        "t": "The loop exits on the first text block, but Claude often emits text alongside a `tool_use` block, so the tool never runs.",
+        "why": "Termination must key off `stop_reason == \"end_turn\"`. Text content is not a completion signal because Claude narrates before calling tools."
+      },
+      {
+        "t": "`run_tool` is returning results too slowly, so Claude gives up waiting for the tool output and emits a short holding message to the customer instead.",
+        "why": "Claude does not time out waiting for tools. The loop never even reaches `run_tool` on these turns."
+      },
+      {
+        "t": "The `tool_result` blocks are placed in an assistant message, so Claude cannot read them.",
+        "why": "Results are correctly placed in a user message. The failure happens before any tool executes."
+      },
+      {
+        "t": "`max_tokens` is too low, so Claude truncates its answer after the first sentence.",
+        "why": "A truncated response would carry a different `stop_reason`, and the loop would not be returning a clean narration plus a pending tool call."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Never use the presence of text as a completion check. Use `stop_reason`: `\"tool_use\"` means keep going, `\"end_turn\"` means done.",
+    "verify": false,
+    "source": "F guide 1.1"
+  },
+  {
+    "id": "F1.1-03",
+    "track": "F",
+    "task": "F1.1",
+    "scenario": "S4",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "Put the steps of one pass through an agentic loop in the order they happen.",
+    "items": [
+      "Send the conversation history and tool definitions to Claude",
+      "Inspect `stop_reason` on the response",
+      "If it is `\"tool_use\"`, execute each tool Claude requested",
+      "Append the assistant turn, then a user message holding the `tool_result` blocks, to the history",
+      "Send the updated history back to Claude and repeat until `stop_reason` is `\"end_turn\"`"
+    ],
+    "explain": "Each iteration is request, inspect stop_reason, run tools, append results, request again. The model sees new information only because results are appended to history.",
+    "verify": false,
+    "source": "F guide 1.1"
+  },
+  {
+    "id": "F1.1-04",
+    "track": "F",
+    "task": "F1.1",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "After a refactor, the agent repeats the same `lookup_order` call and the next API request is rejected because a `tool_use` block has no matching result. The tool-handling code is below. What is the fix?",
+    "artifact": {
+      "lang": "python",
+      "title": "tool_step.py",
+      "code": "for block in resp.content:\n    if block.type == \"tool_use\":\n        out = run_tool(block.name, block.input)\n        messages.append({\n            \"role\": \"user\",\n            \"content\": f\"Result of {block.name}: {out}\",\n        })"
+    },
+    "options": [
+      {
+        "t": "Add a system prompt line telling Claude that tool output arrives as ordinary user messages.",
+        "why": "The problem is protocol structure, not model understanding. A prompt cannot satisfy the API's requirement for matching `tool_result` blocks."
+      },
+      {
+        "t": "Append a user message whose content is a list of `tool_result` blocks, each carrying the matching `tool_use_id`.",
+        "why": "Tool results go back as `tool_result` blocks tied to the originating `tool_use` ID. Plain text cannot be matched to the request."
+      },
+      {
+        "t": "Append the tool output as an assistant message so it counts as part of Claude's own reasoning on the next turn of the loop.",
+        "why": "Results are supplied to the model, not spoken by it. Putting them in the assistant role also breaks the required user/assistant alternation."
+      },
+      {
+        "t": "Wrap `run_tool` in a retry so the lookup succeeds before the next request is sent.",
+        "why": "The tool is already succeeding. Retrying does not change how its result is returned to the conversation."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Return tool output as `tool_result` blocks (with `tool_use_id`) inside a user message so Claude can reason about it on the next iteration.",
+    "verify": false,
+    "source": "F guide 1.1"
+  },
+  {
+    "id": "F1.1-05",
+    "track": "F",
+    "task": "F1.1",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A developer-productivity agent explores unfamiliar repos. On large repos it sometimes ends with a last message that is a pending tool request and no summary. Here is the loop. What is the most effective change?",
+    "artifact": {
+      "lang": "python",
+      "title": "explore_loop.py",
+      "code": "for _ in range(6):\n    resp = client.messages.create(\n        model=MODEL, max_tokens=2048, tools=TOOLS, messages=messages\n    )\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n    if resp.stop_reason == \"end_turn\":\n        break\n    messages.append({\"role\": \"user\", \"content\": run_tools(resp)})\n\nreturn final_text(messages)"
+    },
+    "options": [
+      {
+        "t": "Raise the cap from 6 to 100 so that no realistic task ever reaches it, then keep the loop as is.",
+        "why": "This keeps the cap as the de facto stopping rule and still returns silently when exceeded. It only moves the failure to larger repos."
+      },
+      {
+        "t": "Tell Claude in the system prompt to always finish within six tool calls, whatever the repo size.",
+        "why": "Prompt guidance is probabilistic and cannot bound exploration of repos of unknown size. Complex tasks would be cut short by design."
+      },
+      {
+        "t": "End the loop once the model emits a message containing the word \"summary\".",
+        "why": "Parsing natural-language signals is brittle. Claude may use or omit the word at any point, ending the loop early or never."
+      },
+      {
+        "t": "Loop while `stop_reason` is `\"tool_use\"`; keep the cap only as a safety net that raises or escalates.",
+        "why": "Completion should come from Claude's `end_turn`. A cap is a guard against runaways and should surface a failure rather than silently return partial work."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Do not make an iteration cap the primary stopping mechanism. Let `stop_reason` drive termination and treat the cap as a guardrail that fails loudly.",
+    "verify": false,
+    "source": "F guide 1.1"
+  },
+  {
+    "id": "F1.1-06",
+    "track": "F",
+    "task": "F1.1",
+    "scenario": "S4",
+    "type": "multi",
+    "difficulty": 2,
+    "stem": "Which TWO designs are anti-patterns for deciding when an agentic loop should stop? Select TWO.",
+    "options": [
+      {
+        "t": "Continuing the loop while `stop_reason` is `\"tool_use\"`, so pending tool calls always get executed.",
+        "why": "This is the standard continuation condition."
+      },
+      {
+        "t": "Ending the loop when the reply text contains a phrase such as \"all done\" or \"task complete\".",
+        "why": "Natural-language parsing is unreliable: phrasing varies and Claude can say it mid-task. Use `stop_reason`."
+      },
+      {
+        "t": "Terminating the loop when `stop_reason` is `\"end_turn\"`, which signals the model has finished its turn.",
+        "why": "This is the standard completion signal from the model."
+      },
+      {
+        "t": "Using a fixed maximum of 10 iterations as the main way the loop ends.",
+        "why": "An arbitrary cap truncates legitimate long tasks and lets short ones run to the limit. It belongs only as a safety net."
+      },
+      {
+        "t": "Appending each tool result to the history before the next request so Claude can reason about it.",
+        "why": "Required so Claude can reason about the result. This is correct behaviour."
+      }
+    ],
+    "answer": [
+      1,
+      3
+    ],
+    "explain": "Stop on `end_turn`, continue on `tool_use`. Do not infer completion from text, phrases or iteration counts.",
+    "verify": false,
+    "source": "F guide 1.1"
+  },
+  {
+    "id": "F1.2-01",
+    "track": "F",
+    "task": "F1.2",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "To cut latency, a colleague proposes letting the web-search subagent send its results straight to the synthesis subagent rather than back through the coordinator. Which is the strongest argument for keeping hub-and-spoke routing?",
+    "options": [
+      {
+        "t": "Subagents are technically unable to receive any input other than from a coordinator.",
+        "why": "Subagents can receive whatever the prompt contains. The reason for the hub is control and visibility, not a hard restriction."
+      },
+      {
+        "t": "Direct hand-offs would let the synthesis subagent inherit the search subagent's full conversation history, so it could cite sources without the coordinator relaying them.",
+        "why": "Subagents do not inherit another agent's history, and peer-to-peer routing would not change that. Anything the synthesis agent needs must still be passed in its prompt."
+      },
+      {
+        "t": "The coordinator stays the single point for observability, consistent error handling and control over what each subagent receives.",
+        "why": "Routing everything through the coordinator is the pattern's purpose: you can log, retry, filter and redirect without each subagent needing to know about its peers."
+      },
+      {
+        "t": "Each extra hop through the coordinator improves search quality by letting it re-run the query.",
+        "why": "Hops add latency and do nothing for search quality unless the coordinator chooses to act. The benefit is control, not accuracy."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "In hub-and-spoke, the coordinator manages all inter-subagent communication, error handling and information routing.",
+    "verify": false,
+    "source": "F guide 1.2"
+  },
+  {
+    "id": "F1.2-02",
+    "track": "F",
+    "task": "F1.2",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The coordinator delegates final write-up with the call below. The report subagent replies with generic text that mentions none of the research. What is the root cause?",
+    "artifact": {
+      "lang": "json",
+      "title": "task_call.json",
+      "code": "{\n  \"tool\": \"Task\",\n  \"subagent_type\": \"report_writer\",\n  \"description\": \"Write report\",\n  \"prompt\": \"Write the final report section using everything we found earlier about EU battery regulation.\"\n}"
+    },
+    "options": [
+      {
+        "t": "The report subagent's context window is too small to hold the coordinator's conversation.",
+        "why": "It never receives that conversation. A larger window would not change what is passed in."
+      },
+      {
+        "t": "Subagents have isolated context and do not inherit the coordinator's history, so the prompt must carry the findings explicitly.",
+        "why": "The report subagent cannot see earlier turns. Anything it needs must be placed in the Task prompt."
+      },
+      {
+        "t": "The coordinator should set `allowedTools` to include `Read` so the subagent can fetch the earlier turns from the session transcript on disk.",
+        "why": "Tools cannot read the coordinator's conversation. Its history is not stored anywhere a subagent can open."
+      },
+      {
+        "t": "The report subagent keeps memory from the earlier subagent runs but is failing to retrieve it.",
+        "why": "Subagents do not share memory between invocations. There is no stored research to retrieve."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Subagents start with only their own prompt. The coordinator must include the context they need.",
+    "verify": false,
+    "source": "F guide 1.2"
+  },
+  {
+    "id": "F1.2-03",
+    "track": "F",
+    "task": "F1.2",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Logs for a simple factual query are below. Latency and cost are far higher than users expect for this kind of question. What design change addresses the cause?",
+    "artifact": {
+      "lang": "text",
+      "title": "coordinator.log",
+      "code": "query=\"What year was Basel III finalised?\"\nplan: web_search -> doc_analysis -> synthesis -> report\nspawn web_search      done 14.2s  (1 relevant result)\nspawn doc_analysis    done  9.8s  (no documents attached)\nspawn synthesis       done 11.0s\nspawn report          done  8.5s\ntotal 43.5s  tokens 61,204"
+    },
+    "options": [
+      {
+        "t": "Have the coordinator assess query complexity and invoke only the subagents that query needs.",
+        "why": "Dynamic selection by query requirements avoids spending four subagent runs on a one-fact lookup."
+      },
+      {
+        "t": "Cache every subagent output for 24 hours so that repeated queries become cheaper to serve.",
+        "why": "The cost comes from always running the full pipeline on every query, including ones needing a single search. Caching leaves that unchanged."
+      },
+      {
+        "t": "Run all four subagents in parallel so the total time equals the slowest single subagent.",
+        "why": "The stages depend on each other, and parallelising still pays for work this query does not need."
+      },
+      {
+        "t": "Shorten each subagent's system prompt to reduce tokens per run.",
+        "why": "Prompt trimming gives a marginal saving and leaves three unnecessary subagent runs intact."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Coordinators should analyse the query and select subagents dynamically rather than always routing through the whole pipeline.",
+    "verify": false,
+    "source": "F guide 1.2"
+  },
+  {
+    "id": "F1.2-04",
+    "track": "F",
+    "task": "F1.2",
+    "scenario": "S3",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "Put the coordinator's iterative refinement loop in order.",
+    "items": [
+      "Delegate search and analysis to subagents, each with a distinct subtopic",
+      "Pass their structured findings to the synthesis subagent",
+      "Evaluate the synthesis output for coverage gaps",
+      "Re-delegate targeted queries for the gaps to search and analysis subagents",
+      "Re-invoke synthesis with the combined findings, repeating until coverage is sufficient"
+    ],
+    "explain": "The coordinator checks the synthesis for gaps, sends targeted follow-up work to search and analysis, then re-runs synthesis until coverage is sufficient.",
+    "verify": false,
+    "source": "F guide 1.2"
+  },
+  {
+    "id": "F1.2-05",
+    "track": "F",
+    "task": "F1.2",
+    "scenario": "S3",
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "Who owns each responsibility in the research system?",
+    "buckets": [
+      "Coordinator",
+      "Subagent"
+    ],
+    "items": [
+      {
+        "t": "Deciding which subagents to invoke for a given query",
+        "b": 0,
+        "why": "Selection based on query complexity is a coordinator job."
+      },
+      {
+        "t": "Retrying a web request that timed out",
+        "b": 1,
+        "why": "Transient failures should be recovered locally in the subagent, which escalates only what it cannot fix."
+      },
+      {
+        "t": "Judging whether the synthesis has coverage gaps",
+        "b": 0,
+        "why": "Evaluating aggregated output and re-delegating is coordinator work."
+      },
+      {
+        "t": "Running searches within its assigned subtopic",
+        "b": 1,
+        "why": "Subagents execute narrow, delegated tasks within the scope they were given."
+      },
+      {
+        "t": "Routing a failed subagent's partial results into a recovery decision",
+        "b": 0,
+        "why": "Error information flows to the coordinator, which decides how to recover."
+      },
+      {
+        "t": "Returning claims with source URLs and dates attached",
+        "b": 1,
+        "why": "Subagents produce structured output with metadata so downstream agents can preserve attribution."
+      }
+    ],
+    "explain": "The coordinator decomposes, delegates, aggregates and routes. Subagents do focused work and recover locally from transient problems.",
+    "verify": false,
+    "source": "F guide 1.2"
+  },
+  {
+    "id": "F1.2-06",
+    "track": "F",
+    "task": "F1.2",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Two web-search subagents were launched for \"AI in healthcare\" and report that about 60% of the URLs they returned are identical. What is the most effective fix?",
+    "artifact": {
+      "lang": "text",
+      "title": "task_prompts.txt",
+      "code": "Task #1 (web_search): Research AI in healthcare. Return the best sources.\nTask #2 (web_search): Research AI in healthcare. Return the best sources."
+    },
+    "options": [
+      {
+        "t": "Add a deduplication step in the synthesis subagent and keep the assignments as they are.",
+        "why": "This hides the symptom while still paying for duplicate searches and leaving the coverage unchanged."
+      },
+      {
+        "t": "Increase the search results per query so each subagent returns more unique URLs.",
+        "why": "Both subagents run the same query, so more results will overlap just as much."
+      },
+      {
+        "t": "Let the two subagents exchange URLs directly so each can skip what the other found.",
+        "why": "This bypasses the coordinator, loses observability and adds coupling. Partitioning up front is simpler."
+      },
+      {
+        "t": "Partition the scope in the coordinator, giving each subagent a distinct subtopic or source type.",
+        "why": "Overlap comes from near-identical assignments. Distinct subtopics or source types remove duplication at source."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "The coordinator should partition research scope across subagents to minimise duplication.",
+    "verify": false,
+    "source": "F guide 1.2"
+  },
+  {
+    "id": "F1.3-01",
+    "track": "F",
+    "task": "F1.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "With the configuration below, the coordinator researches topics itself with its own tools and never delegates to subagents. What is the cause?",
+    "artifact": {
+      "lang": "python",
+      "title": "options.py",
+      "code": "options = ClaudeAgentOptions(\n    allowed_tools=[\"Read\", \"WebSearch\"],\n    agents={\n        \"doc_analyst\": AgentDefinition(\n            description=\"Analyses uploaded PDFs and reports\",\n            prompt=\"Extract claims with page numbers.\",\n            tools=[\"Read\"],\n        ),\n        \"synthesiser\": AgentDefinition(\n            description=\"Combines findings into a draft\",\n            prompt=\"Merge findings, keep citations.\",\n            tools=[],\n        ),\n    },\n)"
+    },
+    "options": [
+      {
+        "t": "`allowedTools` does not include `\"Task\"`, which the coordinator needs to spawn subagents.",
+        "why": "The Task tool is how subagents are invoked, so it must appear in the coordinator's `allowedTools`."
+      },
+      {
+        "t": "The `AgentDefinition` descriptions are too long, so the coordinator ignores them.",
+        "why": "Description length is not what blocks delegation. Without Task the coordinator has no way to call any subagent."
+      },
+      {
+        "t": "`WebSearch` is listed on the coordinator, which makes the SDK disable all subagents.",
+        "why": "Listing a tool on the coordinator does not disable subagents. It only gives the coordinator an alternative it may use."
+      },
+      {
+        "t": "Subagents must be declared in `CLAUDE.md` rather than in the options object.",
+        "why": "`AgentDefinition` objects supplied in the options are valid. The missing piece is Task access."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "A coordinator can only spawn subagents if `allowedTools` includes `\"Task\"`.",
+    "verify": false,
+    "source": "F guide 1.3"
+  },
+  {
+    "id": "F1.3-02",
+    "track": "F",
+    "task": "F1.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The coordinator researches three subtopics. The trace shows one Task call per turn, so the three searches run one after another. What change gets them running in parallel?",
+    "artifact": {
+      "lang": "text",
+      "title": "trace.log",
+      "code": "turn 1  coordinator -> Task(web_search, \"EU rules\")        ... 12s\nturn 2  coordinator -> Task(web_search, \"US rules\")        ... 11s\nturn 3  coordinator -> Task(web_search, \"APAC rules\")      ... 13s\nturn 4  coordinator -> Task(synthesiser)                   ...  9s\ntotal 45s"
+    },
+    "options": [
+      {
+        "t": "Increase `max_tokens` so the coordinator can plan all three subtopics in one turn.",
+        "why": "Planning length is not the issue. Each Task call is simply issued in a separate turn."
+      },
+      {
+        "t": "Have the coordinator emit all three Task tool calls in a single response.",
+        "why": "Parallel subagents come from multiple Task calls in one coordinator response, not from calls spread across turns."
+      },
+      {
+        "t": "Run three separate coordinator sessions, one per subtopic, and merge the output by hand.",
+        "why": "This removes the coordinator's aggregation and gap-checking roles for no benefit."
+      },
+      {
+        "t": "Fork the coordinator session three times with `fork_session`.",
+        "why": "Forks branch a conversation to explore alternatives. They are not the mechanism for launching parallel subagents."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "To spawn subagents in parallel, emit multiple Task calls in one response.",
+    "verify": false,
+    "source": "F guide 1.3"
+  },
+  {
+    "id": "F1.3-03",
+    "track": "F",
+    "task": "F1.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Final reports are well written but cite almost nothing, and where sources appear they are often wrong. The coordinator passes research to synthesis as the text below. What change best preserves attribution?",
+    "artifact": {
+      "lang": "text",
+      "title": "synthesis_prompt.txt",
+      "code": "Research notes:\nSolid-state batteries could cut costs by around 30% by 2030. Several\nanalysts disagree. One report from last year says grid storage demand\nwill triple. A university paper also found cathode supply is limited.\n\nWrite the report section."
+    },
+    "options": [
+      {
+        "t": "Tell the synthesis subagent in its prompt to \"cite sources carefully and never invent references\".",
+        "why": "The sources are already stripped out of the input, so no instruction can restore them."
+      },
+      {
+        "t": "Ask the search subagent to return longer prose summaries so that more of the context survives.",
+        "why": "Longer prose does not give the synthesis agent structured source data, and attribution is still blended into the text."
+      },
+      {
+        "t": "Pass structured records that keep each claim separate from its metadata (source URL, document name, page).",
+        "why": "Keeping content and metadata in separate fields lets the synthesis agent carry claim-source mappings through intact."
+      },
+      {
+        "t": "Give the synthesis subagent WebSearch so it can look the sources up again.",
+        "why": "This duplicates earlier work, loosens tool scope, and may return different sources than the ones the claims came from."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Use structured formats that separate content from metadata when passing context between agents, so attribution survives.",
+    "verify": false,
+    "source": "F guide 1.3"
+  },
+  {
+    "id": "F1.3-04",
+    "track": "F",
+    "task": "F1.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "The document-analysis subagent summarised 12 papers earlier in the session. The coordinator later calls it again with: \"Now compare the new paper against those 12.\" The subagent says it has no papers to compare against. Why?",
+    "options": [
+      {
+        "t": "The subagent's context window filled up during the first run and the earlier summaries were dropped.",
+        "why": "Nothing carried over to begin with. This is not context overflow."
+      },
+      {
+        "t": "Subagents do not share memory between invocations, so the prior summaries must be included in the new prompt.",
+        "why": "Each Task invocation starts fresh. The coordinator has to pass earlier outputs explicitly."
+      },
+      {
+        "t": "The coordinator should have called the subagent with the same `description` so it would be recognised.",
+        "why": "Descriptions help the coordinator pick a subagent. They do not restore prior state."
+      },
+      {
+        "t": "Document-analysis subagents need `Write` so they can save summaries between runs.",
+        "why": "Writing files could be a design choice, but the coordinator would still need to pass the file contents or paths in the prompt. It is not automatic memory."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Subagent context is isolated. It does not carry over between invocations, so include what it needs in each prompt.",
+    "verify": false,
+    "source": "F guide 1.3"
+  },
+  {
+    "id": "F1.3-05",
+    "track": "F",
+    "task": "F1.3",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The coordinator keeps sending claim-verification work to the web-search subagent and never to the fact-checker subagent. Both definitions are shown. What is the most proportionate fix?",
+    "artifact": {
+      "lang": "python",
+      "title": "agents.py",
+      "code": "agents = {\n    \"web_searcher\": AgentDefinition(\n        description=\"Searches the web for sources on a topic\",\n        prompt=\"Search and return results with URLs.\",\n        tools=[\"WebSearch\"],\n    ),\n    \"fact_checker\": AgentDefinition(\n        description=\"Helps with research\",\n        prompt=\"Verify individual claims against sources.\",\n        tools=[\"WebSearch\", \"Read\"],\n    ),\n}"
+    },
+    "options": [
+      {
+        "t": "Remove the web-search subagent so only the fact-checker remains.",
+        "why": "This removes needed capability. The cause is a vague description, not too many subagents."
+      },
+      {
+        "t": "Add a classifier model that pre-selects the subagent before the coordinator runs, so selection no longer depends on description wording.",
+        "why": "A routing layer is over-engineering when a clearer description is the first thing to try."
+      },
+      {
+        "t": "Add `\"Task\"` to the fact-checker's tools so it can call the other subagent.",
+        "why": "The coordinator is not failing for lack of Task access, and giving a subagent Task changes the architecture without addressing selection."
+      },
+      {
+        "t": "Rewrite the fact-checker's `description` to state what it handles and when to use it instead of the searcher.",
+        "why": "The coordinator chooses subagents using their descriptions. A vague one like \"Helps with research\" gives it nothing to distinguish them."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "AgentDefinition descriptions drive which subagent gets invoked. Make them specific and differentiated.",
+    "verify": false,
+    "source": "F guide 1.3"
+  },
+  {
+    "id": "F1.3-06",
+    "track": "F",
+    "task": "F1.3",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "An engineer has spent 40 minutes having the agent analyse an auth module and now wants to try two refactoring approaches without redoing the analysis or letting one approach influence the other. What should they do?",
+    "options": [
+      {
+        "t": "Use `fork_session` to branch two independent sessions from the shared analysis and pursue one approach in each.",
+        "why": "Fork-based sessions share the analysed baseline then diverge independently, which is exactly the need."
+      },
+      {
+        "t": "Start two fresh sessions and re-run the analysis in each.",
+        "why": "This wastes the 40 minutes of analysis and the two analyses may differ."
+      },
+      {
+        "t": "Try approach A in the current session, then revert its edits and ask for approach B in the same conversation, reusing the analysis.",
+        "why": "Approach A's discussion and reasoning would still sit in context and bias approach B, even with the edits reverted."
+      },
+      {
+        "t": "Spawn two subagents and expect them to share the analysis automatically.",
+        "why": "Subagents do not inherit the parent's context, so they would start without the baseline unless it is passed in."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "`fork_session` creates independent branches from a shared baseline for exploring divergent approaches.",
+    "verify": false,
+    "source": "F guide 1.3"
+  },
+  {
+    "id": "F1.4-01",
+    "track": "F",
+    "task": "F1.4",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Identity verification must always happen before `process_refund` runs, and an occasional skip is unacceptable because refunds are financial. Which approach delivers a guarantee?",
+    "options": [
+      {
+        "t": "A system prompt rule stating verification is mandatory before any refund, written in capitals and repeated in the tool description.",
+        "why": "Emphasis does not make an instruction deterministic. The model can still skip the step."
+      },
+      {
+        "t": "Few-shot examples in which the agent always verifies first.",
+        "why": "Examples raise the likelihood of correct behaviour but still cannot guarantee it."
+      },
+      {
+        "t": "A programmatic prerequisite that blocks `process_refund` until `get_customer` returns a verified customer ID.",
+        "why": "Code-level gates give deterministic compliance. Prompt instructions always have a non-zero failure rate."
+      },
+      {
+        "t": "Switching to a larger model that follows instructions more reliably.",
+        "why": "A better model may skip less often, but any non-zero rate is unacceptable for financial operations."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "When ordering must be guaranteed, enforce it in code (hooks or prerequisite gates). Prompts are probabilistic.",
+    "verify": false,
+    "source": "F guide 1.4"
+  },
+  {
+    "id": "F1.4-02",
+    "track": "F",
+    "task": "F1.4",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A prerequisite gate is meant to block `process_refund` until the customer is verified. Yet a refund was processed for the wrong account after `get_customer` returned multiple matches. What is the flaw?",
+    "artifact": {
+      "lang": "python",
+      "title": "gate.py",
+      "code": "def pre_tool(name, args, session):\n    if name == \"get_customer\":\n        session.customer_called = True\n        return allow()\n    if name == \"process_refund\" and not session.customer_called:\n        return deny(\"Call get_customer first\")\n    return allow()"
+    },
+    "options": [
+      {
+        "t": "The gate runs before the model has chosen a tool, so it cannot see the call.",
+        "why": "The code shows the gate inspecting the tool name and arguments, so it does see the call."
+      },
+      {
+        "t": "The gate sets its flag when `get_customer` is called, not when it returns one verified customer ID matching the refund's account.",
+        "why": "A gate must check the outcome of the prerequisite, ideally matching the ID being acted on, not just that the tool was invoked."
+      },
+      {
+        "t": "The prompt does not tell the model that the gate exists.",
+        "why": "Gates work independent of what the model knows. Telling it about the gate does not fix the flag logic."
+      },
+      {
+        "t": "`process_refund` should be exposed through a different MCP server so the gate cannot be bypassed by the model calling the tool directly.",
+        "why": "The gate already intercepts the call. Moving servers does not fix a gate that checks the wrong condition."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Programmatic gates should validate that the prerequisite succeeded and applies to the same entity, not merely that it ran.",
+    "verify": false,
+    "source": "F guide 1.4"
+  },
+  {
+    "id": "F1.4-03",
+    "track": "F",
+    "task": "F1.4",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "The agent must hand a case to a human who cannot see the conversation transcript. Which handoff best lets the human resolve it without re-asking the customer?",
+    "options": [
+      {
+        "t": "The full raw transcript, with a note that the customer is waiting.",
+        "why": "The human lacks transcript access and would have to find the facts in a long conversation. The structured summary is the handoff."
+      },
+      {
+        "t": "A one-line note: \"Customer upset, please help.\"",
+        "why": "This loses the details needed to act and forces the human to start over."
+      },
+      {
+        "t": "The agent's confidence score and sentiment rating for the conversation, plus the number of turns so far.",
+        "why": "Self-reported confidence, sentiment and turn counts are unreliable proxies and contain none of the case facts."
+      },
+      {
+        "t": "A structured summary with customer ID, root cause, refund amount and recommended action.",
+        "why": "Humans without the transcript need the specific facts and a recommendation, compactly delivered."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "Escalation handoffs should compile customer details, root cause analysis and a recommended action.",
+    "verify": false,
+    "source": "F guide 1.4"
+  },
+  {
+    "id": "F1.4-04",
+    "track": "F",
+    "task": "F1.4",
+    "scenario": "S1",
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "Which requirements need programmatic enforcement, and which are fine as prompt guidance?",
+    "buckets": [
+      "Programmatic enforcement (hook or gate)",
+      "Prompt guidance"
+    ],
+    "items": [
+      {
+        "t": "No refund processed before the customer is verified",
+        "b": 0,
+        "why": "Skipping verification has financial consequences, so it needs a deterministic gate."
+      },
+      {
+        "t": "Refunds above $500 must be routed to a human",
+        "b": 0,
+        "why": "A hard business limit should be enforced in a hook, not left to model compliance."
+      },
+      {
+        "t": "Use a warm, concise tone in replies",
+        "b": 1,
+        "why": "Tone is a soft preference where small variation is acceptable."
+      },
+      {
+        "t": "Acknowledge frustration before offering a resolution",
+        "b": 1,
+        "why": "A style guideline that works well as prompt instruction."
+      },
+      {
+        "t": "Never call `lookup_order` using only a customer's stated name",
+        "b": 0,
+        "why": "This guards against misidentified accounts and should be a blocked call, not a request."
+      },
+      {
+        "t": "Offer one follow-up suggestion at the end of each reply",
+        "b": 1,
+        "why": "Optional behaviour with low stakes if skipped occasionally."
+      }
+    ],
+    "explain": "Use code for rules where a single failure is costly. Use prompts for style and judgement.",
+    "verify": false,
+    "source": "F guide 1.4"
+  },
+  {
+    "id": "F1.4-05",
+    "track": "F",
+    "task": "F1.4",
+    "scenario": "S1",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "A customer's single message raises a billing dispute and an address change. Put the agent's handling in order.",
+    "items": [
+      "Verify the customer with `get_customer` before any other operation",
+      "Split the message into distinct items: the dispute and the address change",
+      "Investigate each item in parallel using the shared customer context",
+      "Resolve each item, or escalate with a structured handoff where policy requires",
+      "Combine the outcomes into one unified reply to the customer"
+    ],
+    "explain": "Verify first, decompose the multi-concern request, investigate items in parallel with shared context, then synthesise one resolution.",
+    "verify": false,
+    "source": "F guide 1.4"
+  },
+  {
+    "id": "F1.4-06",
+    "track": "F",
+    "task": "F1.4",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "The coordinator prompt below produces good reports on mainstream topics but fails on niche ones: subagents run the fixed steps even when irrelevant. What is the best revision?",
+    "artifact": {
+      "lang": "text",
+      "title": "coordinator_prompt.txt",
+      "code": "Follow these steps exactly:\n1. Run exactly 3 web searches on the topic.\n2. Analyse the top 2 PDF results.\n3. Write 5 bullet points.\n4. Add a conclusion of 2 sentences.\nDo not deviate."
+    },
+    "options": [
+      {
+        "t": "Specify research goals and quality criteria and let subagents choose how to meet them.",
+        "why": "Goal-and-criteria prompts allow subagents to adapt, whereas step-by-step procedures force them down the same path regardless of topic."
+      },
+      {
+        "t": "Add more numbered steps covering niche-topic cases.",
+        "why": "Longer scripts still cannot anticipate every topic and make the coordinator more rigid."
+      },
+      {
+        "t": "Keep the steps and add a rule for subagents to skip any step they consider irrelevant.",
+        "why": "This is weaker than stating the goals, and leaves behaviour dependent on a procedure that is wrong for the task."
+      },
+      {
+        "t": "Replace the prompt with a code-level decision tree that picks steps by topic keyword and research type.",
+        "why": "Keyword routing is brittle and over-engineered. Goal-based prompting is the proportionate fix."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Coordinator prompts should state goals and quality criteria rather than procedural steps, enabling subagent adaptability.",
+    "verify": false,
+    "source": "F guide 1.4"
+  },
+  {
+    "id": "F1.5-01",
+    "track": "F",
+    "task": "F1.5",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "Which hook pattern lets you transform a tool's output after it runs but before Claude processes it?",
+    "options": [
+      {
+        "t": "A PreToolUse hook that intercepts the outgoing call.",
+        "why": "PreToolUse runs before the tool executes, so no result exists yet to transform."
+      },
+      {
+        "t": "A PostToolUse hook that intercepts the tool result.",
+        "why": "PostToolUse hooks receive the result and can modify it before the model sees it."
+      },
+      {
+        "t": "A system prompt instruction to reformat results in its reply.",
+        "why": "This asks the model to do the transformation after seeing raw data, and is only probabilistic."
+      },
+      {
+        "t": "Setting `tool_choice` to force the tool.",
+        "why": "`tool_choice` controls whether and which tool is called, not what is done with its output."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "PostToolUse intercepts results for transformation before the model processes them. PreToolUse intercepts outgoing calls.",
+    "verify": true,
+    "source": "F guide 1.5"
+  },
+  {
+    "id": "F1.5-02",
+    "track": "F",
+    "task": "F1.5",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A hook is meant to stop refunds over $500 and route them to a human. Since release, escalations have jumped, and refunds of $8 are being blocked. `process_refund` takes `amount_cents`. What is the bug?",
+    "artifact": {
+      "lang": "python",
+      "title": "refund_hook.py",
+      "code": "async def refund_guard(input_data, tool_use_id, context):\n    if input_data[\"tool_name\"] != \"process_refund\":\n        return {}\n    amount = input_data[\"tool_input\"][\"amount_cents\"]\n    if amount > 500:\n        return {\"hookSpecificOutput\": {\n            \"hookEventName\": \"PreToolUse\",\n            \"permissionDecision\": \"deny\",\n            \"permissionDecisionReason\":\n                \"Over limit: escalate_to_human instead\",\n        }}\n    return {}"
+    },
+    "options": [
+      {
+        "t": "The hook should be a PostToolUse hook so it sees the final amount.",
+        "why": "By then the refund has already been processed, because a PostToolUse hook runs after execution. Blocking must happen before it."
+      },
+      {
+        "t": "The system prompt must also state the $500 limit so that the model and the hook always agree.",
+        "why": "The prompt cannot correct a unit bug in the hook, and the hook is the enforcement point."
+      },
+      {
+        "t": "The hook compares `amount_cents` to 500, so it blocks anything over $5. The threshold should be 50000.",
+        "why": "The unit mismatch is the root cause. Policy limits must be compared in the same units as the tool's argument."
+      },
+      {
+        "t": "Hooks cannot read tool inputs, so the amount arrives as zero.",
+        "why": "Hooks can read tool inputs, and the observed behaviour (blocking small amounts) shows the amount is being read."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Interception hooks enforce policy deterministically, so test thresholds and units carefully.",
+    "verify": true,
+    "source": "F guide 1.5"
+  },
+  {
+    "id": "F1.5-03",
+    "track": "F",
+    "task": "F1.5",
+    "scenario": "S1",
+    "type": "multi",
+    "difficulty": 2,
+    "stem": "Which TWO requirements are best implemented with hooks rather than prompt instructions? Select TWO.",
+    "options": [
+      {
+        "t": "Block any refund above a set amount and redirect the case to human escalation.",
+        "why": "A guaranteed business rule needs interception on the outgoing call."
+      },
+      {
+        "t": "Keep an empathetic tone when a customer is frustrated, and acknowledge the delay before proposing next steps.",
+        "why": "Tone is a soft style preference and suits prompt guidance."
+      },
+      {
+        "t": "Prefer shorter explanations when the answer is simple and the customer has not asked for detail.",
+        "why": "A stylistic preference, with no cost if occasionally ignored."
+      },
+      {
+        "t": "Convert timestamps and status codes from different tools into one format before the model sees them.",
+        "why": "A PostToolUse hook normalises heterogeneous results deterministically."
+      },
+      {
+        "t": "Suggest related help-centre articles when appropriate to the customer's question.",
+        "why": "Optional, judgement-based behaviour that prompt instructions handle well."
+      }
+    ],
+    "answer": [
+      0,
+      3
+    ],
+    "explain": "Use hooks for guaranteed compliance and data normalisation. Use prompts for style and judgement.",
+    "verify": false,
+    "source": "F guide 1.5"
+  },
+  {
+    "id": "F1.5-04",
+    "track": "F",
+    "task": "F1.5",
+    "scenario": "S1",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "Put these events in order for a refund request on an agent with an interception hook and a normalisation hook.",
+    "items": [
+      "Claude emits a `process_refund` tool call",
+      "The interception hook checks the amount against policy and allows it",
+      "The tool executes and returns its raw result",
+      "A PostToolUse hook normalises timestamps and status codes in the result",
+      "The normalised result is returned to Claude as a `tool_result`"
+    ],
+    "explain": "Call interception runs before execution. Normalisation runs after, so Claude only sees the cleaned result.",
+    "verify": true,
+    "source": "F guide 1.5"
+  },
+  {
+    "id": "F1.5-05",
+    "track": "F",
+    "task": "F1.5",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "Three MCP servers return dates as Unix seconds, ISO 8601 strings and epoch milliseconds, and the agent miscompares them. You do not control the servers. What is the best fix?",
+    "options": [
+      {
+        "t": "A PostToolUse hook that converts all date fields to one format before results reach the model.",
+        "why": "One hook gives consistent, deterministic data without changing servers you do not own."
+      },
+      {
+        "t": "Add a system prompt paragraph explaining each server's date format and asking the model to convert them as it reads.",
+        "why": "The model must then convert each correctly every time. This is probabilistic and burns tokens on every request."
+      },
+      {
+        "t": "Ask each server's owner to standardise formats before you proceed.",
+        "why": "That depends on third parties and blocks you for no reason when a hook can fix it locally."
+      },
+      {
+        "t": "Have the model call a `convert_date` tool after every lookup.",
+        "why": "This adds extra round trips and still relies on the model remembering to do it."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Hooks can normalise heterogeneous tool output deterministically, before the model processes it.",
+    "verify": true,
+    "source": "F guide 1.5"
+  },
+  {
+    "id": "F1.5-06",
+    "track": "F",
+    "task": "F1.5",
+    "scenario": "S1",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "In testing, a prompt rule \"never refund more than $500 without escalation\" is followed 99.6% of the time. A stakeholder says that is good enough. What is the strongest response?",
+    "options": [
+      {
+        "t": "Agree, and keep tuning the prompt wording until the test pass rate reaches 100%.",
+        "why": "A test pass rate is not a guarantee. The prompt is probabilistic however well it is tuned."
+      },
+      {
+        "t": "Add an interception hook, because 0.4% of production volume is still a steady stream of breaches.",
+        "why": "Deterministic compliance requires enforcement outside the model. At scale, 0.4% is many violations."
+      },
+      {
+        "t": "Agree, because the few remaining failures can be caught by running sentiment checks on conversations.",
+        "why": "Sentiment has no relationship to whether a refund exceeds a limit."
+      },
+      {
+        "t": "Ask the model to self-report whether it complied after each refund.",
+        "why": "Self-reporting happens after the money has moved and relies on the same model that made the error."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "For rules where any failure matters, choose hooks over prompts. Prompt compliance is never guaranteed.",
+    "verify": false,
+    "source": "F guide 1.5"
+  },
+  {
+    "id": "F1.6-01",
+    "track": "F",
+    "task": "F1.6",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "A team's code review always follows the same steps: analyse each changed file individually, then run one pass over cross-file interactions. Which pattern is this?",
+    "options": [
+      {
+        "t": "Prompt chaining, a fixed sequence of focused steps.",
+        "why": "Predictable, multi-aspect reviews suit fixed sequential pipelines."
+      },
+      {
+        "t": "Dynamic adaptive decomposition, where subtasks emerge from findings.",
+        "why": "Here the steps are known in advance and do not depend on what is discovered."
+      },
+      {
+        "t": "Hub-and-spoke orchestration with a coordinator.",
+        "why": "Chaining describes the step sequencing. It does not require a coordinator."
+      },
+      {
+        "t": "Fork-based exploration of divergent approaches.",
+        "why": "Forking explores alternatives from a baseline. The review has one fixed path."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "Use prompt chaining when steps are predictable. Use dynamic decomposition when the plan depends on what you discover.",
+    "verify": false,
+    "source": "F guide 1.6"
+  },
+  {
+    "id": "F1.6-02",
+    "track": "F",
+    "task": "F1.6",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "You are asked to \"add comprehensive tests to a legacy codebase\". What is the best way to decompose the task?",
+    "options": [
+      {
+        "t": "Generate tests for every file in alphabetical order using a fixed pipeline of steps, completing each file before moving on.",
+        "why": "A fixed order ignores risk and dependencies and spends effort on low-value code first."
+      },
+      {
+        "t": "Ask for a single prompt that writes all tests in one pass.",
+        "why": "The scope is too large for one pass, and attention and quality would degrade."
+      },
+      {
+        "t": "Start with the largest file and let each new test determine the next file.",
+        "why": "This ignores overall structure and impact, so priorities are accidental."
+      },
+      {
+        "t": "Map the structure, find high-impact areas, build a prioritised plan, and adapt it as dependencies appear.",
+        "why": "Open-ended tasks suit adaptive plans that evolve with what exploration reveals."
+      }
+    ],
+    "answer": [
+      3
+    ],
+    "explain": "For open-ended tasks, first map the structure, prioritise, then adapt the plan as dependencies appear.",
+    "verify": false,
+    "source": "F guide 1.6"
+  },
+  {
+    "id": "F1.6-03",
+    "track": "F",
+    "task": "F1.6",
+    "scenario": "S3",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A report on \"renewable energy policy\" misses wind, hydro and geothermal entirely, though every subagent finished without errors. The coordinator log is below. What is the root cause?",
+    "artifact": {
+      "lang": "text",
+      "title": "coordinator.log",
+      "code": "topic=\"renewable energy policy\"\ndecomposed into 3 subtasks:\n  1. \"Solar subsidies in the EU\"\n  2. \"Solar tariffs in the US\"\n  3. \"Residential solar permitting\"\nsubagents: 3/3 completed\nsynthesis: ok  report: ok"
+    },
+    "options": [
+      {
+        "t": "The synthesis subagent dropped the non-solar findings during summarisation, because they were ranked as lower relevance.",
+        "why": "No non-solar findings existed, as the log shows no work assigned to them."
+      },
+      {
+        "t": "The coordinator decomposed the topic too narrowly, assigning only solar-related subtasks.",
+        "why": "Subagents did what they were told. The logged decomposition leaves out most of the topic."
+      },
+      {
+        "t": "The web-search subagent needs more search results per query.",
+        "why": "More results on solar queries cannot add wind or hydro coverage."
+      },
+      {
+        "t": "The report subagent's formatting stage truncated the later sections.",
+        "why": "Truncation would drop sections after they were researched. Here the research was never requested."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "Overly narrow decomposition by the coordinator causes incomplete coverage even when every subagent works correctly.",
+    "pro": "Professional-level questions ask you to trace such gaps to the decomposition step using traces rather than blaming downstream agents.",
+    "verify": false,
+    "source": "F guide 1.6"
+  },
+  {
+    "id": "F1.6-04",
+    "track": "F",
+    "task": "F1.6",
+    "scenario": "S4",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "Put the steps for decomposing \"add tests to this legacy repo\" in order.",
+    "items": [
+      "Map the repository structure and entry points",
+      "Identify high-impact and high-risk areas",
+      "Create a prioritised test plan",
+      "Implement tests for the top-priority area",
+      "Revise the plan as new dependencies are discovered"
+    ],
+    "explain": "Adaptive decomposition starts with discovery, prioritises, then updates the plan as new information arrives.",
+    "verify": false,
+    "source": "F guide 1.6"
+  },
+  {
+    "id": "F1.6-05",
+    "track": "F",
+    "task": "F1.6",
+    "scenario": "S4",
+    "type": "bucket",
+    "difficulty": 3,
+    "stem": "Which decomposition pattern fits each workflow?",
+    "buckets": [
+      "Prompt chaining (fixed steps)",
+      "Dynamic decomposition (adaptive)"
+    ],
+    "items": [
+      {
+        "t": "Nightly check of every PR against the same four review criteria",
+        "b": 0,
+        "why": "Known aspects in a known order suit a fixed pipeline."
+      },
+      {
+        "t": "Investigating an unexplained latency regression across services",
+        "b": 1,
+        "why": "Each finding decides the next step, so the plan cannot be fixed in advance."
+      },
+      {
+        "t": "Per-file analysis followed by one cross-file integration pass",
+        "b": 0,
+        "why": "Predictable sequence of focused passes."
+      },
+      {
+        "t": "Exploring an unfamiliar legacy module to explain how billing works",
+        "b": 1,
+        "why": "What to read next depends on what the last read revealed."
+      },
+      {
+        "t": "Generating boilerplate from a template: scaffold, fill, format",
+        "b": 0,
+        "why": "Fixed stages with no discovery between them."
+      },
+      {
+        "t": "Adding tests to a legacy system with unknown hot spots",
+        "b": 1,
+        "why": "The structure must be mapped first, then priorities adapt."
+      }
+    ],
+    "explain": "Prompt chaining suits predictable multi-aspect work. Dynamic decomposition suits open-ended investigation.",
+    "verify": false,
+    "source": "F guide 1.6"
+  },
+  {
+    "id": "F1.6-06",
+    "track": "F",
+    "task": "F1.6",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "A review of an 18-file PR gives deep comments on some files, shallow ones on others, and contradicts itself across files. What is the most effective restructure?",
+    "options": [
+      {
+        "t": "Switch to a model with a larger context window so all 18 files fit comfortably and nothing is truncated mid-review.",
+        "why": "The files already fit. The problem is attention spread across too much, not capacity."
+      },
+      {
+        "t": "Require three review runs to agree before any comment is posted.",
+        "why": "Consensus would suppress real issues that are only caught sometimes, and does not fix the inconsistency."
+      },
+      {
+        "t": "Review each file in its own pass for local issues, then run a separate pass on cross-file data flow.",
+        "why": "Smaller focused passes counter attention dilution and the integration pass handles cross-file concerns."
+      },
+      {
+        "t": "Ask the author to split the PR and review only the first part.",
+        "why": "This pushes the work back to developers without improving the review system."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Split large reviews into per-file local passes plus an integration pass to avoid attention dilution.",
+    "verify": false,
+    "source": "F guide 1.6"
+  },
+  {
+    "id": "F1.7-01",
+    "track": "F",
+    "task": "F1.7",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 1,
+    "stem": "You have an ongoing investigation named `billing-audit` and want to continue exactly that conversation tomorrow. What do you use?",
+    "options": [
+      {
+        "t": "`claude --resume billing-audit`",
+        "why": "Named session resumption continues the specific prior conversation by name."
+      },
+      {
+        "t": "`claude --new billing-audit`",
+        "why": "This is not a documented way to continue a session, and it would not restore the conversation."
+      },
+      {
+        "t": "`claude --headless billing-audit`",
+        "why": "A made-up flag. Headless use is `-p`, and neither continues a named session."
+      },
+      {
+        "t": "Open a fresh session and paste the name in your first message.",
+        "why": "A fresh session has no access to the earlier conversation merely from a name."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "`--resume <session-name>` continues a specific prior conversation.",
+    "verify": true,
+    "source": "F guide 1.7"
+  },
+  {
+    "id": "F1.7-02",
+    "track": "F",
+    "task": "F1.7",
+    "scenario": "S2",
+    "type": "single",
+    "difficulty": 2,
+    "stem": "You resume a session in which Claude analysed a module. Meanwhile a teammate refactored three of its files. What is the best way to proceed?",
+    "options": [
+      {
+        "t": "Resume silently, since Claude detects changed files automatically.",
+        "why": "Earlier tool results in context still reflect the old files, and Claude may keep relying on them."
+      },
+      {
+        "t": "Tell the resumed session which files changed so it re-analyses just those files.",
+        "why": "Informing the agent about specific changes enables targeted re-analysis."
+      },
+      {
+        "t": "Discard the session and re-explore the entire module from scratch, file by file, to be certain nothing is stale.",
+        "why": "This works but throws away still-valid analysis for the unchanged files."
+      },
+      {
+        "t": "Ask Claude to rely on its earlier summary of the module.",
+        "why": "The summary describes the old code and is wrong for the changed files."
+      }
+    ],
+    "answer": [
+      1
+    ],
+    "explain": "When resuming after code changes, tell the agent exactly what changed for targeted re-analysis.",
+    "verify": false,
+    "source": "F guide 1.7"
+  },
+  {
+    "id": "F1.7-03",
+    "track": "F",
+    "task": "F1.7",
+    "scenario": "S2",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "A session spent hours reading a large service. Since then, many files changed and a dependency was upgraded. The earlier tool results are mostly out of date. What is the most reliable approach?",
+    "options": [
+      {
+        "t": "Resume the session and ask Claude to disregard anything that might be old.",
+        "why": "Claude cannot reliably tell which of the many cached results are stale, and the old output still occupies context."
+      },
+      {
+        "t": "Fork the session so the stale results are in a separate branch.",
+        "why": "The fork carries the same stale tool results."
+      },
+      {
+        "t": "Start a new session and give it a structured summary of the verified findings.",
+        "why": "When prior tool results are stale, a fresh session with a distilled summary is more reliable than carrying outdated results."
+      },
+      {
+        "t": "Resume and tell Claude only about the dependency upgrade.",
+        "why": "Many files changed too. Mentioning one change leaves the rest of the stale analysis in play."
+      }
+    ],
+    "answer": [
+      2
+    ],
+    "explain": "Resume when prior context is mostly valid. Start fresh with an injected structured summary when tool results are stale.",
+    "verify": false,
+    "source": "F guide 1.7"
+  },
+  {
+    "id": "F1.7-04",
+    "track": "F",
+    "task": "F1.7",
+    "scenario": "S4",
+    "type": "bucket",
+    "difficulty": 2,
+    "stem": "Resume the session, or start fresh with a summary?",
+    "buckets": [
+      "Resume the named session",
+      "New session with structured summary"
+    ],
+    "items": [
+      {
+        "t": "Yesterday's analysis, and only one file has since changed",
+        "b": 0,
+        "why": "Context is mostly valid. Tell the agent which file changed."
+      },
+      {
+        "t": "Two weeks of merges have changed most of the code analysed earlier",
+        "b": 1,
+        "why": "Most tool results are stale, so inject a summary into a clean session."
+      },
+      {
+        "t": "Continuing the same investigation after a lunch break with no code changes",
+        "b": 0,
+        "why": "Everything in context is still accurate."
+      },
+      {
+        "t": "A major framework upgrade has changed the APIs the session explored",
+        "b": 1,
+        "why": "The old results mislead, so start fresh with distilled, verified facts."
+      },
+      {
+        "t": "A teammate edited a test file the session had not examined",
+        "b": 0,
+        "why": "Prior analysis is unaffected, so resume."
+      },
+      {
+        "t": "The branch was rebased onto a new main and file paths were reorganised",
+        "b": 1,
+        "why": "Paths and contents no longer match the cached tool results."
+      }
+    ],
+    "explain": "Resume when prior context is mostly valid. Start fresh with a summary when tool results are stale.",
+    "verify": false,
+    "source": "F guide 1.7"
+  },
+  {
+    "id": "F1.7-05",
+    "track": "F",
+    "task": "F1.7",
+    "scenario": "S4",
+    "type": "single",
+    "difficulty": 3,
+    "stem": "Two engineers fork a session to try different migration plans from the same analysis. Branch A edits files on disk. What risk should branch B's owner expect?",
+    "options": [
+      {
+        "t": "Forks copy the conversation, not the files, so B's earlier reads may be stale.",
+        "why": "Forking branches the conversation. Both branches share the same filesystem, so tool results can become stale."
+      },
+      {
+        "t": "Branch B automatically receives branch A's conversation turns and edits.",
+        "why": "Forked branches are independent, so conversation changes do not flow between them."
+      },
+      {
+        "t": "Branch B is locked until branch A finishes.",
+        "why": "Forks run independently with no locking."
+      },
+      {
+        "t": "Branch A's edits are rolled back when branch B starts.",
+        "why": "Forking does not manage or revert files."
+      }
+    ],
+    "answer": [
+      0
+    ],
+    "explain": "A fork gives independent conversations from a shared baseline. Shared files can still change underneath, so inform or re-check.",
+    "verify": true,
+    "source": "F guide 1.7"
+  },
+  {
+    "id": "F1.7-06",
+    "track": "F",
+    "task": "F1.7",
+    "scenario": "S2",
+    "type": "order",
+    "difficulty": 2,
+    "stem": "Put this multi-day workflow in order.",
+    "items": [
+      "Analyse the module in a named session",
+      "End the session and keep its name",
+      "Code changes land in several files",
+      "Resume with `--resume <session-name>`",
+      "Tell the session which files changed and ask for targeted re-analysis"
+    ],
+    "explain": "Name the session, resume it later, then explicitly tell it what changed so it re-analyses only that.",
+    "verify": true,
+    "source": "F guide 1.7"
+  }
+]

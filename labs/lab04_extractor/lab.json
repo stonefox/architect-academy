@@ -1,0 +1,1 @@
+{"id": "py4", "num": 4, "title": "Extractor", "tasks": ["F4.3", "F4.4"], "xp": 250, "minutes": 40, "summary": "Design an invoice extraction schema, check semantics the schema cannot, and retry with specific feedback only when a retry can help."}

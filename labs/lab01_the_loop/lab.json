@@ -1,0 +1,1 @@
+{"id": "py1", "num": 1, "title": "The Loop", "tasks": ["F1.1", "F2.3"], "xp": 150, "minutes": 20, "summary": "Build the agentic loop that continues on tool_use, stops on end_turn, and answers every tool call."}

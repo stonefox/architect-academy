@@ -1,0 +1,1 @@
+hook-vs-prompt: A hook is deterministic and always runs, so the block is guaranteed. A CLAUDE.md line is only a prompt that the model may ignore.

@@ -1,0 +1,1 @@
+{"id": "py3", "num": 3, "title": "Error Theatre", "tasks": ["F2.2", "F5.3"], "xp": 200, "minutes": 30, "summary": "Build structured MCP error results and a subagent that retries only what is retryable and reports failures with context."}

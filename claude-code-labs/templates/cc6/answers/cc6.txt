@@ -1,0 +1,2 @@
+# One or two sentences. Why enforce "never edit ledger.py" with a hook instead of a line in CLAUDE.md?
+hook-vs-prompt:

@@ -1,0 +1,11 @@
+# local progress / scratch
+labs/.progress.json
+labs/**/__pycache__/
+**/__pycache__/
+claude-code-labs/sandbox/
+claude-code-labs/.sandbox-archive/
+claude-code-labs/.progress.json
+tools/e2e/index.html
+.DS_Store
+# Exam guide text extracted from Anthropic's PDFs: keep local, do not publish
+content/source/
