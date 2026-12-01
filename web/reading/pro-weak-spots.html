@@ -154,6 +154,21 @@ footer{font-size:14px;color:var(--mute)}
 .where b{display:block;font-size:17px}.where span{display:block;color:var(--mute);margin-bottom:6px}
 .where p{margin:0}.where em{font-style:normal;font-weight:700}
 .back{display:inline-block;margin-bottom:14px;font-size:15px;font-weight:600;text-decoration:none;color:var(--blue)}
+/* runtime build pictures */
+.rt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:8px}
+@media(max-width:900px){.rt{grid-template-columns:minmax(0,1fr)}}
+.rt>div{background:var(--panel);border:1px solid var(--rule);border-top:5px solid var(--ink);border-radius:0 0 8px 8px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.rt h4{margin:0;font-size:17px}
+.rt .zone{padding:10px 12px}
+.rt .zone h5{font-size:13px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em}
+.rt .zone .box:last-child{margin-bottom:0}
+.zone.you{border-color:var(--green);background:var(--greenbg)}
+.box.theirs{border:2px solid var(--red)}
+.link{text-align:center;font-size:13px;color:var(--mute);line-height:1.3}
+.link::before{content:"\2193\2191";display:block;color:var(--red);font-weight:800;font-size:18px;letter-spacing:-.1em}
+.rt pre{margin:0;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px;font-size:12.5px;line-height:1.45;overflow-x:auto;white-space:pre}
+.rt pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
+.rt .lbl{font-weight:700;font-size:13px;margin:0 0 -4px}
 </style>
 </head>
 <body>
@@ -265,6 +280,84 @@ footer{font-size:14px;color:var(--mute)}
  <div class="rl">Compliance note</div><div>Inherits the surface's posture</div><div>Data stays where you run it</div><div class="w">Not ZDR-eligible except self-hosted; not HIPAA-eligible</div>
 </div></div>
 <p class="note">Managed Agents core concepts: <b>Agent</b> (model, prompt, tools, MCP servers, skills), <b>Environment</b> (where sessions run), <b>Session</b> (a running instance), <b>Events</b> (turns, tool results, status). Beta header <code>managed-agents-2026-04-01</code>, set by the SDK.</p>
+
+<h3>What you actually build with each one</h3>
+<p>The question behind all three: <b>who writes the loop, and whose machine does it run on?</b> The thick-bordered box is where the loop lives: green when it runs on your machine, red when it runs on Anthropic's.</p>
+<div class="rt">
+ <div>
+  <h4>Messages API loop</h4>
+  <div class="zone you"><h5>Your server</h5>
+   <div class="box">Your app</div>
+   <div class="box own"><b>The loop: you wrote it.</b> Keeps the history, runs tools, checks <code>stop_reason</code>, decides when to stop</div>
+   <div class="box">Your tools: database, internal APIs, files</div>
+  </div>
+  <div class="link">one call per turn: whole history in, one reply out</div>
+  <div class="zone anth"><h5>Model (Anthropic or a cloud surface)</h5>
+   <div class="box">Answers one request. Remembers nothing between calls</div>
+  </div>
+  <p class="lbl">What your code looks like</p>
+<pre><code>while True:
+    r = client.messages.create(
+        model=...,
+        messages=history,
+        tools=tools)
+    if r.stop_reason != "tool_use":
+        break
+    # you run the tool, you keep history
+    history += [r, run_tool(r)]</code></pre>
+  <p class="lbl">Started by</p><p>Your app code, whenever it needs an answer. Works on every surface.</p>
+ </div>
+ <div>
+  <h4>Agent SDK or headless Claude Code</h4>
+  <div class="zone you"><h5>Your server, container or CI runner</h5>
+   <div class="box">Your app, script or CI job</div>
+   <div class="box own"><b>The loop: Anthropic wrote it, it runs here.</b> Imported as a library or run as <code>claude -p</code></div>
+   <div class="box">Built-in tools (Read, Edit, Bash) act on this machine</div>
+   <div class="box">Session files on this disk; resume and fork</div>
+  </div>
+  <div class="link">the same model calls, made for you</div>
+  <div class="zone anth"><h5>Model (Anthropic or a cloud surface)</h5>
+   <div class="box">Same model, same stateless API</div>
+  </div>
+  <p class="lbl">What your code looks like</p>
+<pre><code>from claude_agent_sdk import query
+async for msg in query(
+    prompt="Fix failing tests",
+    options=ClaudeAgentOptions(
+      allowed_tools=["Read","Edit"])):
+    print(msg)
+
+# or from a shell or CI step:
+claude -p "Review this diff" \
+  --output-format json</code></pre>
+  <p class="lbl">Started by</p><p>Your code, a cron job, or a CI step such as a GitHub Action on every pull request.</p>
+ </div>
+ <div>
+  <h4>Claude Managed Agents</h4>
+  <div class="zone you"><h5>Your server</h5>
+   <div class="box">Your app only creates a session, sends a task and reads events back. No loop, no sandbox</div>
+  </div>
+  <div class="link">create session, send message, stream events back</div>
+  <div class="zone anth"><h5>Anthropic</h5>
+   <div class="box"><b>Agent</b>, set up once: model, system prompt (your agents.md content goes here), tools, MCP servers, skills</div>
+   <div class="box"><b>Environment</b>: the sandbox container</div>
+   <div class="box theirs"><b>Session: the loop runs here.</b> Keeps history, files and sandbox state between messages</div>
+   <div class="box">Model</div>
+  </div>
+  <p class="lbl">What your code looks like (shape, not exact API)</p>
+<pre><code># once
+agent = create_agent(model,
+            system, tools)
+env = create_environment(sandbox)
+
+# per task
+s = create_session(agent, env)
+send(s, "Triage today's tickets")
+for event in stream(s):
+    handle(event)</code></pre>
+  <p class="lbl">Started by</p><p>Whatever already triggers work: a backend endpoint, cron job, webhook, queue or Slack bot. The Console is for prototyping and inspecting runs. It is not the Claude desktop or CLI apps. First-party only, in beta.</p>
+ </div>
+</div>
 
 <h3>Decision order for a P1.6 scenario</h3>
 <div class="flow">
