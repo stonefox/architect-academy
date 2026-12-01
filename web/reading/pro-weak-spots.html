@@ -232,7 +232,7 @@ footer{font-size:14px;color:var(--mute)}
 <div>
 <h3 style="margin-top:0">Facts worth memorising</h3>
 <table>
-<tr><th><code>inference_geo</code> values</th><td><code>"global"</code> (default, any geography) or <code>"us"</code> (US-only infrastructure). Nothing else yet.</td></tr>
+<tr><th><code>inference_geo</code> values</th><td><code>"global"</code> (default, any geography) or <code>"us"</code> (US-only infrastructure). Nothing else yet, so there is no EU pin. For EU residency, use a cloud surface's EU region: Bedrock, Google-managed Vertex AI, or Foundry (verify its deployment types).</td></tr>
 <tr><th>Price of <code>"us"</code></th><td>1.1× standard on input, output and cache tokens, for newer models.</td></tr>
 <tr><th>Where it works</th><td>First-party API, Claude Platform on AWS, Anthropic-managed Google Cloud, including the Batch API. Not on Bedrock, Google-managed Vertex or Foundry, which use endpoints and deployment types.</td></tr>
 <tr><th>Workspace control</th><td>Admins set <code>allowed_inference_geos</code> and a default. A request outside the list returns 400.</td></tr>
