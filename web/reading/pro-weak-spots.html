@@ -135,6 +135,13 @@ summary{font-weight:700;cursor:pointer}
 .ans{margin-top:10px;font-size:15px}
 code{font-size:14px;background:var(--panel);border:1px solid var(--rule);border-radius:3px;padding:0 4px;overflow-wrap:anywhere}
 footer{font-size:14px;color:var(--mute)}
+.mx-cards{display:none}
+@media(max-width:700px){.mx-wrap{display:none}.mx-cards{display:grid;gap:12px}}
+.mx-card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.mx-card h5{margin:0;padding:10px 14px;background:var(--ink);color:var(--bg);font-size:16px}
+.mx-card dl{margin:0;display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr)}
+.mx-card dt,.mx-card dd{margin:0;padding:9px 12px;border-top:1px solid var(--rule);font-size:14px;line-height:1.35}
+.mx-card dt{font-weight:700}
 .back{display:inline-block;margin-bottom:14px;font-size:15px;font-weight:600;text-decoration:none;color:var(--blue)}
 </style>
 </head>
@@ -167,11 +174,11 @@ footer{font-size:14px;color:var(--mute)}
 <div class="boundary">
  <div class="zone"><h5>Your cloud provider boundary (AWS, Google Cloud or Azure)</h5>
   <div class="box">Your app, documents, logs</div>
-  <div class="box">Claude via Bedrock, Vertex AI or Foundry<br><span class="note">Region set by endpoint, inference profile or deployment type</span></div>
-  <div class="box own">You run the agent loop and keep session state</div>
+  <div class="box">Claude on Bedrock, Vertex AI or Foundry<br><span class="note">The cloud provider hosts the model, not you. Region set by endpoint, inference profile or deployment type</span></div>
+  <div class="box own"><b>You run the agent loop.</b> The API is stateless, so your code stores the history and resends it every call, runs the tools, and decides when to stop</div>
   <div class="note">Fits: existing residency attestations, cloud spend commitments, IAM in one place</div>
  </div>
- <div class="arrow x"><span>inputs leave</span><div class="ln"></div><span>the boundary</span></div>
+ <div class="arrow x"><span>first-party: inputs</span><div class="ln"></div><span>leave the boundary</span></div>
  <div class="zone anth"><h5>Anthropic (first-party Claude API)</h5>
   <div class="box">Newest models and beta features first</div>
   <div class="box">Managed Agents can host the loop and session state</div>
@@ -183,7 +190,7 @@ footer{font-size:14px;color:var(--mute)}
 
 <h3>The surfaces side by side</h3>
 <div class="key"><span><i style="background:var(--redbg)"></i>Anthropic operates or controls</span><span><i style="background:var(--bluebg)"></i>Cloud provider operates or controls</span><span><i style="background:var(--amberbg)"></i>Partial, caveated or varies</span></div>
-<div class="scroll"><div class="mx">
+<div class="scroll mx-wrap"><div class="mx">
  <div class="rl"></div><div class="h">Claude API (first-party)</div><div class="h">Claude Platform on AWS</div><div class="h">Amazon Bedrock</div><div class="h">Google Vertex AI</div><div class="h">Microsoft Foundry</div>
  <div class="rl">Runs inference</div><div class="a">Anthropic</div><div class="a">Anthropic, sold and authenticated through AWS</div><div class="c">AWS</div><div class="w">Google-managed or Anthropic-managed variants</div><div class="w">Via Azure; check processor for your deployment type</div>
  <div class="rl">Billing and identity</div><div class="a">Anthropic Console, API keys</div><div class="c">AWS Marketplace, IAM or SigV4</div><div class="c">AWS account, IAM</div><div class="c">Google Cloud project, IAM</div><div class="c">Azure subscription, Entra ID</div>
@@ -192,6 +199,7 @@ footer{font-size:14px;color:var(--mute)}
  <div class="rl">Anthropic ZDR</div><div class="a">On request, per org</div><div class="a">On request</div><div class="c">Not applicable: AWS retention policy</div><div class="w">Anthropic-managed only; otherwise Google policy</div><div class="w">Not listed; use Azure terms</div>
  <div class="rl">Managed Agents</div><div class="a">Yes (beta)</div><div class="a">Yes; autonomous sessions capped at 6 h</div><div class="w">Beta</div><div class="w">Anthropic-managed variant only</div><div class="c">Not listed</div>
 </div></div>
+<div class="mx-cards" id="mxCards"></div>
 <p class="note">From the Claude Platform on AWS, data residency, retention and Managed Agents pages as of December 2026. The exam tests the pattern (who processes, who controls region, feature lag), not exact cells. Confirm detail cells in the docs before relying on them.</p>
 
 <div class="cols" style="margin-top:20px">
@@ -467,5 +475,17 @@ footer{font-size:14px;color:var(--mute)}
 </div></section>
 
 <footer class="band"><div class="wrap">Built from the CCAR-P exam guide v1.1 (domain weights, skill wording, sample questions 1 to 3) and the official docs linked in each section, read 1 December 2026. Product details change; where a cell matters, check the linked page.</div></footer>
+<script>
+{
+const g=document.querySelector('.mx'),out=document.getElementById('mxCards');
+if(g&&out){const c=[...g.children],n=6,rows=c.length/n;
+for(let col=1;col<n;col++){const card=document.createElement('div');card.className='mx-card';
+const h=document.createElement('h5');h.innerHTML=c[col].innerHTML;card.appendChild(h);
+const dl=document.createElement('dl');
+for(let r=1;r<rows;r++){const dt=document.createElement('dt');dt.innerHTML=c[r*n].innerHTML;
+const dd=document.createElement('dd');dd.innerHTML=c[r*n+col].innerHTML;dd.className=c[r*n+col].className;dl.append(dt,dd);}
+card.appendChild(dl);out.appendChild(card);}}
+}
+</script>
 </body>
 </html>
