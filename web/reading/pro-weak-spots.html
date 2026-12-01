@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pro Weak Spots Reader</title>
+<meta name="description" content="CCAR-P reading on deployment surfaces, agent runtimes, compliance, auth, reliability, guardrails and org rollout.">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study, calm and dense, like a printed field manual
+   IDEA a planning-office reference binder: ruled matrices, ownership grids, one red pen for traps
+   PICTURE per section a drawn diagram: surface matrix, boundary map, ownership grid, flows, stacks
+   COLOUR stone ground, black ink, brick red accent; blue = cloud provider, green = you own
+   TYPE Schibsted Grotesk throughout
+   LAYOUT title + section index across the top; each section: rule, diagram full width, table + traps side by side; phone stacks */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fbfaf8,#211e1b);--ink:light-dark(#141210,#eeeae4);--mute:light-dark(#5b5650,#a9a39b);
+--rule:light-dark(#c9c4bc,#3a3530);--red:light-dark(#c8371e,#ff6a4d);--redbg:light-dark(#f6dcd5,#3d1f18);
+--blue:light-dark(#2d5d8c,#7fb2e5);--bluebg:light-dark(#dbe6f1,#1d2b39);--green:light-dark(#2f6f45,#79c793);--greenbg:light-dark(#d8eadc,#1b3024);
+--amber:light-dark(#8a5a00,#e4b55a);--amberbg:light-dark(#f3e6c8,#352b17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;font-weight:800}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+h3{font-size:19px;margin:28px 0 8px;line-height:1.25}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--blue)}
+.lede{font-size:18px;color:var(--mute);max-width:64ch}
+.top{border-bottom:2px solid var(--ink)}
+.index{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:22px}
+.index a{display:block;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px}
+.index a:hover{border-color:var(--ink)}
+.index b{display:block;font-size:16px}
+.index span{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;font-weight:700;color:var(--red);margin-bottom:6px}
+nav.jump{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ink);overflow-x:auto;white-space:nowrap;padding:8px max(5vw,16px)}
+nav.jump a{color:var(--bg);text-decoration:none;font-size:14px;font-weight:600;margin-right:18px}
+section{border-bottom:1px solid var(--rule)}
+.rule{font-size:clamp(20px,2.4vw,26px);font-weight:700;line-height:1.25;border-left:5px solid var(--red);padding:4px 0 4px 16px;margin:16px 0 22px;max-width:60ch}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--panel)}
+th,td{border-bottom:1px solid var(--rule);padding:9px 10px;text-align:left;vertical-align:top}
+thead th{border-bottom:2px solid var(--ink);font-size:14px}
+.traps{background:var(--redbg);border-radius:6px;padding:14px 16px}
+.traps h4{margin:0 0 8px;color:var(--red);font-size:16px}
+.traps ul{margin:0;padding-left:18px}.traps li{margin-bottom:6px}
+.docs{font-size:14px;color:var(--mute);margin-top:18px}
+.docs{display:flex;flex-wrap:wrap;gap:4px 16px}
+.docs a{overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:10px 0}
+.key i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+/* surface matrix */
+.mx{display:grid;grid-template-columns:150px repeat(5,minmax(120px,1fr));gap:3px;min-width:820px;font-size:14px}
+.mx div{padding:9px 10px;background:var(--panel);line-height:1.35}
+.mx .h{background:var(--ink);color:var(--bg);font-weight:700}
+.mx .rl{font-weight:700;background:transparent;padding-left:0}
+.a{background:var(--redbg)!important}.c{background:var(--bluebg)!important}.y{background:var(--greenbg)!important}.w{background:var(--amberbg)!important}
+/* boundary picture */
+.boundary{display:grid;grid-template-columns:minmax(0,1fr) 90px minmax(0,1fr);gap:0;align-items:stretch;margin:8px 0 6px}
+.zone{border:2px solid var(--blue);background:var(--bluebg);border-radius:10px;padding:16px}
+.zone.anth{border-color:var(--red);background:var(--redbg)}
+.zone h5{margin:0 0 10px;font-size:15px}
+.box{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:14px}
+.box.own{border:2px solid var(--green)}
+.arrow{display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:13px;color:var(--mute);text-align:center}
+.arrow .ln{width:100%;height:3px;background:var(--red);position:relative;margin:6px 0}
+.arrow .ln::after{content:"";position:absolute;right:-2px;top:-6px;border:7.5px solid transparent;border-left:11px solid var(--red)}
+.arrow.x .ln{background:repeating-linear-gradient(90deg,var(--red) 0 8px,transparent 8px 14px)}
+@media(max-width:640px){.boundary{grid-template-columns:minmax(0,1fr)}.arrow{padding:10px 0}.arrow .ln{width:3px;height:36px}.arrow .ln::after{right:-6px;top:auto;bottom:-10px;border:7.5px solid transparent;border-top:11px solid var(--red)}}
+/* ownership grid */
+.own-g{display:grid;grid-template-columns:170px repeat(3,minmax(110px,1fr));gap:3px;min-width:600px;font-size:14px}
+.own-g div{padding:9px 10px;background:var(--panel)}
+.own-g .h{background:var(--ink);color:var(--bg);font-weight:700}
+.own-g .rl{background:transparent;font-weight:700;padding-left:0}
+/* flow */
+.flow{display:grid;gap:10px;counter-reset:q}
+.q{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1.1fr);gap:12px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px}
+.q::before{counter-increment:q;content:counter(q);width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800}
+.q .then{font-size:14px;border-left:3px solid var(--red);padding-left:10px}
+@media(max-width:640px){.q{grid-template-columns:44px minmax(0,1fr)}.q .then{grid-column:2}}
+/* obligations */
+.ob{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.ob{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.ob{grid-template-columns:minmax(0,1fr)}}
+.ob div{background:var(--panel);border-top:5px solid var(--ink);padding:12px;border-radius:0 0 6px 6px;font-size:14px}
+.ob b{display:block;font-size:22px;line-height:1.1;margin-bottom:2px}
+.ob em{display:block;font-style:normal;color:var(--mute);margin-bottom:10px}
+.ob strong{display:block;color:var(--red);font-size:15px;margin-bottom:4px}
+.versus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:640px){.versus{grid-template-columns:minmax(0,1fr)}}
+.versus>div{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
+.versus svg{width:96px;height:96px}
+/* pipeline diagrams */
+.pipe{display:flex;align-items:stretch;gap:0;min-width:760px}
+.pipe .st{flex:1;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px;font-size:14px}
+.pipe .st b{display:block;margin-bottom:4px}
+.pipe .cn{width:34px;display:flex;align-items:center;justify-content:center;color:var(--red);font-weight:800;font-size:20px}
+.pipe .st.bad{border:2px dashed var(--red)}.pipe .st.good{border:2px solid var(--green)}
+/* sequence */
+.seq{font-size:14px;min-width:640px}
+.seq svg{width:100%;height:auto;display:block}
+/* matrix 2x2 */
+.m2{display:grid;grid-template-columns:40px repeat(2,minmax(0,1fr));grid-template-rows:auto auto 30px;gap:6px;max-width:640px}
+.m2 .cell{padding:14px;border-radius:6px;font-size:14px;min-height:110px}
+.m2 .cell b{display:block;font-size:17px;margin-bottom:4px}
+.m2 .ax{font-size:13px;color:var(--mute);display:flex;align-items:center;justify-content:center;font-weight:700}
+.m2 .vy{writing-mode:vertical-rl;transform:rotate(180deg)}
+/* trust channels */
+.chan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media(max-width:640px){.chan{grid-template-columns:minmax(0,1fr)}}
+.chan>div{border-radius:8px;padding:14px}
+.chan .t{background:var(--greenbg);border:2px solid var(--green)}
+.chan .u{background:var(--redbg);border:2px dashed var(--red)}
+.chan h5{margin:0 0 8px;font-size:16px}
+.chan ul{margin:0;padding-left:18px;font-size:14px}
+/* stacks */
+.stack{display:grid;gap:4px;max-width:520px}
+.stack div{padding:10px 14px;border-radius:4px;font-size:15px;display:flex;justify-content:space-between;gap:10px}
+.stack div span{font-size:13px;color:var(--mute)}
+.modes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;min-width:760px}
+.modes div{padding:10px;font-size:13px;border-radius:4px;background:var(--panel);border-top:6px solid var(--c)}
+.modes b{display:block;font-size:15px;margin-bottom:4px}
+.grad{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));margin:8px 0 4px;min-width:760px}
+.gradl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);min-width:760px}
+details{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px 14px;margin-top:14px}
+summary{font-weight:700;cursor:pointer}
+.ans{margin-top:10px;font-size:15px}
+code{font-size:14px;background:var(--panel);border:1px solid var(--rule);border-radius:3px;padding:0 4px;overflow-wrap:anywhere}
+footer{font-size:14px;color:var(--mute)}
+.back{display:inline-block;margin-bottom:14px;font-size:15px;font-weight:600;text-decoration:none;color:var(--blue)}
+</style>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+<a class="back" href="../index.html#/more">‹ Back to Architect Academy</a>
+<h1>Pro weak spots: the reading</h1>
+<p class="lede">Hosting, infrastructure, integration security and governance for CCAR-P, written against exam guide v1.1 (effective 7 December 2026). Each section gives the rule the exam rewards, a diagram, the traps, and the official pages to read next.</p>
+<div class="index">
+<a href="#surfaces"><span class="tag">P1.6 · 18% domain</span><b>Deployment surfaces</b><span>API, AWS, Bedrock, Vertex, Foundry</span></a>
+<a href="#runtimes"><span class="tag">P1.6</span><b>Agent runtimes</b><span>Messages loop, Agent SDK, Managed Agents</span></a>
+<a href="#compliance"><span class="tag">P5.5 · 16% domain</span><b>Compliance controls</b><span>Residency, ZDR, PII, audit, tenancy</span></a>
+<a href="#auth"><span class="tag">P3.2 · 21% domain</span><b>Auth and secrets</b><span>Credential exposure, escalation</span></a>
+<a href="#reliability"><span class="tag">P3.8</span><b>Reliability controls</b><span>429s, retries, idempotency, fallback</span></a>
+<a href="#guardrails"><span class="tag">P5.1 to P5.4</span><b>Guardrails and gates</b><span>Injection, HITL, risk ranking</span></a>
+<a href="#enable"><span class="tag">P7.1, P7.2 · 8% domain</span><b>Org rollout</b><span>Plugins, managed settings, modes</span></a>
+</div>
+</div></header>
+
+<nav class="jump"><a href="#surfaces">Surfaces</a><a href="#runtimes">Runtimes</a><a href="#compliance">Compliance</a><a href="#auth">Auth</a><a href="#reliability">Reliability</a><a href="#guardrails">Guardrails</a><a href="#enable">Rollout</a></nav>
+
+<!-- ============ SURFACES ============ -->
+<section id="surfaces" class="band"><div class="wrap">
+<span class="tag">P1.6 Deployment surface selection</span>
+<h2>Pick the surface from the hardest constraint, then name what it costs you</h2>
+<p class="rule">The surface is a trade: the first-party API gets features first and can host your agent; a cloud marketplace keeps data inside your cloud provider but lags on features, and often leaves you owning the runtime.</p>
+
+<h3>The exam model: where does the data go?</h3>
+<div class="boundary">
+ <div class="zone"><h5>Your cloud provider boundary (AWS, Google Cloud or Azure)</h5>
+  <div class="box">Your app, documents, logs</div>
+  <div class="box">Claude via Bedrock, Vertex AI or Foundry<br><span class="note">Region set by endpoint, inference profile or deployment type</span></div>
+  <div class="box own">You run the agent loop and keep session state</div>
+  <div class="note">Fits: existing residency attestations, cloud spend commitments, IAM in one place</div>
+ </div>
+ <div class="arrow x"><span>inputs leave</span><div class="ln"></div><span>the boundary</span></div>
+ <div class="zone anth"><h5>Anthropic (first-party Claude API)</h5>
+  <div class="box">Newest models and beta features first</div>
+  <div class="box">Managed Agents can host the loop and session state</div>
+  <div class="box"><code>inference_geo</code> pins processing to <code>"us"</code> or leaves it <code>"global"</code></div>
+  <div class="note">Fits: feature velocity, wanting Anthropic to host and scale the agent</div>
+ </div>
+</div>
+<p class="note">Guide sample question 1: legal requires inputs to stay inside the firm's cloud boundary, product wants new features fast, platform wants Anthropic to host the loop. Residency is the hard constraint, so pick the cloud surface and accept feature lag plus owning the runtime. ZDR does not fix residency.</p>
+
+<h3>The surfaces side by side</h3>
+<div class="key"><span><i style="background:var(--redbg)"></i>Anthropic operates or controls</span><span><i style="background:var(--bluebg)"></i>Cloud provider operates or controls</span><span><i style="background:var(--amberbg)"></i>Partial, caveated or varies</span></div>
+<div class="scroll"><div class="mx">
+ <div class="rl"></div><div class="h">Claude API (first-party)</div><div class="h">Claude Platform on AWS</div><div class="h">Amazon Bedrock</div><div class="h">Google Vertex AI</div><div class="h">Microsoft Foundry</div>
+ <div class="rl">Runs inference</div><div class="a">Anthropic</div><div class="a">Anthropic, sold and authenticated through AWS</div><div class="c">AWS</div><div class="w">Google-managed or Anthropic-managed variants</div><div class="w">Via Azure; check processor for your deployment type</div>
+ <div class="rl">Billing and identity</div><div class="a">Anthropic Console, API keys</div><div class="c">AWS Marketplace, IAM or SigV4</div><div class="c">AWS account, IAM</div><div class="c">Google Cloud project, IAM</div><div class="c">Azure subscription, Entra ID</div>
+ <div class="rl">How region is set</div><div class="a"><code>inference_geo</code> per request or workspace default</div><div class="a">Workspace bound to one AWS region, plus <code>inference_geo</code></div><div class="c">Endpoint region or inference profile</div><div class="w">Endpoint region (Google-managed); <code>inference_geo</code> (Anthropic-managed)</div><div class="c">Deployment type, e.g. US Data Zone</div>
+ <div class="rl">New features</div><div class="a">First</div><div class="a">Typically same day, a few gaps</div><div class="c">Bedrock release schedule</div><div class="c">Google release schedule</div><div class="c">Microsoft release schedule</div>
+ <div class="rl">Anthropic ZDR</div><div class="a">On request, per org</div><div class="a">On request</div><div class="c">Not applicable: AWS retention policy</div><div class="w">Anthropic-managed only; otherwise Google policy</div><div class="w">Not listed; use Azure terms</div>
+ <div class="rl">Managed Agents</div><div class="a">Yes (beta)</div><div class="a">Yes; autonomous sessions capped at 6 h</div><div class="w">Beta</div><div class="w">Anthropic-managed variant only</div><div class="c">Not listed</div>
+</div></div>
+<p class="note">From the Claude Platform on AWS, data residency, retention and Managed Agents pages as of December 2026. The exam tests the pattern (who processes, who controls region, feature lag), not exact cells. Confirm detail cells in the docs before relying on them.</p>
+
+<div class="cols" style="margin-top:20px">
+<div>
+<h3 style="margin-top:0">Facts worth memorising</h3>
+<table>
+<tr><th><code>inference_geo</code> values</th><td><code>"global"</code> (default, any geography) or <code>"us"</code> (US-only infrastructure). Nothing else yet.</td></tr>
+<tr><th>Price of <code>"us"</code></th><td>1.1× standard on input, output and cache tokens, for newer models.</td></tr>
+<tr><th>Where it works</th><td>First-party API, Claude Platform on AWS, Anthropic-managed Google Cloud, including the Batch API. Not on Bedrock, Google-managed Vertex or Foundry, which use endpoints and deployment types.</td></tr>
+<tr><th>Workspace control</th><td>Admins set <code>allowed_inference_geos</code> and a default. A request outside the list returns 400.</td></tr>
+<tr><th>Rate limits</th><td>Shared across geos, so pinning to US does not buy extra capacity.</td></tr>
+</table>
+</div>
+<div class="traps"><h4>Traps the distractors set</h4><ul>
+<li>"ZDR satisfies residency." ZDR is about how long data is kept, not where it is processed.</li>
+<li>"Mirror documents into the cloud and call the first-party API." Model inputs still leave the boundary.</li>
+<li>"Cloud surface plus hosted runtime, no trade-off." Any answer claiming no trade-off is wrong; surface choice limits runtime options and feature timing.</li>
+<li>Choosing the cloud surface when nothing binds you to it. If the scenario stresses newest features or beta tools, first-party wins.</li>
+</ul></div>
+</div>
+<p class="docs">Read: <a href="https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws">Claude Platform on AWS</a><a href="https://docs.aws.amazon.com/claude-platform/latest/userguide/cpa-vs-bedrock.html">AWS: Platform vs Bedrock</a><a href="https://platform.claude.com/docs/en/manage-claude/data-residency">Data residency</a><a href="https://code.claude.com/docs/en/feature-availability">Claude Code feature availability by provider</a></p>
+</div></section>
+
+<!-- ============ RUNTIMES ============ -->
+<section id="runtimes" class="band"><div class="wrap">
+<span class="tag">P1.6 Agent runtime selection</span>
+<h2>The runtime decides who owns the loop, the state and the sandbox</h2>
+<p class="rule">Move right and Anthropic owns more. Move left and you control more, which you need when you need custom control flow, your own sandbox or a surface without Managed Agents.</p>
+<div class="key"><span><i style="background:var(--greenbg)"></i>You own it</span><span><i style="background:var(--redbg)"></i>Anthropic owns it</span><span><i style="background:var(--amberbg)"></i>Shared or your choice</span></div>
+<div class="scroll"><div class="own-g">
+ <div class="rl"></div><div class="h">Messages API loop</div><div class="h">Agent SDK or headless Claude Code</div><div class="h">Claude Managed Agents</div>
+ <div class="rl">The agent loop</div><div class="y">You write it: call, check <code>stop_reason</code>, run tools, repeat</div><div class="w">Harness provided; you host the process</div><div class="a">Pre-built harness, hosted</div>
+ <div class="rl">Tool execution</div><div class="y">Your code</div><div class="y">Built-in tools on your machine or container</div><div class="w">Cloud sandbox, or a self-hosted sandbox</div>
+ <div class="rl">Session state</div><div class="y">You store history</div><div class="y">Session files on your host; resume and fork</div><div class="a">Server-side: history, sandbox state, outputs</div>
+ <div class="rl">Scaling, uptime</div><div class="y">You</div><div class="y">You</div><div class="a">Anthropic</div>
+ <div class="rl">Fits when</div><div>Simple or fixed workflows, full control, any surface</div><div>Coding-style agents, CI jobs, your infra and network</div><div>Long-running async work, no wish to run infrastructure</div>
+ <div class="rl">Compliance note</div><div>Inherits the surface's posture</div><div>Data stays where you run it</div><div class="w">Not ZDR-eligible except self-hosted; not HIPAA-eligible</div>
+</div></div>
+<p class="note">Managed Agents core concepts: <b>Agent</b> (model, prompt, tools, MCP servers, skills), <b>Environment</b> (where sessions run), <b>Session</b> (a running instance), <b>Events</b> (turns, tool results, status). Beta header <code>managed-agents-2026-04-01</code>, set by the SDK.</p>
+
+<h3>Decision order for a P1.6 scenario</h3>
+<div class="flow">
+ <div class="q"><div><b>Is there a residency or data-custody obligation tied to a cloud boundary or attestation?</b></div><div class="then">Yes: the cloud marketplace surface in that cloud. This is usually the deciding constraint.</div></div>
+ <div class="q"><div><b>Does a required model or feature exist only on some surfaces?</b></div><div class="then">Availability rules out surfaces. If the cloud surface lacks it, the scenario must trade one requirement away.</div></div>
+ <div class="q"><div><b>Who should own operations: session state, scaling, sandboxing?</b></div><div class="then">Don't want to: Managed Agents, if the surface offers it. Must control it: Agent SDK or your own loop.</div></div>
+ <div class="q"><div><b>Is retention the concern?</b></div><div class="then">ZDR on Anthropic-processed surfaces, or the cloud's own retention terms. Avoid ZDR-ineligible features (see Compliance).</div></div>
+ <div class="q"><div><b>Then latency and cost</b></div><div class="then">Model tier, caching and batching. These rarely decide the surface.</div></div>
+</div>
+<p class="docs">Read: <a href="https://platform.claude.com/docs/en/managed-agents/overview">Managed Agents overview</a><a href="https://code.claude.com/docs/en/headless">Claude Code headless mode</a></p>
+</div></section>
+
+<!-- ============ COMPLIANCE ============ -->
+<section id="compliance" class="band"><div class="wrap">
+<span class="tag">P5.5 Architectural controls for compliance</span>
+<h2>One obligation, one control, and evidence that it holds</h2>
+<p class="rule">Read the obligation word by word. "Where" is residency, "how long" is retention, "whose data" is tenancy, "prove it" is audit. Answers that fix the wrong word are the distractors.</p>
+<div class="ob">
+ <div><b>Where</b><em>Residency</em><strong>Surface and region</strong>Cloud surface in the right region, or <code>inference_geo: "us"</code> plus allowed geos on the workspace.</div>
+ <div><b>How long</b><em>Retention</em><strong>ZDR or retention config</strong>ZDR per organisation via your account team, and only ZDR-eligible features.</div>
+ <div><b>What</b><em>PII</em><strong>Detect and redact</strong>Before the model where possible, and in logs and traces too.</div>
+ <div><b>Who did what</b><em>Audit</em><strong>Audit logging</strong>Per-step traces: identity, tool calls, approvals, timestamps, retained per policy.</div>
+ <div><b>Whose data</b><em>Tenancy</em><strong>Isolation outside the model</strong>Separate workspaces, keys and indexes, plus filters at retrieval. Never a prompt telling Claude to keep tenants apart.</div>
+</div>
+
+<h3>Residency and retention are different axes</h3>
+<div class="versus">
+ <div><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="var(--bluebg)" stroke="var(--blue)" stroke-width="3"/><path d="M14 40h68M14 58h68M48 8c-16 20-16 60 0 80M48 8c16 20 16 60 0 80" fill="none" stroke="var(--blue)" stroke-width="2"/><circle cx="34" cy="38" r="7" fill="var(--red)"/></svg><div><b>Residency: where processing happens</b><br>Controlled by surface, region and <code>inference_geo</code>. ZDR does nothing here.</div></div>
+ <div><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40" fill="var(--greenbg)" stroke="var(--green)" stroke-width="3"/><path d="M48 20v28l18 12" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/></svg><div><b>Retention: how long anything is stored</b><br>Controlled by ZDR or retention settings. A region choice does nothing here.</div></div>
+</div>
+
+<div class="cols" style="margin-top:22px">
+<div>
+<h3 style="margin-top:0">ZDR facts the exam can lean on</h3>
+<table>
+<tr><th>Enabled</th><td>Per organisation, through Anthropic sales or account team. It does not carry over to your other organisations.</td></tr>
+<tr><th>Covers</th><td>Prompts and responses are not stored at rest after the response returns. Flagged content can still be kept for safety review.</td></tr>
+<tr><th>Not eligible</th><td>Message Batches (about 29 days), Files API, Agent Skills, MCP connector, code execution tool, programmatic tool calling, Managed Agents (unless self-hosted). Using one steps outside ZDR for that data.</td></tr>
+<tr><th>Qualified yes</th><td>Prompt caching and structured outputs: content is not stored, but a short-lived technical artifact is.</td></tr>
+<tr><th>Cloud surfaces</th><td>Bedrock and Google-managed Vertex follow the cloud provider's retention terms, not Anthropic ZDR.</td></tr>
+<tr><th>HIPAA</th><td>Stricter: ineligible features are blocked with a 400 rather than allowed.</td></tr>
+</table>
+</div>
+<div class="traps"><h4>Traps</h4><ul>
+<li>"Require ZDR, then process overnight with the Batch API to save cost." Batch is not ZDR-eligible.</li>
+<li>Tenant isolation by system prompt. It must be enforced outside the model.</li>
+<li>Redacting PII in the response only. Inputs, logs and traces still hold it.</li>
+<li>"Log final answers" as audit evidence. Audit needs who, what tool, what approval, when.</li>
+<li>Over-controlling: adding every control when the obligation asks for one. Pick the set that evidences that obligation.</li>
+</ul></div>
+</div>
+<p class="docs">Read: <a href="https://platform.claude.com/docs/en/manage-claude/api-and-data-retention">API and data retention (eligibility table)</a><a href="https://platform.claude.com/docs/en/manage-claude/data-residency">Data residency</a><a href="https://code.claude.com/docs/en/zero-data-retention">Claude Code ZDR</a><a href="https://code.claude.com/docs/en/data-usage">Claude Code data usage</a></p>
+</div></section>
+
+<!-- ============ AUTH ============ -->
+<section id="auth" class="band"><div class="wrap">
+<span class="tag">P3.2 Authentication and authorization posture</span>
+<h2>Secrets stay out of the model; the user's identity travels to the data</h2>
+<p class="rule">The model never sees a credential, and every downstream call is authorised as the end user, not as an all-powerful service account the agent can steer.</p>
+<h3>Before: two classic exposures</h3>
+<div class="scroll"><div class="pipe">
+ <div class="st"><b>User</b>Any customer</div><div class="cn">→</div>
+ <div class="st bad"><b>System prompt</b>"Use API key sk-live-… for the CRM"<br><span class="note">Leaks via injection or logs</span></div><div class="cn">→</div>
+ <div class="st"><b>Agent</b>Chooses which record to fetch</div><div class="cn">→</div>
+ <div class="st bad"><b>Shared service account</b>Reads any customer's record<br><span class="note">Escalation: user A asks for B's data</span></div>
+</div></div>
+<h3>After: the fix the exam wants</h3>
+<div class="scroll"><div class="pipe">
+ <div class="st"><b>User</b>Signed in, identity token</div><div class="cn">→</div>
+ <div class="st good"><b>Agent</b>Sees tool names and results only</div><div class="cn">→</div>
+ <div class="st good"><b>Integration layer</b>Pulls a scoped, short-lived secret from a vault and attaches it outside the model</div><div class="cn">→</div>
+ <div class="st good"><b>Downstream API</b>Authorises as this user (delegated token, OAuth scope, row-level checks)</div>
+</div></div>
+<div class="cols" style="margin-top:22px">
+<table>
+<thead><tr><th>Risk in the design</th><th>Mitigation</th></tr></thead>
+<tr><td>Key in prompt, CLAUDE.md, repo or config</td><td>Secrets manager, injected by the integration layer; rotate the exposed key</td></tr>
+<tr><td>One service account for all users</td><td>Per-user delegated authorisation checked at the data source</td></tr>
+<tr><td>Long-lived broad token</td><td>Short-lived, narrowly scoped credentials</td></tr>
+<tr><td>Agent can call admin tools</td><td>Remove the tool or scope it (P3.1 least privilege)</td></tr>
+<tr><td>Third-party MCP server receives tokens</td><td>Vet and pin it; scope the token it gets</td></tr>
+</table>
+<div class="traps"><h4>Traps</h4><ul>
+<li>"Tell the model not to reveal the key." Prompts are advisory; the key is still in context.</li>
+<li>"Let the agent check whether the user is allowed." Authorisation is enforced in code at the data source.</li>
+<li>Widening permissions so the agent stops failing. Scope down, not up.</li>
+</ul></div>
+</div>
+</div></section>
+
+<!-- ============ RELIABILITY ============ -->
+<section id="reliability" class="band"><div class="wrap">
+<span class="tag">P3.8 Production reliability controls</span>
+<h2>Retry safely or not at all</h2>
+<p class="rule">Match the control to the failure pattern in the trace. Any retry of a side-effecting tool needs an idempotency key, or retries become duplicates.</p>
+<h3>Guide sample question 2, drawn</h3>
+<div class="scroll"><div class="seq"><svg viewBox="0 0 760 330" role="img" aria-label="Sequence: payment executes, client times out, retry repeats the payment unless an idempotency key deduplicates it">
+<g font-family="Schibsted Grotesk,system-ui" font-size="14" fill="var(--ink)">
+<text x="90" y="22" text-anchor="middle" font-weight="700">Client wrapper</text><text x="380" y="22" text-anchor="middle" font-weight="700">Payments tool</text><text x="660" y="22" text-anchor="middle" font-weight="700">Bank ledger</text>
+<line x1="90" y1="32" x2="90" y2="320" stroke="var(--rule)" stroke-width="2"/><line x1="380" y1="32" x2="380" y2="320" stroke="var(--rule)" stroke-width="2"/><line x1="660" y1="32" x2="660" y2="320" stroke="var(--rule)" stroke-width="2"/>
+<line x1="92" y1="60" x2="372" y2="60" stroke="var(--ink)" stroke-width="2"/><polygon points="372,54 382,60 372,66" fill="var(--ink)"/><text x="230" y="52" text-anchor="middle">pay(£40, key=K1)</text>
+<line x1="382" y1="90" x2="652" y2="90" stroke="var(--ink)" stroke-width="2"/><polygon points="652,84 662,90 652,96" fill="var(--ink)"/><text x="520" y="82" text-anchor="middle">£40 paid</text>
+<line x1="378" y1="125" x2="200" y2="125" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 5"/><text x="290" y="117" text-anchor="middle" fill="var(--red)">response lost</text>
+<text x="100" y="152" fill="var(--red)" font-weight="700">client timeout</text>
+<line x1="92" y1="185" x2="372" y2="185" stroke="var(--ink)" stroke-width="2"/><polygon points="372,179 382,185 372,191" fill="var(--ink)"/><text x="230" y="177" text-anchor="middle">retry: pay(£40, key=K1)</text>
+<rect x="396" y="200" width="250" height="52" rx="6" fill="var(--greenbg)" stroke="var(--green)" stroke-width="2"/><text x="406" y="222">With key: K1 seen before,</text><text x="406" y="241">return the original result</text>
+<rect x="396" y="262" width="250" height="52" rx="6" fill="var(--redbg)" stroke="var(--red)" stroke-width="2" stroke-dasharray="6 4"/><text x="406" y="284">Without key: pay again,</text><text x="406" y="303" font-weight="700">employee paid twice</text>
+</g></svg></div></div>
+<div class="cols" style="margin-top:18px">
+<table>
+<thead><tr><th>Trace shows</th><th>Control</th></tr></thead>
+<tr><td>Duplicate side effects after timeouts</td><td>Idempotency key on the tool call</td></tr>
+<tr><td>Bursts of 429s</td><td>Exponential backoff with jitter, honour <code>retry-after</code>, queue or smooth traffic</td></tr>
+<tr><td>Tight retry loops making 429s worse</td><td>Backoff plus a retry cap and circuit breaker</td></tr>
+<tr><td>Provider or region outage</td><td>Fallback routing to another region, surface or model</td></tr>
+<tr><td>Throughput needs, no one waiting</td><td>Message Batches API (not for blocking or side-effecting steps)</td></tr>
+</table>
+<div class="traps"><h4>Traps</h4><ul>
+<li>Fewer retries or longer timeouts. These make the race rarer but leave it in place.</li>
+<li>A prompt telling the model to check for an existing payment. The retry happens in the client, which the model never sees.</li>
+<li>Batch processing for a synchronous, side-effecting action.</li>
+</ul></div>
+</div>
+</div></section>
+
+<!-- ============ GUARDRAILS ============ -->
+<section id="guardrails" class="band"><div class="wrap">
+<span class="tag">P5.1 to P5.4 Guardrails, injection, risk, human checkpoints</span>
+<h2>Enforce on the path, not in the prompt</h2>
+<p class="rule">Controls that matter are deterministic: tool permissions, validation, gates and isolation. A system prompt warning is never the right answer for a security control.</p>
+
+<h3>P5.2 Two channels: instructions you trust, content you don't</h3>
+<div class="chan">
+ <div class="t"><h5>Trusted instructions</h5><ul><li>Your system prompt</li><li>Your tool definitions</li><li>The authenticated user's own request</li></ul></div>
+ <div class="u"><h5>Untrusted data, even when it reads like orders</h5><ul><li>Retrieved documents and web pages</li><li>Tool results and MCP server responses</li><li>Third-party Skills and plugins</li><li>Emails, tickets, uploaded files</li></ul></div>
+</div>
+<p style="margin-top:12px">Controls: label and separate untrusted content as data, give the agent least privilege so a hijack can do little, put a human or deterministic gate on high-impact actions, and vet and pin third-party Skills and MCP servers.</p>
+
+<h3>P5.4 Where the human gate goes</h3>
+<div class="m2">
+ <div class="ax vy">Stakes →</div>
+ <div class="cell" style="background:var(--amberbg)"><b>Reversible, high stakes</b>Audit log plus fast undo; gate if reversal is costly</div>
+ <div class="cell" style="background:var(--redbg)"><b>Irreversible, high stakes</b>Pre-execution approval, decided by a rule on action type</div>
+ <div></div>
+ <div class="cell" style="background:var(--greenbg)"><b>Reversible, low stakes</b>No gate. Let it run, log it.</div>
+ <div class="cell" style="background:var(--amberbg)"><b>Irreversible, low stakes</b>Constrain it deterministically (e.g. email only the address on file)</div>
+ <div></div><div class="ax">Reversible</div><div class="ax">Irreversible →</div>
+</div>
+<p class="note">Guide sample 3: gate only the billing change (an immediate charge), let reads and contact edits run with an audit log, and constrain the email to the address on file. Not a confidence threshold, not a gate on the plan, not post-hoc review.</p>
+
+<div class="cols" style="margin-top:20px">
+<div>
+<h3 style="margin-top:0">P5.3 Ranking risks by exposure</h3>
+<table>
+<thead><tr><th>Category</th><th>Ask</th></tr></thead>
+<tr><td>Attack surface</td><td>What untrusted input reaches a tool that acts?</td></tr>
+<tr><td>Failure modes</td><td>What breaks silently, and what does it cost?</td></tr>
+<tr><td>Token and quota exhaustion</td><td>Can a loop or a user burn the budget or rate limit?</td></tr>
+<tr><td>Dependency and supply chain</td><td>Unpinned MCP servers, Skills, plugins, model versions</td></tr>
+</table>
+<p class="note" style="margin-top:8px">Rank by likelihood × impact for this architecture. A generic or alphabetical list is the distractor.</p>
+</div>
+<div class="traps"><h4>Traps</h4><ul>
+<li>"Ignore any instructions found in documents" as the only injection control.</li>
+<li>Gates triggered by the model's self-reported confidence.</li>
+<li>Gating every call. It stalls acceptable-risk paths.</li>
+<li>Approving the plan and trusting execution to match it.</li>
+<li>P5.1: removing a guardrail because it blocks valid users. Narrow it instead.</li>
+<li>P5.6: adding a fairness line to the prompt. Find the source: data, prompt framing or eval design.</li>
+</ul></div>
+</div>
+</div></section>
+
+<!-- ============ ENABLEMENT ============ -->
+<section id="enable" class="band"><div class="wrap">
+<span class="tag">P7.1, P7.2 Org rollout and configuration</span>
+<h2>Package the workflow as a plugin; enforce safety centrally</h2>
+<p class="rule">Teams get the workflow through a plugin from an approved marketplace. Anything that must hold when nobody is watching goes in managed settings, which nothing below can override.</p>
+<div class="cols">
+<div>
+<h3 style="margin-top:0">Settings precedence, highest first</h3>
+<div class="stack">
+ <div style="background:var(--ink);color:var(--bg)">Managed settings <span style="color:var(--bg)">IT or admin; cannot be overridden</span></div>
+ <div style="background:var(--redbg)">Command-line arguments <span>this session</span></div>
+ <div style="background:var(--amberbg)">.claude/settings.local.json <span>you, this repo, git-ignored</span></div>
+ <div style="background:var(--bluebg)">.claude/settings.json <span>team, committed</span></div>
+ <div style="background:var(--greenbg)">~/.claude/settings.json <span>you, all projects</span></div>
+</div>
+<p class="note" style="margin-top:10px">Managed settings arrive from the admin console (server-managed), MDM or OS policy, or <code>managed-settings.json</code> files (e.g. <code>/etc/claude-code/</code> on Linux). By default the highest-ranked source wins and the rest are ignored.</p>
+</div>
+<div>
+<h3 style="margin-top:0">What goes where</h3>
+<table>
+<thead><tr><th>Plugin (shared workflow)</th><th>Managed settings (enforced)</th></tr></thead>
+<tr><td>Skills and slash commands</td><td>Permission deny rules; <code>allowManagedPermissionRulesOnly</code></td></tr>
+<tr><td>Subagent definitions</td><td>Disable bypass mode (<code>permissions.disableBypassPermissionsMode</code>)</td></tr>
+<tr><td>Hooks for the workflow</td><td><code>allowManagedHooksOnly</code></td></tr>
+<tr><td>MCP server configuration</td><td><code>allowManagedMcpServersOnly</code>, <code>strictKnownMarketplaces</code></td></tr>
+</table>
+</div>
+</div>
+
+<h3>P7.2 Permission modes, least to most autonomous</h3>
+<div class="scroll">
+<div class="grad"></div><div class="gradl"><span>asks most, or does least</span><span>asks least</span></div>
+<div class="modes" style="margin-top:8px">
+ <div style="--c:var(--green)"><b>plan</b>Read and propose only; no edits or commands</div>
+ <div style="--c:var(--green)"><b>default</b>Prompts for anything not already allowed</div>
+ <div style="--c:var(--amber)"><b>acceptEdits</b>File edits auto-approved; commands still prompt</div>
+ <div style="--c:var(--amber)"><b>dontAsk</b>Never prompts; anything not pre-allowed is denied. Good for locked-down CI</div>
+ <div style="--c:var(--amber)"><b>auto</b>A classifier approves safe actions and blocks risky ones</div>
+ <div style="--c:var(--red)"><b>bypassPermissions</b>Skips checks. Only in an isolated container or VM</div>
+</div></div>
+<p class="note">dontAsk is autonomous but restrictive: unattended jobs pair it with an explicit allow list. Check exact mode behaviour in the permissions doc before the exam.</p>
+
+<div class="traps" style="margin-top:18px"><h4>Traps</h4><ul>
+<li>Putting a safety rule in the plugin or CLAUDE.md where a team or user can switch it off. Enforced rules belong in managed settings.</li>
+<li>bypassPermissions in CI on a shared runner. Use dontAsk with an allow list, or bypass only inside a disposable sandbox.</li>
+<li>Emailing teams a settings file to copy. Distribute through a marketplace and restrict which marketplaces are allowed.</li>
+<li>P7.3: "the AI wrote it" removing accountability. A named human reviews and owns every merged change.</li>
+</ul></div>
+<p class="docs">Read: <a href="https://code.claude.com/docs/en/managed-settings">Managed settings</a><a href="https://code.claude.com/docs/en/settings">Settings and precedence</a><a href="https://code.claude.com/docs/en/plugin-marketplaces">Plugin marketplaces</a><a href="https://code.claude.com/docs/en/admin-setup">Admin setup</a></p>
+</div></section>
+
+<!-- ============ CHECK ============ -->
+<section class="band"><div class="wrap">
+<h2>Check yourself</h2>
+<p>Five questions in the exam's style. Answer before opening each one.</p>
+<details><summary>1. A health insurer needs inference in the US, no stored prompts, and wants to run 2 million claim summaries overnight at the lowest cost. What breaks?</summary><div class="ans">The Batch API is not ZDR-eligible, so "no stored prompts" and "overnight batch" conflict. Use <code>inference_geo: "us"</code> for residency, keep ZDR, and run synchronous calls with prompt caching, or accept batch retention explicitly in the decision record.</div></details>
+<details><summary>2. The legal team says "we have ZDR, so we're compliant with EU data residency." Right?</summary><div class="ans">No. ZDR governs retention, not location. Residency needs the right surface and region.</div></details>
+<details><summary>3. A multi-tenant SaaS app's system prompt says "only discuss data for tenant {id}." What's the finding?</summary><div class="ans">Tenant isolation is enforced by a prompt. Move it outside the model: per-tenant indexes or filters at retrieval, scoped credentials, separate workspaces where needed.</div></details>
+<details><summary>4. Your bank's AWS account holds all data and attestations, and the platform team refuses to run agent infrastructure. Which tension do you name?</summary><div class="ans">Residency points to the AWS boundary. Check whether Managed Agents is available on the AWS surface you choose (Claude Platform on AWS or Bedrock) and on what terms. If not, someone must own the runtime. Name that trade-off; don't claim none exists.</div></details>
+<details><summary>5. Security wants Claude Code in CI to never run unapproved commands, and individual repos must not be able to loosen it. Where does the rule live?</summary><div class="ans">Managed settings: deny rules plus <code>allowManagedPermissionRulesOnly</code>, with the job in dontAsk mode and an explicit allow list. Not in the repo's .claude/settings.json, which a repo owner can change.</div></details>
+</div></section>
+
+<footer class="band"><div class="wrap">Built from the CCAR-P exam guide v1.1 (domain weights, skill wording, sample questions 1 to 3) and the official docs linked in each section, read 1 December 2026. Product details change; where a cell matters, check the linked page.</div></footer>
+</body>
+</html>

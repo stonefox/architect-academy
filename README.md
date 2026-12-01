@@ -49,6 +49,7 @@ Nothing is tied to a particular Claude account or API key. The "Ask Claude" butt
 | Professional questions (7 domains, 39 skills, every named sub-element tested) | 348 |
 | Flashcards | 175 |
 | Cheat sheets (one per domain) | 12 |
+| Deep reading pages (`web/reading/`, linked from More and Cheat sheets) | 1 (Pro hosting, infra and governance) |
 | Python labs | 8 |
 | Claude Code missions | 8 |
 

@@ -774,12 +774,14 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
   function sheetsView() {
     const s = CAA.state();
     html(`<h1>Cheat sheets</h1><p class="sub">One per domain. About three minutes each. Tables of "do this, not the trap".</p>
+      <h2>Deep reading</h2><div class="card list"><a href="reading/pro-weak-spots.html"><span class="l-ico">📖</span><div class="l-body"><div class="l-title">Pro reading: hosting, infra and governance</div><div class="l-sub">P1.6, P3.2, P3.8, P5, P7 · diagrams, traps, doc links</div></div><span class="chev">›</span></a></div>
       ${['F', 'P'].map(tk => `<h2>${trackName(tk)}</h2><div class="card list">${TR[tk].domains.filter(d => D.sheets[d.id]).map(d =>
         `<a href="#/sheet/${d.id}"><span class="l-ico">${s.reads[d.id] ? '✓' : '📄'}</span><div class="l-body"><div class="l-title">${esc(d.name)}</div><div class="l-sub">${d.id} · ${d.weight}% of exam</div></div><span class="chev">›</span></a>`).join('')}</div>`).join('')}`);
   }
   function sheetView(id) {
     if (!D.sheets[id]) return sheetsView();
-    html(`<a href="#/sheets" class="small">‹ Cheat sheets</a><div class="md card" style="margin-top:8px">${CAA.md(D.sheets[id])}</div>
+    const deep = { P1: 'surfaces', P3: 'auth', P5: 'compliance', P7: 'enable' }[id];
+    html(`<a href="#/sheets" class="small">‹ Cheat sheets</a>${deep ? `<div class="card" style="margin-top:8px"><a href="reading/pro-weak-spots.html#${deep}">📖 Read the full explainer with diagrams ›</a></div>` : ''}<div class="md card" style="margin-top:8px">${CAA.md(D.sheets[id])}</div>
       <div class="grid2" style="margin-top:12px"><button class="btn primary" onclick="CAA.start('domain','${id}')">Drill this domain</button><button class="btn" onclick="CAA.startCardsDomain('${id}');CAA.go('#/cards')">Flashcards</button></div>`);
     const today = CAA.dayKey(Date.now());
     if (!store.events.some(e => e.k === 'r' && e.id === id && CAA.dayKey(e.t) === today)) celebrate(() => store.add('r', { id }));
@@ -974,6 +976,7 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
       ['js:facts', '🔩', 'Product facts drill', 'Claude-specific knowledge only'],
       ['js:mistakes', '↻', 'Mistakes review', nm + ' questions you last got wrong'],
       ['#/sheets', '📄', 'Cheat sheets', '12 domains, phone-sized'],
+      ['reading/pro-weak-spots.html', '📖', 'Pro reading: hosting and governance', 'Surfaces, runtimes, compliance, auth, rollout. With diagrams'],
       ['#/labs', '🧪', 'Labs', 'Python + Claude Code, on your laptop'],
       ['#/badges', '🏅', 'Level and badges', CAA.earnedBadges().length + '/' + CAA.BADGES.length + ' badges'],
       ['js:diag', '🧭', 'Diagnostic (both exams)', '15 Foundations + 5 Pro'],
