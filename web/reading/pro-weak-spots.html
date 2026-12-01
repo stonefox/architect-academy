@@ -142,6 +142,12 @@ footer{font-size:14px;color:var(--mute)}
 .mx-card dl{margin:0;display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr)}
 .mx-card dt,.mx-card dd{margin:0;padding:9px 12px;border-top:1px solid var(--rule);font-size:14px;line-height:1.35}
 .mx-card dt{font-weight:700}
+.aws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:640px){.aws{grid-template-columns:minmax(0,1fr)}}
+.aws>div{border-radius:8px;padding:14px;font-size:14px}
+.aws>div.a{border:2px solid var(--red)}.aws>div.c{border:2px solid var(--blue)}
+.aws b{display:block;font-size:17px}.aws span{display:block;color:var(--mute);margin-bottom:6px}
+.aws ul{margin:0 0 8px;padding-left:18px}.aws em{font-style:normal;font-weight:700}
 .back{display:inline-block;margin-bottom:14px;font-size:15px;font-weight:600;text-decoration:none;color:var(--blue)}
 </style>
 </head>
@@ -201,6 +207,13 @@ footer{font-size:14px;color:var(--mute)}
 </div></div>
 <div class="mx-cards" id="mxCards"></div>
 <p class="note">From the Claude Platform on AWS, data residency, retention and Managed Agents pages as of December 2026. The exam tests the pattern (who processes, who controls region, feature lag), not exact cells. Confirm detail cells in the docs before relying on them.</p>
+
+<h3>AWS: two very different options</h3>
+<div class="aws">
+ <div class="a"><b>Claude Platform on AWS</b><span>Anthropic's own platform, bought and signed into through AWS</span><ul><li>Anthropic runs the model and processes data</li><li>Same Claude API and features, at an AWS URL</li><li>AWS bill, IAM sign-in, your own KMS keys</li><li>Anthropic retention and ZDR; <code>inference_geo</code> pins where it runs</li></ul><em>Pick for: AWS procurement, Anthropic features</em></div>
+ <div class="c"><b>Amazon Bedrock</b><span>AWS's own service, running Claude</span><ul><li>AWS runs the model and processes data</li><li>Bedrock's API and release schedule</li><li>AWS bill, IAM sign-in, KMS keys</li><li>AWS retention; region set by endpoint</li></ul><em>Pick for: data must stay with AWS, accept feature lag</em></div>
+</div>
+<p class="note">The v1.1 guide names Bedrock but not Claude Platform on AWS, so "cloud marketplace surface" in a question means Bedrock, Vertex AI or Foundry.</p>
 
 <div class="cols" style="margin-top:20px">
 <div>
