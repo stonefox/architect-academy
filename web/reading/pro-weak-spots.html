@@ -188,6 +188,23 @@ footer{font-size:14px;color:var(--mute)}
 .thumb .r b{font-size:18px}
 .thumb p{margin:12px 0 0;font-size:14px;opacity:.85;max-width:none}
 @media(max-width:640px){.thumb .r{grid-template-columns:minmax(0,1fr);gap:4px}.thumb .r .to{display:none}.thumb .r b::before{content:"\2192  ";color:var(--red)}}
+/* retrieval */
+.vecs{display:grid;gap:6px;font-size:14px;margin:6px 0 4px}
+.vecs div{display:grid;grid-template-columns:minmax(0,1.1fr) 24px minmax(0,1.4fr) minmax(0,.7fr);gap:8px;align-items:center;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:8px 10px}
+.vecs code{font-size:12.5px;background:none;border:0;padding:0}
+.vecs .ar{color:var(--red);font-weight:800;text-align:center}
+.vecs .near{color:var(--green);font-weight:700;font-size:13px}.vecs .far{color:var(--mute);font-size:13px}
+@media(max-width:640px){.vecs div{grid-template-columns:minmax(0,1fr)}.vecs .ar{text-align:left;line-height:1}}
+.space{max-width:520px;margin:10px 0}.space svg{width:100%;height:auto;display:block}
+.callout{background:var(--ink);color:var(--bg);border-radius:10px;padding:16px 18px;margin:16px 0;box-shadow:inset 6px 0 0 var(--red)}
+.callout h4{margin:0 0 8px;font-size:18px}.callout p{margin:0 0 8px;max-width:none}.callout p:last-child{margin:0}
+.callout code{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}}
+.two>div{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px;font-size:14px}
+.two>div>b:first-child{display:block;font-size:16px;margin-bottom:4px}.two ul{margin:6px 0 0;padding-left:18px}
+.codeblk{margin:8px 0 0;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:12px;font-size:13px;line-height:1.5;overflow-x:auto;white-space:pre}
+.codeblk code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
 </style>
 </head>
 <body>
@@ -201,13 +218,14 @@ footer{font-size:14px;color:var(--mute)}
 <a href="#runtimes"><span class="tag">P1.6</span><b>Agent runtimes</b><span>Messages loop, Agent SDK, Managed Agents</span></a>
 <a href="#compliance"><span class="tag">P5.5 · 16% domain</span><b>Compliance controls</b><span>Residency, ZDR, PII, audit, tenancy</span></a>
 <a href="#auth"><span class="tag">P3.2 · 21% domain</span><b>Auth and secrets</b><span>Credential exposure, escalation</span></a>
+<a href="#retrieval"><span class="tag">P3.5</span><b>Retrieval</b><span>Embeddings, BM25, RAG, full context</span></a>
 <a href="#reliability"><span class="tag">P3.8</span><b>Reliability controls</b><span>429s, retries, idempotency, fallback</span></a>
 <a href="#guardrails"><span class="tag">P5.1 to P5.4</span><b>Guardrails and gates</b><span>Injection, HITL, risk ranking</span></a>
 <a href="#enable"><span class="tag">P7.1, P7.2 · 8% domain</span><b>Org rollout</b><span>Plugins, managed settings, modes</span></a>
 </div>
 </div></header>
 
-<nav class="jump"><a href="#surfaces">Surfaces</a><a href="#runtimes">Runtimes</a><a href="#compliance">Compliance</a><a href="#auth">Auth</a><a href="#reliability">Reliability</a><a href="#guardrails">Guardrails</a><a href="#enable">Rollout</a></nav>
+<nav class="jump"><a href="#surfaces">Surfaces</a><a href="#runtimes">Runtimes</a><a href="#compliance">Compliance</a><a href="#auth">Auth</a><a href="#retrieval">Retrieval</a><a href="#reliability">Reliability</a><a href="#guardrails">Guardrails</a><a href="#enable">Rollout</a></nav>
 
 <!-- ============ SURFACES ============ -->
 <section id="surfaces" class="band"><div class="wrap">
@@ -505,6 +523,119 @@ for event in stream(s):
 <li>Widening permissions so the agent stops failing. Scope down, not up.</li>
 </ul></div>
 </div>
+</div></section>
+
+<!-- ============ RETRIEVAL ============ -->
+<section id="retrieval" class="band"><div class="wrap">
+<span class="tag">P3.5 Retrieval architecture selection</span>
+<h2>Pick the retrieval shape from size, change rate and query type</h2>
+<p class="rule">If the knowledge fits in the prompt and rarely changes, send it all and cache it. If not, retrieve: hybrid search, context on each chunk, a reranker. When answers miss, fix the retrieval layer, not the model size.</p>
+
+<h3>What an embedding model does</h3>
+<p>An embedding model turns a piece of text into a list of numbers (a vector) that represents its <b>meaning</b>. Texts that mean similar things get vectors that sit close together, even when they share no words. It does not write text; it only measures similarity.</p>
+<div class="vecs">
+ <div><span>"How do I reset my password?"</span><span class="ar">&rarr;</span><code>[0.12, -0.88, 0.41, &hellip;, 0.07]</code><span class="far">reference</span></div>
+ <div><span>"I forgot my login credentials"</span><span class="ar">&rarr;</span><code>[0.10, -0.85, 0.44, &hellip;, 0.09]</code><span class="near">very close</span></div>
+ <div><span>"Quarterly revenue grew 3%"</span><span class="ar">&rarr;</span><code>[-0.71, 0.22, -0.30, &hellip;, 0.65]</code><span class="far">far away</span></div>
+</div>
+<p class="note">Real vectors have hundreds or thousands of numbers. Picture each one as a point; the model is trained so that points close together mean similar things.</p>
+<div class="space"><svg viewBox="0 0 360 190" role="img" aria-label="Two clusters of points: password and login phrases close together, finance phrases close together, far apart from each other">
+<g font-family="Schibsted Grotesk,system-ui" font-size="11.5" fill="var(--ink)">
+<rect x="1" y="1" width="358" height="188" rx="8" fill="var(--panel)" stroke="var(--rule)"/>
+<ellipse cx="95" cy="70" rx="85" ry="48" fill="var(--greenbg)" stroke="var(--green)" stroke-dasharray="4 4"/>
+<circle cx="55" cy="55" r="5" fill="var(--green)"/><text x="64" y="59">reset my password</text>
+<circle cx="70" cy="80" r="5" fill="var(--green)"/><text x="79" y="84">forgot login</text>
+<circle cx="80" cy="102" r="5" fill="var(--green)"/><text x="89" y="106">MFA not working</text>
+<ellipse cx="262" cy="128" rx="90" ry="36" fill="var(--bluebg)" stroke="var(--blue)" stroke-dasharray="4 4"/>
+<circle cx="205" cy="118" r="5" fill="var(--blue)"/><text x="214" y="122">Q3 revenue up 3%</text>
+<circle cx="225" cy="142" r="5" fill="var(--blue)"/><text x="234" y="146">annual earnings</text>
+<text x="20" y="178" fill="var(--mute)" font-size="10.5">login cluster</text><text x="270" y="180" fill="var(--mute)" font-size="10.5">finance cluster</text>
+</g></svg></div>
+
+<div class="two">
+ <div><b>Embedding model</b>Text in, one vector out. Very cheap and fast. Its job is to <b>find</b> the relevant chunks. Anthropic does not make one; its docs point to Voyage AI.</div>
+ <div><b>LLM (Claude)</b>Text in, generated text out. Costs much more per call. Its job is to <b>read and answer</b> from the chunks retrieval found.</div>
+</div>
+
+<div class="callout">
+ <h4>Does the corpus change a string's vector? No.</h4>
+ <p>An embedding depends only on <b>the text you send</b> and <b>the model</b> (plus the <code>input_type</code> hint). Embed "reset my password" against a 10-document corpus or a 10-million-document corpus and you get the same vector. That is why you can embed new documents one at a time without touching the old ones.</p>
+ <p>BM25 is the opposite. Its scores <b>do</b> depend on the corpus, because a word counts for more when it is rare across all documents. Add documents and BM25 scores shift.</p>
+</div>
+<div class="two">
+ <div><b>What does change a chunk's vector</b><ul>
+  <li>The chunk text: where you split it, or a context line added in front (contextual retrieval)</li>
+  <li>A different embedding model, or a new version of it. Vectors from different models are not comparable, so a model change means re-embedding everything</li>
+ </ul></div>
+ <div><b>What does not</b><ul>
+  <li>Other documents in the corpus</li>
+  <li>The order you indexed them in</li>
+  <li>Which questions users ask</li>
+ </ul></div>
+</div>
+
+<h3>Where embeddings sit in RAG</h3>
+<p class="lbl" style="font-weight:700;margin-bottom:4px">Index time (once, and whenever documents change)</p>
+<div class="scroll"><div class="pipe">
+ <div class="st"><b>Documents</b>Handbook, tickets, wiki</div><div class="cn">&rarr;</div>
+ <div class="st"><b>Split into chunks</b>Optionally prefix each with a context line</div><div class="cn">&rarr;</div>
+ <div class="st"><b>Embedding model</b>One vector per chunk</div><div class="cn">&rarr;</div>
+ <div class="st good"><b>Vector database</b>Plus a BM25 index for hybrid search</div>
+</div></div>
+<p class="lbl" style="font-weight:700;margin:14px 0 4px">Query time (every question)</p>
+<div class="scroll"><div class="pipe">
+ <div class="st"><b>Question</b>"I can't log in"</div><div class="cn">&rarr;</div>
+ <div class="st"><b>Embed the question</b>Same model as the chunks</div><div class="cn">&rarr;</div>
+ <div class="st"><b>Find nearest</b>Vector search + BM25, then rerank</div><div class="cn">&rarr;</div>
+ <div class="st good"><b>Claude</b>Answers from the top chunks, with citations</div>
+</div></div>
+
+<h3>In code</h3>
+<pre class="codeblk"><code>import voyageai, numpy as np
+vo = voyageai.Client()   # reads VOYAGE_API_KEY
+
+chunks = [
+    "To reset your password, go to Settings &gt; Security &gt; Reset.",
+    "Travel over $500 needs manager approval.",
+    "MFA codes expire after 30 seconds.",
+]
+# Index time: embed every chunk once and store the vectors
+docs = np.array(vo.embed(chunks, model="voyage-3.5",
+                         input_type="document").embeddings)
+
+# Query time: embed the question with the same model
+q = np.array(vo.embed(["I can't log in, forgot my credentials"],
+                      model="voyage-3.5", input_type="query").embeddings[0])
+
+# Cosine similarity: how closely two vectors point the same way
+scores = docs @ q / (np.linalg.norm(docs, axis=1) * np.linalg.norm(q))
+print(chunks[scores.argmax()])   # the password chunk, with almost no shared words</code></pre>
+<p class="note">Model names change; check Voyage's docs for the current one. In production a vector database (pgvector, Pinecone and similar) replaces the numpy maths.</p>
+
+<div class="cols" style="margin-top:22px">
+<table>
+<thead><tr><th>Query</th><th>BM25 (exact words)</th><th>Embeddings (meaning)</th></tr></thead>
+<tr><td>"forgot my login credentials" &rarr; password-reset doc</td><td>Misses: no shared words</td><td>Finds it: same meaning</td></tr>
+<tr><td>"error TS-4012" &rarr; doc naming TS-4012</td><td>Finds it: exact token</td><td>May drift to a similar error</td></tr>
+<tr><td>Fix</td><td colspan="2"><b>Hybrid search</b>: run both, merge, rerank the top results</td></tr>
+</table>
+<div class="traps"><h4>Traps</h4><ul>
+<li>A bigger model to fix wrong answers when the right chunk was never retrieved.</li>
+<li>Switching embedding model without re-embedding the corpus.</li>
+<li>Embeddings alone for IDs, error codes and names, where exact match matters.</li>
+<li>Building RAG for a small, stable knowledge base that fits in a cached prompt.</li>
+</ul></div>
+</div>
+
+<h3>Choosing the retrieval shape</h3>
+<div class="scroll"><table style="min-width:640px">
+<thead><tr><th>Shape</th><th>How it works</th><th>Fits when</th></tr></thead>
+<tr><td><b>Full context + caching</b></td><td>Send the whole knowledge base every call; cache the prefix</td><td>Small (roughly 200K tokens or less) and stable; no index to build</td></tr>
+<tr><td><b>RAG</b></td><td>Embed and index chunks; retrieve the top few per question</td><td>Too large for the prompt, or each question needs only a slice</td></tr>
+<tr><td><b>Contextual retrieval</b></td><td>RAG, with a short context line added to each chunk before embedding and BM25 indexing, plus reranking</td><td>RAG misses because chunks lose their context ("revenue grew 3%" for which company?)</td></tr>
+<tr><td><b>Agentic search</b></td><td>The model searches with tools as it goes (grep, search APIs), just in time</td><td>Content changes constantly, or the path to the answer is exploratory, as in code</td></tr>
+</table></div>
+<p class="docs">Read: <a href="https://www.anthropic.com/news/contextual-retrieval">Contextual Retrieval</a><a href="https://platform.claude.com/docs/en/build-with-claude/embeddings">Embeddings</a><a href="https://platform.claude.com/docs/en/build-with-claude/search-results">Search results</a><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering</a></p>
 </div></section>
 
 <!-- ============ RELIABILITY ============ -->
