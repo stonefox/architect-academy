@@ -442,11 +442,20 @@
     session = null; CAA.LS.del('caa.session'); go('#/');
   };
 
+  // Human-readable topic tag: "Domain › Task", parenthetical detail dropped. Code stays in the hover title.
+  function shortName(n) { return String(n || '').replace(/\s*\(.*\)\s*$/, ''); }
+  function topicTag(id, track) {
+    const t = I.TASK[id]; if (!t) return `<span class="tag dom">${esc(id)}</span>`;
+    const d = I.DOMAIN[t.domain];
+    const label = (d ? shortName(d.name) + ' › ' : '') + shortName(t.name);
+    return `<span class="tag topic ${track === 'P' ? 'pro' : 'dom'}" title="${esc(id + ': ' + t.name)}">${track === 'P' ? 'PRO · ' : ''}${esc(label)}</span>`;
+  }
+
   function qMeta(q, showScenario) {
     const t = I.TASK[q.task];
     const bits = [];
     if (q.scenario && I.SCEN[q.scenario] && showScenario) bits.push(`<span class="tag dom">${SCEN_ICON[I.SCEN[q.scenario].icon] || ''} ${esc(I.SCEN[q.scenario].name)}</span>`);
-    bits.push(`<span class="tag ${q.track === 'P' ? 'pro' : 'dom'}">${q.track === 'P' ? 'PRO ' : ''}${q.task}</span>`);
+    bits.push(topicTag(q.task, q.track));
     if (q.kind === 'fact') bits.push(`<span class="tag fact" title="Needs specific product knowledge">product fact</span>`);
     bits.push(`<span class="tag dom" title="difficulty">${'●'.repeat(q.difficulty)}${'○'.repeat(3 - q.difficulty)}</span>`);
     if (q.verify) bits.push(`<span class="tag verify" title="Relies on product details beyond the exam guide. Double-check against current docs.">verify</span>`);
@@ -742,8 +751,8 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
     const c = cs.list[cs.i]; const t = I.TASK[c.task];
     html(`<div class="qhead"><button class="close" onclick="CAA.endCards()">✕</button><div class="qprog"><span style="width:${cs.i / cs.list.length * 100}%"></span></div><span class="small muted">${cs.i + 1}/${cs.list.length}</span></div>
       <div class="fc-wrap"><div class="fc" id="fc">
-        <div class="fc-face"><div class="fc-meta"><span class="tag ${t.track === 'P' ? 'pro' : 'dom'}">${c.task}</span>${c.verify ? '<span class="tag verify">verify</span>' : ''}</div><div class="fc-txt">${CAA.inline(c.front)}</div><div class="fc-hint">Tap to flip</div></div>
-        <div class="fc-face back"><div class="fc-meta"><span class="tag dom">${esc(t.name.slice(0, 48))}</span></div><div class="fc-txt">${CAA.inline(c.back)}</div><div class="fc-hint">Swipe ← again · → got it</div></div>
+        <div class="fc-face"><div class="fc-meta">${topicTag(c.task, t.track)}${c.verify ? '<span class="tag verify">verify</span>' : ''}</div><div class="fc-txt">${CAA.inline(c.front)}</div><div class="fc-hint">Tap to flip</div></div>
+        <div class="fc-face back"><div class="fc-meta">${topicTag(c.task, t.track)}</div><div class="fc-txt">${CAA.inline(c.back)}</div><div class="fc-hint">Swipe ← again · → got it</div></div>
       </div></div>
       <div class="grid3"><button class="btn" data-g="0">↺ Again</button><button class="btn primary" data-g="1">Got it</button><button class="btn" data-g="2">Easy</button></div>`);
     const fc = q$('#fc');
