@@ -169,6 +169,25 @@ footer{font-size:14px;color:var(--mute)}
 .rt pre{margin:0;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:10px;font-size:12.5px;line-height:1.45;overflow-x:auto;white-space:pre}
 .rt pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
 .rt .lbl{font-weight:700;font-size:13px;margin:0 0 -4px}
+/* runtime examples + rule of thumb */
+.ex{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media(max-width:900px){.ex{grid-template-columns:minmax(0,1fr)}}
+.ex>div{background:var(--panel);border:1px solid var(--rule);border-top:5px solid var(--ink);border-radius:0 0 8px 8px;padding:14px;font-size:14px}
+.ex h4{margin:0 0 2px;font-size:17px}
+.ex .when{color:var(--mute);margin:0 0 10px}
+.ex ol{margin:0;padding-left:20px}
+.ex li{margin-bottom:10px}.ex li:last-child{margin-bottom:0}
+.ex li b{display:block}
+.ex li em{font-style:normal;display:block;margin-top:2px;border-left:3px solid var(--green);padding-left:8px}
+.thumb{background:var(--ink);color:var(--bg);border-radius:10px;padding:18px 20px;margin:22px 0 6px;box-shadow:inset 6px 0 0 var(--red)}
+.thumb h4{margin:0 0 12px;font-size:19px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.thumb h4 span{white-space:nowrap;background:var(--red);color:var(--panel);font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:3px}
+.thumb .r{display:grid;grid-template-columns:minmax(0,1.4fr) 28px minmax(0,1fr);gap:10px;align-items:center;padding:10px 0;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent)}
+.thumb .r:first-of-type{border-top:0}
+.thumb .r .to{color:var(--red);font-weight:800;font-size:20px;text-align:center}
+.thumb .r b{font-size:18px}
+.thumb p{margin:12px 0 0;font-size:14px;opacity:.85;max-width:none}
+@media(max-width:640px){.thumb .r{grid-template-columns:minmax(0,1fr);gap:4px}.thumb .r .to{display:none}.thumb .r b::before{content:"\2192  ";color:var(--red)}}
 </style>
 </head>
 <body>
@@ -357,6 +376,46 @@ for event in stream(s):
     handle(event)</code></pre>
   <p class="lbl">Started by</p><p>Whatever already triggers work: a backend endpoint, cron job, webhook, queue or Slack bot. The Console is for prototyping and inspecting runs. It is not the Claude desktop or CLI apps. First-party only, in beta.</p>
  </div>
+</div>
+
+<h3>Three real examples of each</h3>
+<p>The green line under each example is the clue that picks the runtime.</p>
+<div class="ex">
+ <div>
+  <h4>Messages API loop</h4>
+  <p class="when">You write the loop on your servers. Simple or fixed flows, tight control, or a cloud surface.</p>
+  <ol>
+   <li><b>Support ticket classifier</b>One call per ticket: classify urgency and category, return JSON.<em>No real loop, so an agent framework is overkill.</em></li>
+   <li><b>Chatbot in your app with two tools</b><code>lookup_order</code> and <code>issue_refund</code>.<em>You decide in code when a refund needs human approval, log every step, enforce limits.</em></li>
+   <li><b>Bank document extraction on Bedrock</b>Extract, validate against a schema, retry if invalid.<em>Data must stay in AWS and Managed Agents isn't there, so you write a small loop.</em></li>
+  </ol>
+ </div>
+ <div>
+  <h4>Agent SDK or headless Claude Code</h4>
+  <p class="when">Anthropic's loop runs on your machine with built-in file and shell tools.</p>
+  <ol>
+   <li><b>Pull request reviewer in CI</b>A GitHub Action runs <code>claude -p "review this diff"</code> on every PR and posts comments.<em>Needs the checked-out repo, which the CI runner already has.</em></li>
+   <li><b>Nightly dependency upgrader</b>A cron job bumps packages, runs tests, fixes what broke, opens a PR.<em>Many read, edit and run cycles you don't want to build yourself.</em></li>
+   <li><b>Internal data analyst agent</b>Embedded with the SDK, queries your internal database, writes reports.<em>The database is only reachable inside your network, so the agent runs there.</em></li>
+  </ol>
+ </div>
+ <div>
+  <h4>Claude Managed Agents</h4>
+  <p class="when">Anthropic hosts the loop, sandbox and session state. Long or async work, first-party only.</p>
+  <ol>
+   <li><b>"Research this company" button in a SaaS product</b>Your backend starts a session; the report arrives 20 minutes later.<em>You don't want to scale sandboxes for thousands of users.</em></li>
+   <li><b>Slack bot for multi-step tasks</b>"Pull last week's metrics, build a chart, summarise." One session per thread.<em>Anthropic keeps history and files between messages.</em></li>
+   <li><b>Small team automating back-office work</b>Overnight: reconcile invoices, draft replies, fill spreadsheets.<em>No platform engineers to run containers or queues.</em></li>
+  </ol>
+ </div>
+</div>
+
+<div class="thumb">
+ <h4><span>Rule of thumb</span>Find the one clue in the scenario</h4>
+ <div class="r"><div>"Must stay in AWS, GCP or Azure", or "full control over each step"</div><div class="to">&rarr;</div><b>Messages API loop</b></div>
+ <div class="r"><div>"Coding agent", "CI", or "needs our internal network or files"</div><div class="to">&rarr;</div><b>Agent SDK</b></div>
+ <div class="r"><div>"Long-running", "many users", "we don't want to run infrastructure"</div><div class="to">&rarr;</div><b>Managed Agents</b></div>
+ <p>Real systems overlap; the PR reviewer could also run on Managed Agents. Exam questions plant one clue that rules the others out, most often residency, which rules out Managed Agents.</p>
 </div>
 
 <h3>Decision order for a P1.6 scenario</h3>
