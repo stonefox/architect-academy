@@ -390,6 +390,118 @@
   "decider": "Trade-off with owner and trigger. The 96% summary also cites evidence, but it names no failure pattern, mitigation or owner."
  },
  {
+  "id": "P6.2-06",
+  "track": "P",
+  "task": "P6.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "The draft 'Consequences' section of an ADR for a ticket-routing classifier is shown. The change board's rule is that every residual risk in an ADR must name the person who accepts it. What is the one change needed before approval?",
+  "artifact": {
+   "lang": "markdown",
+   "title": "adr-014-ticket-routing.md",
+   "code": "## Consequences\n- Eval of 400 labelled tickets: 4% misrouted.\n- Misroutes cluster in billing tickets that mention two products.\n- Mitigation: billing tickets naming two products go to the human queue.\n- Re-run the eval on any model, prompt or category change."
+  },
+  "options": [
+   {
+    "t": "Name the support lead as owner of the remaining misroute risk at the stated 4% rate.",
+    "why": "Wins. Evidence, failure pattern, mitigation and trigger are already there; the only gap against the board's rule is who accepts the residual risk."
+   },
+   {
+    "t": "Raise the target to 99% accuracy and hold approval until a new prompt reaches it on the same eval set.",
+    "why": "Chases a different goal. The board asked for an owner of the risk, not a lower error rate, and 99% may never be reachable."
+   },
+   {
+    "t": "Add a line saying Claude may make occasional mistakes and that agents should apply their usual judgement.",
+    "why": "A generic caveat adds no owner, number or action, so the board's rule is still unmet."
+   },
+   {
+    "t": "Replace the eval re-run trigger with a quarterly satisfaction survey of support agents about routing quality.",
+    "why": "Swaps measured evidence for opinion and removes the change trigger, while still naming no owner."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A good Consequences section has measured evidence, where failures concentrate, a mitigation, a named owner of the residual risk and a re-evaluation trigger. Check which of those is missing.",
+  "verify": false,
+  "source": "P guide P6.2",
+  "decider": "Board's rule: residual risk needs a named owner. A 99% target would also reduce risk, but the board asked who accepts the risk, not for a different error rate."
+ },
+ {
+  "id": "P6.2-07",
+  "track": "P",
+  "task": "P6.2",
+  "scenario": null,
+  "type": "multi",
+  "difficulty": 3,
+  "stem": "An insurer's ADR adopts Claude to draft claim summaries for adjusters. Risk management will sign off only if the Consequences section states the measured trade-off and what happens when conditions change, without overstating certainty about model behaviour. Select TWO statements that belong in it.",
+  "options": [
+   {
+    "t": "Eval of 250 claims: 6% omitted a policy exclusion, mostly multi-policy claims, so adjusters review those.",
+    "why": "Wins. A measured rate, where failures concentrate and a targeted mitigation state the trade-off honestly."
+   },
+   {
+    "t": "Re-run the same eval on any model, prompt or template change; the claims operations lead owns it.",
+    "why": "Wins. A change trigger plus a named owner covers what happens when conditions shift."
+   },
+   {
+    "t": "Summaries will not contain invented facts, because temperature is set to 0 for every request to the model.",
+    "why": "Overstates certainty. Temperature 0 makes output more consistent, not guaranteed correct."
+   },
+   {
+    "t": "Summary quality is confirmed by positive feedback from the five adjusters who used the tool during the pilot.",
+    "why": "Anecdote from a small group, with no error rate or failure pattern, is not evidence a board can rely on."
+   },
+   {
+    "t": "The residual risk of errors is low and has been judged acceptable for this use case by the project team.",
+    "why": "States a conclusion with no number, no failure pattern and no accountable owner outside the project team."
+   }
+  ],
+  "answer": [
+   0,
+   1
+  ],
+  "explain": "Consequences should read like evidence plus a plan: the measured rate, where it fails, the mitigation, who owns the residual risk and what triggers re-evaluation. Guarantees and vague reassurance both fail.",
+  "verify": false,
+  "source": "P guide P6.2",
+  "decider": "Measured trade-off plus change plan. Pilot feedback also sounds like evidence, but it gives no error rate or failure pattern to act on."
+ },
+ {
+  "id": "P6.2-08",
+  "track": "P",
+  "task": "P6.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "An accepted ADR for a ticket classifier records a 4% misroute rate on a 400-ticket eval set and says 'Re-run the eval on any model change'. A newer Claude model is now available and the team wants to switch next week. The board requires evidence comparable with the recorded baseline. What should happen first?",
+  "options": [
+   {
+    "t": "Run the same 400-ticket eval on the new model, compare with 4%, and record it in a superseding ADR.",
+    "why": "Wins. Same eval set gives a comparable number, and a superseding ADR keeps the history of why the decision changed."
+   },
+   {
+    "t": "Switch to the new model straight away, since newer models score higher on public benchmarks, and update the ADR afterwards.",
+    "why": "Public benchmarks are not your traffic, and switching first ignores the ADR's own re-evaluation trigger."
+   },
+   {
+    "t": "Spot-check 20 recent tickets on the new model and, if none are misrouted, edit the original ADR's numbers in place.",
+    "why": "Twenty tickets cannot be compared with a 4% rate on 400, and editing an accepted ADR erases the original decision record."
+   },
+   {
+    "t": "Run a fresh eval written for the new model's strengths, so its results reflect what the upgrade actually improves.",
+    "why": "A different eval set produces a number that cannot be compared with the recorded baseline."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "An ADR's re-evaluation trigger is a commitment. When it fires, rerun the same evaluation so results compare with the baseline, and record the outcome as a new decision rather than rewriting history.",
+  "verify": false,
+  "source": "P guide P6.2 + general ADR practice",
+  "decider": "Comparable with the recorded baseline. A spot check is also quick evidence, but 20 tickets cannot be compared with a 4% rate on 400."
+ },
+ {
   "id": "P6.3-01",
   "track": "P",
   "task": "P6.3",
