@@ -548,17 +548,17 @@
     "why": "More chunks add input tokens and latency and dilute attention, which risks the SLA with a weaker accuracy gain."
    },
    {
-    "t": "Add contextual retrieval and BM25 hybrid search at index time, plus a small reranker over the top 20.",
+    "t": "Add contextual retrieval at index time and BM25 hybrid search, plus a small reranker over the top 20.",
     "why": "Most misses are retrieval misses. Index-time context and hybrid search raise recall at almost no query-time cost, and a 120 ms rerank fits the remaining 0.5 s."
    }
   ],
   "answer": [
    3
   ],
-  "explain": "Fix the dominant failure at the cheapest point. Index-time improvements raise retrieval quality without adding per-query latency, which protects the second constraint.",
+  "explain": "Fix the dominant failure at the cheapest point. Context added at index time costs nothing per query, and the extra BM25 lookup adds only milliseconds, so retrieval improves while the latency constraint holds.",
   "verify": true,
   "source": "P guide P3.3 + general knowledge (contextual retrieval)",
-  "decider": "Fix the dominant failure within 0.5 s of headroom. LLM-based reranking would also lift recall, but its 1.8 seconds per query breaks the latency SLA."
+  "decider": "Fix the dominant failure within 0.5 s of headroom. An LLM reranker would also fix the ranking, but its 1.8 seconds per query breaks the latency SLA."
  },
  {
   "id": "P3.3-05",
