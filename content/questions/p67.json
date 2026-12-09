@@ -1219,6 +1219,45 @@
   "decider": "Untrusted input plus admin key. Dropping the flag and using an allowlist would also help, but the admin key stays within reach of injected instructions."
  },
  {
+  "id": "P7.2-08",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team runs Claude Code headless in CI (`claude -p`) to fix lint errors. They added the PreToolUse hook below to stop any `rm -rf`. Last night a run deleted the `dist/` folder anyway. What is the most effective fix?",
+  "artifact": {
+   "lang": "python",
+   "title": "pre_bash_guard.py  (PreToolUse, matcher: Bash)",
+   "code": "import json, sys\ndata = json.load(sys.stdin)\ncmd = data[\"tool_input\"].get(\"command\", \"\")\nif \"rm -rf\" in cmd:\n    print(\"Blocked: rm -rf not allowed in CI\", file=sys.stderr)\n    sys.exit(1)\nsys.exit(0)\n\n# run log (excerpt)\n# tool_use     Bash: rm -rf dist/ && npm run build\n# PreToolUse:Bash hook error: Blocked: rm -rf not allowed in CI\n# tool_result  (exit 0) build complete"
+  },
+  "options": [
+   {
+    "t": "Add \"Never run rm -rf\" to CLAUDE.md, since the model ignored the warning the hook printed.",
+    "why": "The model ignored nothing: exit 1 never blocked the call. An instruction is advice, so it cannot replace a hook that enforces."
+   },
+   {
+    "t": "Move the check into a PostToolUse hook so it inspects the command once the tool has run.",
+    "why": "PostToolUse runs after the tool, so the folder is already deleted by the time it fires."
+   },
+   {
+    "t": "Make the hook exit with code 2, or print a `permissionDecision: \"deny\"` JSON object and exit 0.",
+    "why": "Wins. Exit 2 is the blocking code, and stderr goes to Claude as the reason. Any other non-zero code is a non-blocking error, and the call goes ahead."
+   },
+   {
+    "t": "Run the CI job with `--permission-mode plan` so Claude cannot change anything during the run.",
+    "why": "Plan mode also stops file edits, so the job could no longer fix any lint errors."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "For command hooks, exit 2 means block, and stderr is fed to Claude. Exit 0 means success, with any JSON on stdout read as a decision. Any other code is a non-blocking error, so the action proceeds. A substring check is also easy to bypass (`rm -fr`), so pair it with a permission deny rule and a sandbox.",
+  "verify": true,
+  "source": "P guide P7.2 + Claude Code hooks docs",
+  "decider": "The log says hook error and the build ran. A CLAUDE.md rule would also discourage rm -rf, but the fault is that exit 1 never blocks."
+ },
+ {
   "id": "P7.3-01",
   "track": "P",
   "task": "P7.3",

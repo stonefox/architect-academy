@@ -210,6 +210,40 @@
   "decider": "Root cause is inherited tools. Making the orchestrator read-only would also stop the stray edit, but it removes write access the writer and publisher legitimately need."
  },
  {
+  "id": "P3.1-06",
+  "track": "P",
+  "task": "P3.1",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A data team uses Claude Code to investigate production incidents by running `psql` against the production Postgres database. Engineers connect with their own database logins, some of which have write access for other duties. The team lead's requirement is: \"Claude must not be able to modify production data, however the command is written.\" Which control meets that requirement?",
+  "options": [
+   {
+    "t": "Add deny rules for `Bash(psql * DELETE*)`, `Bash(psql * UPDATE*)` and `Bash(psql * DROP*)` in `.claude/settings.json`.",
+    "why": "Text patterns miss lowercase SQL, TRUNCATE, INSERT, `psql -f file.sql` and writes inside a CTE. Bash rules match the usual command forms and are not a security boundary."
+   },
+   {
+    "t": "Add a PreToolUse hook that exits with code 2 when the SQL text contains any write keyword, case-insensitively.",
+    "why": "Deterministic and stronger than a deny rule, but it still inspects a string. SQL read from a file, or `SELECT archive_old_orders()` calling a function that deletes, gets past it."
+   },
+   {
+    "t": "Use a separate investigation login whose database role is granted `SELECT` only on the tables it needs.",
+    "why": "Wins. Postgres checks the role's grants on every statement, so no spelling of the command, file or function call can write."
+   },
+   {
+    "t": "Add a CLAUDE.md rule telling Claude to run only `SELECT` statements and to stop if a query would change data.",
+    "why": "An instruction shapes what Claude tries but enforces nothing, so it cannot meet a requirement that holds however the command is written."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "When a requirement must hold however the command is written, enforce it in the system that owns the resource: database grants, cluster RBAC, a sandbox. Pattern matching on command text lowers how often things go wrong but cannot guarantee it. The read-only role must also not own tables or inherit a write role.",
+  "verify": false,
+  "source": "P guide P3.1",
+  "decider": "However the command is written. The exit-2 hook would also block most writes, but it reads text, so a function call or a SQL file still gets through."
+ },
+ {
   "id": "P3.2-01",
   "track": "P",
   "task": "P3.2",
@@ -1105,21 +1139,21 @@
    },
    {
     "t": "It should be loosened to `Bash(kubectl:*)` since the deny rules already block delete and apply.",
-    "why": "A broad allow with a short deny-list leaves exec, patch, edit, scale and others permitted. The narrow allow-list is what keeps it read-only."
+    "why": "A broad allow with a short deny-list lets exec, patch, edit, scale and others run without a prompt. A narrow allow-list names the safe commands instead of every dangerous one."
    },
    {
     "t": "It should become an agent handoff to a cluster-operations agent so that commands are reasoned about separately.",
     "why": "Nothing here needs separate state or reasoning, so a handoff only adds cost."
    },
    {
-    "t": "Appropriate: direct CLI calls reuse existing authentication with no extra hop, and the allow-list keeps it read-only.",
-    "why": "The CLI is already scriptable and authenticated as the user, so direct use is simplest. The narrow allow-list keeps the footprint minimal."
+    "t": "Appropriate: the CLI reuses existing authentication with no extra hop, and only reads run without a prompt.",
+    "why": "The CLI is already scriptable and authenticated as the user, so direct use is simplest. Reads run without a prompt, and anything else asks the engineer first."
    }
   ],
   "answer": [
    3
   ],
-  "explain": "For simple, already-authenticated command line tools, direct CLI calls win on latency and simplicity. Scope them with a narrow allow-list rather than a broad allow plus deny-list.",
+  "explain": "For simple, already-authenticated command line tools, direct CLI calls win on latency and simplicity. Scope them with a narrow allow-list rather than a broad allow plus deny-list. Unlisted commands prompt rather than fail, so the guarantee of read-only access comes from the cluster's RBAC on the engineer's credentials.",
   "verify": true,
   "source": "P guide P3.6 + general knowledge (permission rule syntax)",
   "decider": "No new services, minimal latency. An MCP wrapper would also give central audit, but it adds a new service and credentials the team ruled out."
@@ -1172,6 +1206,40 @@
   "explain": "Pick by latency, security and statefulness: MCP for shared discoverable tools, direct calls for deterministic or scriptable steps, handoff when the other side must reason and hold state.",
   "verify": false,
   "source": "P guide P3.6"
+ },
+ {
+  "id": "P3.6-06",
+  "track": "P",
+  "task": "P3.6",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "Five teams build on Claude. Two use Claude Code, one uses Claude Desktop and two run custom agents built with the Agent SDK. All five need to create, search and update tickets in the internal ticketing system, whose API adds or changes fields about once a month. Security wants one place to enforce per-user authorisation and audit every ticket change made by an AI client. What is the most appropriate connection mechanism?",
+  "options": [
+   {
+    "t": "Have each team define the ticketing endpoints as tools in its own agent and call the API directly.",
+    "why": "Proportionate for one agent, but here five copies drift with each monthly API change, and authorisation and audit are implemented five times instead of once."
+   },
+   {
+    "t": "Create a dedicated ticketing agent and have every team's agent hand off ticket work to it.",
+    "why": "Centralises through a model loop, so the auth check becomes an LLM judgement and every ticket action costs an extra agent run. Claude Code and Desktop also have no native way to hand off to it."
+   },
+   {
+    "t": "Give each client a shell tool and a documented set of `curl` commands for the ticketing API.",
+    "why": "Grants a whole shell to reach one API, puts tokens in model-written commands, and leaves no single point to check authorisation or audit."
+   },
+   {
+    "t": "Build one MCP server for the ticketing system that every team's client connects to.",
+    "why": "Wins. All three client types speak MCP, schema changes are made once, and the server is the single path where per-user auth and audit logging are enforced in code."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "MCP earns its overhead when several different clients need the same integration, or when one enforced, audited path is required. For one agent and one stable API with no reuse, a direct tool definition is the proportionate choice.",
+  "verify": false,
+  "source": "P guide P3.6",
+  "decider": "Several kinds of client plus central auth and audit. Per-team tool definitions would also work, but five copies drift monthly and authorisation is enforced five times."
  },
  {
   "id": "P3.7-01",
@@ -1352,6 +1420,45 @@
   "verify": false,
   "source": "P guide P3.7",
   "decider": "Predictable tool subsets and a 1 second budget. Caching all 80 definitions would also cut cost, but it keeps 80 tools in context and the selection errors."
+ },
+ {
+  "id": "P3.7-06",
+  "track": "P",
+  "task": "P3.7",
+  "scenario": null,
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A support agent has 6 tools and a fixed 22,000-token policy handbook in its system prompt. Most conversations call at least 5 of the tools, and answers usually cite several handbook sections. Traffic is about 400 requests an hour. Tool selection accuracy is 99%. The team's complaints are input cost and time to first token. Which change best fits?",
+  "artifact": {
+   "lang": "text",
+   "title": "context-breakdown.txt",
+   "code": "component          tokens      changes between requests\ntools (6)          2,100       no\nsystem + handbook  22,400      no\nconversation       600-4,000   yes"
+  },
+  "options": [
+   {
+    "t": "Enable the tool search tool and set `defer_loading: true` on the six tools so they load only when needed.",
+    "why": "Tool search suits large catalogues where most tools go unused. Here nearly every tool is used each time, so it adds search steps, and the tools are only 2,100 of the 24,500 stable tokens."
+   },
+   {
+    "t": "Put a `cache_control` breakpoint at the end of the system prompt so the tools and handbook become a cached prefix.",
+    "why": "Wins. The prefix order is tools, then system, so one breakpoint covers both. At one request every 9 seconds the 5-minute cache stays warm, cutting cost and time to first token."
+   },
+   {
+    "t": "Split the handbook across three subagents by policy area and have an orchestrator route each question to one.",
+    "why": "Answers often cite several sections, so many questions need more than one subagent. The extra round trips make time to first token worse."
+   },
+   {
+    "t": "Summarise the handbook to about 2,000 tokens and send the summary in place of the full text.",
+    "why": "Cuts cost, but answers cite specific sections that a summary drops, trading away accuracy that caching keeps for free."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Ask whether the large chunk is actually used on most requests. If it is, keep it loaded and cache it. If most of it goes unused, stop loading it and discover what is needed on demand.",
+  "verify": true,
+  "source": "P guide P3.7 + Claude API docs (prompt caching, tool search tool)",
+  "decider": "The whole stable prefix is used on every request. Summarising the handbook would also cut cost, but answers cite sections the summary drops."
  },
  {
   "id": "P3.8-01",
