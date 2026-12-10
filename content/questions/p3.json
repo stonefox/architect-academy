@@ -566,7 +566,7 @@
   "artifact": {
    "lang": "text",
    "title": "failure-analysis.txt",
-   "code": "failures analysed: 200 (of 1,000 queries)\n  gold doc not in top 5:      141 (70.5%)\n  gold doc retrieved, wrong:   38 (19.0%)\n  other:                       21 (10.5%)\nrecall@5 = 0.71   recall@20 = 0.93\nmedian rerank cost (top 20): ~120 ms"
+   "code": "failures analysed: 190 (all failures, of 1,000 queries)\n  gold doc not in top 5:      134 (70.5%)\n    query has exact part no.\n    or error code:             82 of 134\n  gold doc retrieved, wrong:   36 (18.9%)\n  other:                       20 (10.5%)\nrecall@5 = 0.71   recall@20 = 0.93\nmedian rerank cost (top 20): ~120 ms"
   },
   "options": [
    {
@@ -583,13 +583,13 @@
    },
    {
     "t": "Add contextual retrieval at index time and BM25 hybrid search, plus a small reranker over the top 20.",
-    "why": "Most misses are retrieval misses. Index-time context and hybrid search raise recall at almost no query-time cost, and a 120 ms rerank fits the remaining 0.5 s."
+    "why": "Most misses are retrieval misses. Many involve exact part numbers or error codes, which BM25 matches and embeddings blur. Index-time context and hybrid search add almost no query-time cost, and a 120 ms rerank fits the 0.5 s headroom."
    }
   ],
   "answer": [
    3
   ],
-  "explain": "Fix the dominant failure at the cheapest point. Context added at index time costs nothing per query, and the extra BM25 lookup adds only milliseconds, so retrieval improves while the latency constraint holds.",
+  "explain": "Fix the dominant failure at the cheapest point. Recall@20 is high, so a fast reranker lifts the gold doc into the top 5. Exact identifiers in the missed queries call for BM25 hybrid search, and contextual retrieval is done at index time, so retrieval improves while the latency constraint holds.",
   "verify": true,
   "source": "P guide P3.3 + general knowledge (contextual retrieval)",
   "decider": "Fix the dominant failure within 0.5 s of headroom. An LLM reranker would also fix the ranking, but its 1.8 seconds per query breaks the latency SLA."
@@ -632,6 +632,46 @@
   "verify": true,
   "source": "P guide P3.3 + general knowledge",
   "decider": "Latency binds with 1 point of accuracy headroom. A smaller tier would also cut latency, but it changes model behaviour on every request and puts the accuracy target at risk."
+ },
+ {
+  "id": "P3.3-06",
+  "track": "P",
+  "task": "P3.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 3,
+  "stem": "A policy assistant must keep p95 latency under 3 seconds (currently 2.6 s) and reach 92% accuracy (currently 85%). The error analysis is below. Which change should the architect choose?",
+  "artifact": {
+   "lang": "text",
+   "title": "failure-analysis.txt",
+   "code": "failures analysed: 150 (all failures, of 1,000 queries)\n  gold doc not in top 5:                 18 (12%)\n  gold doc retrieved, answer wrong:     117 (78%)\n    of which an older version of the\n    same policy was also retrieved:      96\n  other:                                 15 (10%)\nrecall@5 = 0.97"
+  },
+  "options": [
+   {
+    "t": "Retrieve the top 20 and add a small reranker (~120 ms) so the gold document is ranked first more often.",
+    "why": "Recall@5 is already 0.97, so ranking is not the problem. The older version would still reach Claude alongside the current one."
+   },
+   {
+    "t": "Store each policy's effective date as chunk metadata and filter out superseded versions before generation.",
+    "why": "Wins. Removing old versions removes the conflict behind 96 of 150 failures, and a metadata filter adds only milliseconds."
+   },
+   {
+    "t": "Move generation to the largest model tier so it can tell which policy version is current, adding about 0.9 s.",
+    "why": "A stronger model might pick the current version more often, but 2.6 + 0.9 = 3.5 s breaks the 3 second limit, and the conflict stays in context."
+   },
+   {
+    "t": "Raise top-k from 5 to 15 so the current version of each policy is more likely to be included in context.",
+    "why": "The current version is already retrieved. More chunks bring in more old versions and more tokens."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Read the error breakdown down to its sub-lines: find the largest failure category, find its cause, and choose the change that removes that cause within the constraint. Here retrieval works, but a conflicting stale document is retrieved with it, so filter it out.",
+  "verify": false,
+  "source": "P guide P3.3 + P3.5",
+  "decider": "Remove the cause within 0.4 s of headroom. The largest tier would also help Claude choose between versions, but its 0.9 s breaks the 3 second limit."
  },
  {
   "id": "P3.4-01",
