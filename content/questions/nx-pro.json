@@ -1,0 +1,932 @@
+[
+ {
+  "id": "P4.5-61",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "judgement",
+  "difficulty": 2,
+  "stem": "A team is building its first tool loop on the Messages API. The first request returns `stop_reason: \"tool_use\"`. The second request, carrying the tool result, fails with a 400 error saying the tool result does not match a preceding tool use. Their loop is shown. What is the fix?",
+  "artifact": {
+   "lang": "python",
+   "title": "agent_loop.py",
+   "code": "resp = client.messages.create(model=MODEL, max_tokens=1024,\n                              tools=TOOLS, messages=messages)\nif resp.stop_reason == \"tool_use\":\n    call = next(b for b in resp.content if b.type == \"tool_use\")\n    output = run_tool(call.name, call.input)\n    messages.append({\"role\": \"user\", \"content\": [\n        {\"type\": \"tool_result\", \"tool_use_id\": call.id,\n         \"content\": output}]})\n    resp = client.messages.create(model=MODEL, max_tokens=1024,\n                                  tools=TOOLS, messages=messages)"
+  },
+  "options": [
+   {
+    "t": "Append `response.content` as an assistant message, then a user message with the `tool_result` blocks.",
+    "why": "Wins. The history must contain Claude's tool_use turn, unchanged, immediately followed by a user message holding the results."
+   },
+   {
+    "t": "Append the `tool_result` blocks as an assistant message directly after Claude's response content.",
+    "why": "Tool results come from your side of the conversation, so they go in a user message, not an assistant one."
+   },
+   {
+    "t": "Append the user message with the `tool_result` blocks first, then `response.content` as an assistant message.",
+    "why": "Right two messages, wrong order. A tool_result must follow the tool_use it answers, not precede it."
+   },
+   {
+    "t": "Append `response.content` as an assistant message, and pass the tool output in the `system` field instead.",
+    "why": "The system prompt is not where tool results go. Each tool_use needs a matching tool_result block in the next user message."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A tool round trip is two messages appended in order: Claude's response content unchanged as the assistant turn, then a user message with one tool_result per tool_use, matched by tool_use_id.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Order and role of the two messages. Putting the results first would include both messages, but a tool_result must follow the tool_use it answers."
+ },
+ {
+  "id": "P4.5-62",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "An agent's tool loop returns a 400 error on every request that carries tool results. The user message the loop sends is shown. Which change is the correct fix?",
+  "artifact": {
+   "lang": "json",
+   "title": "user message sent after a tool call",
+   "code": "{\n  \"role\": \"user\",\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Here are the results:\"},\n    {\"type\": \"tool_result\",\n     \"tool_use_id\": \"toolu_01A09q\",\n     \"content\": \"{\\\"status\\\": \\\"shipped\\\"}\"}\n  ]\n}"
+  },
+  "options": [
+   {
+    "t": "Move the text block after the `tool_result` block, keeping both in the same user message.",
+    "why": "This avoids the 400, but the docs warn that text placed right after tool results teaches Claude to end its turn with an empty response."
+   },
+   {
+    "t": "Send the text as its own user message first, followed by a second user message with the `tool_result`.",
+    "why": "Tool results must come immediately after the assistant turn that called the tool, so a message in between breaks the pairing."
+   },
+   {
+    "t": "Remove the text block and send only the `tool_result` block in that user message.",
+    "why": "Wins. Tool results must come first in the content array, and the docs advise sending nothing else alongside them."
+   },
+   {
+    "t": "Keep the text block first but set `is_error: false` explicitly on the `tool_result` block.",
+    "why": "The error is about block order, not the error flag. `is_error` defaults to false already."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "In the user message that answers a tool call, tool_result blocks come first in the content array. Text before them is a 400 error, and text after them invites empty end_turn responses, so send the results alone.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Order of blocks in the results message. Moving the text after the results would also clear the 400, but it is the documented cause of empty responses."
+ },
+ {
+  "id": "P4.5-63",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "After a refactor, an agent sometimes returns `stop_reason: \"end_turn\"` with an empty response of 2 to 3 tokens, always on the request just after tool results. Retrying the identical request gives the same empty response. The refactor added a short text block after the `tool_result` blocks in each results message. What should the team do first?",
+  "options": [
+   {
+    "t": "Retry the same request with a higher `max_tokens`, since the response was cut off early.",
+    "why": "The stop reason is end_turn, not max_tokens, so the limit was not reached."
+   },
+   {
+    "t": "Remove the text block so the results message holds only the `tool_result` blocks, then resend.",
+    "why": "Wins. Text right after tool results is the documented cause of these empty responses."
+   },
+   {
+    "t": "Keep the text block and add an assistant prefill of \"Continuing:\" to push Claude past the empty turn.",
+    "why": "This treats the symptom and leaves the cause in place. A continuation nudge is only the fallback after the structure is fixed."
+   },
+   {
+    "t": "Set `tool_choice` to `{\"type\": \"any\"}` on the follow-up request so Claude must produce output.",
+    "why": "Forcing another tool call changes the task, and the empty turn comes from the message structure, not from tool choice."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Empty end_turn responses after tool results usually come from text added straight after the results. Fix the message structure first; only if it persists, add a separate user message asking Claude to continue.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Fix the cause before nudging. A continuation prompt would also get output, but the docs say to remove the text after the tool results first."
+ },
+ {
+  "id": "P3.8-61",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "Claude returns one response with three `tool_use` blocks: `get_order`, `get_customer` and `get_shipments`. The team's loop runs all three and then sends the results. Requests fail with an error about tool uses missing their results. How must the results be sent?",
+  "options": [
+   {
+    "t": "As three user messages, one per `tool_result`, in the same order as the `tool_use` blocks.",
+    "why": "Each tool_use must be answered in the very next user message, so results spread over three messages break the pairing for two of them."
+   },
+   {
+    "t": "As one user message containing all three `tool_result` blocks, each with its matching `tool_use_id`.",
+    "why": "Wins. Parallel calls are answered together in the next user message, matched by tool_use_id, not by position."
+   },
+   {
+    "t": "As one user message containing the three outputs joined into a single `tool_result` block.",
+    "why": "Each tool_use needs its own tool_result. A merged block can only carry one tool_use_id, so two calls stay unanswered."
+   },
+   {
+    "t": "As one assistant message containing the three `tool_result` blocks, sent before the next request.",
+    "why": "Results are your side of the conversation, so they belong in a user message."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "For parallel tool use, return one tool_result per tool_use, all in the next user message, matched by tool_use_id.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "One message, one result per call. Separate messages in order would also pair each result, but only the first follows the assistant turn directly."
+ },
+ {
+  "id": "P3.8-62",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "Claude requests three tools in parallel. Two succeed. The team deliberately does not run the third, `refund_payment`, because a policy check failed. The next request needs to keep the conversation valid and let Claude explain the outcome to the user. What should the results message contain?",
+  "options": [
+   {
+    "t": "The two successful results only, leaving `refund_payment` unanswered so Claude does not retry it.",
+    "why": "Every tool_use needs a tool_result, so leaving one out makes the request invalid."
+   },
+   {
+    "t": "All three results, with `refund_payment` returning empty content so Claude treats it as a no-op.",
+    "why": "Empty content without the error flag reads as a success, so Claude may tell the user the refund went through."
+   },
+   {
+    "t": "All three results, with `refund_payment` returning the policy reason and `is_error: true`.",
+    "why": "Wins. The docs say to return a result for a call you chose not to run, flagged as an error, so Claude can react."
+   },
+   {
+    "t": "The two successful results now, and the `refund_payment` result in a later user message once approved.",
+    "why": "Results for one assistant turn all go in the next user message. A delayed result breaks that pairing."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "If you skip or fail a tool call, still return its tool_result, with is_error: true and a clear reason. Claude then explains or retries instead of assuming success.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Every call answered, failure flagged. Empty content would also keep the request valid, but without the error flag Claude reads it as success."
+ },
+ {
+  "id": "P2.3-61",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A support agent sometimes fires several tool calls at once, which overloads a fragile back end. The team wants Claude to call at most one tool per response while still being free to answer in plain text when no tool is needed. Which request setting does that?",
+  "options": [
+   {
+    "t": "`\"tool_choice\": {\"type\": \"any\", \"disable_parallel_tool_use\": true}`",
+    "why": "This limits Claude to one call, but `any` forces a tool call on every response, so Claude can no longer answer in text."
+   },
+   {
+    "t": "`\"disable_parallel_tool_use\": true` as a top-level request parameter",
+    "why": "It is a field inside the tool_choice object, not a top-level parameter."
+   },
+   {
+    "t": "`\"tool_choice\": {\"type\": \"none\", \"disable_parallel_tool_use\": true}`",
+    "why": "`none` stops Claude from calling any tools at all."
+   },
+   {
+    "t": "`\"tool_choice\": {\"type\": \"auto\", \"disable_parallel_tool_use\": true}`",
+    "why": "Wins. With auto, Claude calls at most one tool per response and can still reply in text."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "`disable_parallel_tool_use` lives inside tool_choice. With auto it means at most one tool call; with any or tool it means exactly one.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "At most one, text still allowed. The any variant would also cap calls at one, but it forces a call on every response."
+ },
+ {
+  "id": "P4.5-64",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "An extraction agent occasionally fails. The trace for a failing request is shown. What is the documented way to handle this response?",
+  "artifact": {
+   "lang": "text",
+   "title": "response (excerpt)",
+   "code": "stop_reason: \"max_tokens\"\nusage.output_tokens: 1024        # max_tokens = 1024\ncontent[-1]:\n  type: tool_use\n  name: save_records\n  input: {\"records\": [{\"id\": 1, \"name\": \"Acme\"}, {\"id\": 2, \"na"
+  },
+  "options": [
+   {
+    "t": "Run the tool with the partial input and return the result with `is_error: true` so Claude corrects it.",
+    "why": "The input JSON was cut off mid-way, so there is no valid call to run."
+   },
+   {
+    "t": "Retry the request with a higher `max_tokens` so the complete tool call fits in the response.",
+    "why": "Wins. The docs say a tool_use block truncated by max_tokens should be retried with a larger limit."
+   },
+   {
+    "t": "Send a user message saying \"continue\" so Claude finishes writing the tool call in its next turn.",
+    "why": "A new user turn does not resume a half-written block. Claude starts a fresh reply instead."
+   },
+   {
+    "t": "Treat it as `tool_use`, since the last block is a tool call, and send a `tool_result` for its id.",
+    "why": "The stop reason is max_tokens, and the call's input is incomplete, so it cannot be executed or answered."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Branch on stop_reason, not on the type of the last block. max_tokens with an incomplete tool_use means retry with a higher max_tokens.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Stop reason is max_tokens, not tool_use. Running the partial call would also give Claude feedback, but its input is not valid JSON to run."
+ },
+ {
+  "id": "P4.5-65",
+  "track": "P",
+  "task": "P4.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A research assistant uses the server-side web search tool. Some answers stop half-way through. In those responses `stop_reason` is `\"pause_turn\"`, and the app treats it like `end_turn` and shows the text so far. How should the app continue these turns?",
+  "options": [
+   {
+    "t": "Add a user message saying \"please continue\" after the response, then resend with the same tools.",
+    "why": "The docs say to send the paused content back with no user message after it. A new user turn changes the conversation."
+   },
+   {
+    "t": "Return a `tool_result` for the pending `server_tool_use` block, then resend with the same tools.",
+    "why": "Anthropic runs server tools, so you never send tool_result blocks for them."
+   },
+   {
+    "t": "Resend the original request unchanged with a higher `max_tokens`, discarding the paused response.",
+    "why": "The pause comes from the server-tool loop's iteration limit, not the token limit, and discarding the response throws away the work."
+   },
+   {
+    "t": "Send the content back unchanged as an assistant message, with the same tools and no new user message.",
+    "why": "Wins. This is the documented way to let Claude carry on a paused server-tool turn."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "pause_turn means a server-tool loop hit its iteration limit. Continue by sending the response back as the assistant turn, unchanged, with the same tools and nothing after it.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Continue the paused turn as-is. A \"please continue\" message would also restart output, but it adds a user turn the docs say not to add."
+ },
+ {
+  "id": "P2.3-62",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A labelling pipeline on Claude Haiku 4.5 offers three tools: `record_label`, `lookup_customer` and `escalate`. Every response must call `record_label`, and nothing else is acceptable. Which `tool_choice` meets this?",
+  "options": [
+   {
+    "t": "`{\"type\": \"any\"}`",
+    "why": "Forces a tool call, but Claude may choose `lookup_customer` or `escalate` instead."
+   },
+   {
+    "t": "`{\"type\": \"tool\", \"name\": \"record_label\"}`",
+    "why": "Wins. The tool type forces one named tool on every response."
+   },
+   {
+    "t": "`{\"type\": \"auto\"}` with an instruction to always call `record_label`",
+    "why": "auto lets Claude decide, so an instruction only makes the call likely, not guaranteed."
+   },
+   {
+    "t": "`{\"type\": \"tool\"}` with `record_label` listed first in `tools`",
+    "why": "The tool type requires a `name`, and the order of tools does not select one."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "tool_choice: auto lets Claude decide, any forces some tool, tool forces the named tool, and none forbids tools.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "One specific tool. any would also force a call, but Claude could pick another of the three tools."
+ },
+ {
+  "id": "P2.3-63",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A team sets `tool_choice` to `{\"type\": \"any\"}` so their agent always calls a tool. Reviewers also want one sentence of explanation before each call, and the system prompt asks for it, but responses never contain any text before the `tool_use` block. What should they change?",
+  "options": [
+   {
+    "t": "Move the request for an explanation from the system prompt into the user message, keeping `any`.",
+    "why": "With any or tool, the API starts the response with the tool call, so no instruction can put text before it."
+   },
+   {
+    "t": "Switch to `{\"type\": \"tool\", \"name\": ...}` so the call is fixed and Claude has room to explain.",
+    "why": "Forcing a named tool has the same effect as any: the response starts with the tool call."
+   },
+   {
+    "t": "Use `{\"type\": \"auto\"}` and ask in the user message for a sentence before any tool call.",
+    "why": "Wins. The docs say forced tool choice suppresses text before tool_use, and this is their suggested workaround."
+   },
+   {
+    "t": "Keep `any` and add a stop sequence so the explanation is generated before the tool block.",
+    "why": "Stop sequences end generation. They cannot make Claude write text the forced mode skips."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "With tool_choice any or tool, the response begins with the tool call, so Claude emits no text before it. Use auto plus an explicit instruction when you need both.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Forced choice skips preamble text. Moving the instruction to the user message would also be clearer, but with any the response still starts with the tool call."
+ },
+ {
+  "id": "P2.3-64",
+  "track": "P",
+  "task": "P2.3",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "An order agent occasionally calls `create_order` without the required `quantity` field, even though the tool's `input_schema` lists it under `required`. The team wants schema-valid inputs guaranteed, not just more likely. Where does the fix go?",
+  "options": [
+   {
+    "t": "Add `\"strict\": true` as a top-level request parameter alongside `tools` and `messages`.",
+    "why": "Strict tool use is enabled per tool definition, not on the request."
+   },
+   {
+    "t": "Add `\"strict\": true` on the `create_order` tool definition.",
+    "why": "Wins. Strict mode on the tool guarantees its inputs match the schema exactly."
+   },
+   {
+    "t": "Add `\"strict\": true` inside the `input_schema` object next to `required`.",
+    "why": "Inside the schema it is just another JSON Schema keyword. The flag goes on the tool definition itself."
+   },
+   {
+    "t": "Set `tool_choice` to `{\"type\": \"tool\", \"name\": \"create_order\"}` so the call is always made.",
+    "why": "This forces the call to happen, but does nothing to guarantee its inputs are valid."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "`strict: true` on a tool definition guarantees schema-valid inputs. tool_choice controls whether a tool is called, not what goes in it.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026)",
+  "decider": "Guaranteed inputs, set per tool. Forcing the tool would also ensure a call happens, but not that the call is valid."
+ },
+ {
+  "id": "P4.7-61",
+  "track": "P",
+  "task": "P4.7",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A team migrates an extraction service from Claude Sonnet 4.6 to Claude Sonnet 5.5. Every request now fails with a 400 error. The request forces `tool_choice: {\"type\": \"tool\", \"name\": \"extract\"}`, and the team still needs schema-valid output on every response. What is the documented path?",
+  "options": [
+   {
+    "t": "Switch to `tool_choice: {\"type\": \"any\"}`, since only one tool is defined and it will still be called.",
+    "why": "On these newer models both any and tool are rejected, so this fails the same way."
+   },
+   {
+    "t": "Keep the forced tool choice and remove the thinking configuration, which is what blocks forcing.",
+    "why": "The rejection here is per model, not caused by thinking, so the forced choice still fails."
+   },
+   {
+    "t": "Pin the old model ID in a migration flag and keep forcing the tool until the error is fixed.",
+    "why": "This avoids the error but abandons the migration, and nothing indicates the newer model's behaviour will change."
+   },
+   {
+    "t": "Use `{\"type\": \"auto\"}` with `strict: true` on the tool and an instruction to call it.",
+    "why": "Wins. The docs suggest auto plus strict tool use on models that reject forced tool choice."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "Some newer models reject forced tool choice (any or tool). Use auto, strict: true on the tool for schema-valid inputs, and an explicit instruction. Re-run your evals, since the call is no longer guaranteed.",
+  "verify": true,
+  "source": "Claude API docs: tool use, stop reasons (checked Dec 2026) + model docs",
+  "decider": "Model rejects forcing. Switching to any would also look like a small change, but these models reject any as well."
+ },
+ {
+  "id": "P2.5-61",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A team wants one dashboard number for how much of its input is served from the prompt cache. The usage block from one response is shown. Which formula gives that share?",
+  "artifact": {
+   "lang": "json",
+   "title": "response.usage",
+   "code": "{\n  \"input_tokens\": 412,\n  \"cache_creation_input_tokens\": 0,\n  \"cache_read_input_tokens\": 31260,\n  \"output_tokens\": 380\n}"
+  },
+  "options": [
+   {
+    "t": "`cache_read_input_tokens / input_tokens`",
+    "why": "input_tokens counts only the uncached tokens after the last breakpoint, so this can be far above 100%."
+   },
+   {
+    "t": "`cache_creation_input_tokens / (cache_read + cache_creation + input_tokens)`",
+    "why": "This is the share written to the cache on this request, which is the miss cost, not the hit rate."
+   },
+   {
+    "t": "`cache_read_input_tokens / (cache_read + cache_creation + input_tokens)`",
+    "why": "Wins. Total input is the sum of all three fields, and reads are the part served from cache."
+   },
+   {
+    "t": "`1 - input_tokens / cache_read_input_tokens`",
+    "why": "This compares uncached tokens with cached ones, not with the total, so it is not a share of input."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Total input = cache_read_input_tokens + cache_creation_input_tokens + input_tokens. input_tokens is only what comes after the last breakpoint.",
+  "verify": true,
+  "source": "Claude API docs: prompt caching, rate limits (checked Dec 2026)",
+  "decider": "Denominator is all three fields. Dividing by input_tokens alone would look reasonable, but that field excludes every cached and written token."
+ },
+ {
+  "id": "P2.5-62",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A team caches tools, system prompt and conversation with separate breakpoints. After a release, the tools and system cache still hit, but the cached conversation is never read again. Which change in the release causes exactly this pattern?",
+  "options": [
+   {
+    "t": "The request now switches `tool_choice` between `auto` and `any` depending on the step.",
+    "why": "Wins. A tool_choice change keeps the tools and system cache and invalidates the messages cache."
+   },
+   {
+    "t": "A tool description was edited and is now sent with each request in its new form.",
+    "why": "Changing tool definitions invalidates every level, so the tools and system cache would also miss."
+   },
+   {
+    "t": "The request now toggles the web search tool on for some steps and off for others.",
+    "why": "Toggling web search keeps the tools cache but invalidates the system level and everything after it."
+   },
+   {
+    "t": "The system prompt now ends with the current date and time, updated on each request.",
+    "why": "A changing system prompt invalidates the system level and everything after it, so the system cache would miss too."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "The cache is a prefix in the order tools, system, messages, and a change invalidates its own level and every later level. Tool definitions break everything; web search breaks system and messages; tool_choice and images break only messages.",
+  "verify": true,
+  "source": "Claude API docs: prompt caching, rate limits (checked Dec 2026)",
+  "decider": "Which level breaks first. A timestamp in the system prompt would also break the conversation cache, but it would break the system cache as well."
+ },
+ {
+  "id": "P2.5-63",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "An internal assistant gets a request every 20 to 40 minutes. It has a 30,000-token system prompt that never changes, and conversations that grow within a session. The team wants the system prompt cached across the gaps and the conversation cached during a session. Which breakpoint layout is valid?",
+  "options": [
+   {
+    "t": "A 5-minute breakpoint at the end of the system prompt and a 1-hour breakpoint on the last message.",
+    "why": "Longer TTLs must come before shorter ones in the prompt, so a 1-hour entry after a 5-minute one is not allowed."
+   },
+   {
+    "t": "A 5-minute breakpoint at the end of the system prompt only, refreshed by each request.",
+    "why": "Gaps of 20 to 40 minutes outlast the 5-minute TTL, so the system prompt would be written again on almost every request."
+   },
+   {
+    "t": "A 1-hour breakpoint at the end of the system prompt and a 5-minute breakpoint on the last message.",
+    "why": "Wins. The stable part gets the long TTL, the changing part the short one, and the longer TTL comes first."
+   },
+   {
+    "t": "A 1-hour breakpoint at the end of the system prompt and a second 1-hour breakpoint on the last message.",
+    "why": "Valid, but every new turn writes the conversation at the 2x 1-hour price when the 1.25x 5-minute write would do."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "Use \"ttl\": \"1h\" for stable content when requests are more than 5 minutes apart. When mixing TTLs, 1-hour entries must appear before 5-minute ones.",
+  "verify": true,
+  "source": "Claude API docs: prompt caching, rate limits (checked Dec 2026)",
+  "decider": "Long TTL first, short TTL after. Two 1-hour breakpoints would also work, but each turn's conversation write costs 2x instead of 1.25x."
+ },
+ {
+  "id": "P2.5-64",
+  "track": "P",
+  "task": "P2.5",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A classifier on Claude Haiku 4.5 marks its 3,000-token system prompt with `cache_control`. Every response shows `cache_creation_input_tokens: 0` and `cache_read_input_tokens: 0`, and no error is returned. Why?",
+  "options": [
+   {
+    "t": "Haiku 4.5's minimum cacheable length is 4,096 tokens, and shorter prompts are silently not cached.",
+    "why": "Wins. Below the model's minimum, the breakpoint is ignored without an error."
+   },
+   {
+    "t": "Haiku 4.5's minimum cacheable length is 1,024 tokens, so the breakpoint must be on the wrong block.",
+    "why": "1,024 is the minimum for other models. Haiku 4.5's minimum is 4,096, which this prompt does not reach."
+   },
+   {
+    "t": "Haiku 4.5 only supports the 1-hour TTL, so a 5-minute breakpoint is ignored without an error.",
+    "why": "Both TTLs are available. The issue is the prompt's length, not its TTL."
+   },
+   {
+    "t": "Haiku 4.5's minimum is 2,048 tokens, but a cache write needs two identical requests within 5 minutes first.",
+    "why": "The first eligible request writes the cache straight away, and Haiku 4.5's minimum is 4,096, not 2,048."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "Each model has a minimum cacheable length (512 to 4,096 tokens on current models). Shorter prefixes are not cached and no error is returned, so check cache_creation_input_tokens to confirm caching works.",
+  "verify": true,
+  "source": "Claude API docs: prompt caching, rate limits (checked Dec 2026)",
+  "decider": "Model-specific minimum. The 1,024-token minimum would also explain zero writes on some models, but Haiku 4.5's minimum is 4,096."
+ },
+ {
+  "id": "P3.8-63",
+  "track": "P",
+  "task": "P3.8",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "An agent sends a 150,000-token cached knowledge base on every request, and almost every request is a cache hit. The team is hitting its input-tokens-per-minute (ITPM) limit and plans to ask for a higher tier. How do cache reads affect ITPM on the Claude API?",
+  "options": [
+   {
+    "t": "They count at 10% of their size, matching their price, so the cache already cuts ITPM by 90%.",
+    "why": "The price multiplier and the rate limit are separate. Cache reads are excluded from ITPM, not discounted."
+   },
+   {
+    "t": "They count in full, since caching changes price but not the tokens the model must process.",
+    "why": "On the Claude API, default ITPM counts only uncached input, so cache reads are excluded."
+   },
+   {
+    "t": "They do not count, and cache writes do not count either, so only new uncached tokens matter.",
+    "why": "Cache writes do count toward ITPM. Only cache reads are excluded."
+   },
+   {
+    "t": "They do not count. ITPM counts `input_tokens` and `cache_creation_input_tokens` only.",
+    "why": "Wins. So check which tokens are uncached or being rewritten before asking for a higher tier."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "On the Claude API, default ITPM limits count uncached input and cache writes, not cache reads. A well-cached prefix raises effective throughput.",
+  "verify": true,
+  "source": "Claude API docs: prompt caching, rate limits (checked Dec 2026)",
+  "decider": "Reads excluded, writes counted. Counting reads at 10% would also sound plausible, but price and rate limits are separate mechanisms."
+ },
+ {
+  "id": "P7.2-61",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A team adds a PostToolUse hook on `Write` that exits with code 2, with a message on stderr, whenever the written file contains an API key. A test writes a key into `config.py`. What happens?",
+  "options": [
+   {
+    "t": "The write is rolled back, and stderr is shown to Claude so it can write the file again without the key.",
+    "why": "PostToolUse runs after the tool. Nothing is rolled back: the file already contains the key."
+   },
+   {
+    "t": "The write has already happened, and stderr is shown to Claude so it can react, for example by editing the key out.",
+    "why": "Wins. Exit 2 on PostToolUse cannot block, because the tool already ran. Its stderr goes to Claude as feedback."
+   },
+   {
+    "t": "The write has already happened, and stderr is shown only in the user's transcript, not to Claude.",
+    "why": "On PostToolUse, exit 2 stderr is fed to Claude. Only a non-blocking error code shows it just to the user."
+   },
+   {
+    "t": "The write is blocked before it reaches disk, and Claude receives stderr as the reason for the denial.",
+    "why": "That describes exit 2 on PreToolUse. PostToolUse fires after the file is written."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "Exit 2 blocks only on events that come before the action (PreToolUse, UserPromptSubmit, Stop). On PostToolUse the action has happened, and exit 2 only feeds stderr back to Claude. Prevention needs a PreToolUse hook.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Post means after. A rollback would be the ideal outcome, but nothing reverses a write that has already completed."
+ },
+ {
+  "id": "P7.2-62",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A project's `.claude/settings.json` has the deny rule `Bash(rm *)`. A PreToolUse hook, added later by another engineer, returns `permissionDecision: \"allow\"` for every Bash command to cut down on prompts. Claude then tries `rm -rf build/`. What happens?",
+  "options": [
+   {
+    "t": "It is blocked, because deny rules are still evaluated whatever a hook returns.",
+    "why": "Wins. A hook's allow skips the prompt, but it cannot override a deny rule."
+   },
+   {
+    "t": "It runs, because a hook's explicit allow takes precedence over settings rules.",
+    "why": "The docs say deny and ask rules are evaluated regardless of what the hook returns."
+   },
+   {
+    "t": "It prompts the user, because a conflict between a hook and a deny rule falls back to asking.",
+    "why": "There is no conflict fallback. Deny wins outright."
+   },
+   {
+    "t": "It runs in headless mode but is blocked interactively, since hooks only decide in `-p` runs.",
+    "why": "Hooks run in both modes, and the deny rule applies in both."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "A PreToolUse allow removes the prompt; it is not an override. Deny rules still apply, and across multiple hooks deny beats allow.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Deny is never overridden. Hook-wins-over-settings would also sound logical, but the docs say deny rules are evaluated whatever the hook returns."
+ },
+ {
+  "id": "P7.2-63",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A team wants one PreToolUse hook to run before every tool provided by its `jira` MCP server, and before nothing else. Which matcher does that?",
+  "options": [
+   {
+    "t": "`\"matcher\": \"mcp__jira\"`",
+    "why": "A string with only letters, digits and underscores is matched exactly, so it matches no tool. MCP tool names have a tool part."
+   },
+   {
+    "t": "`\"matcher\": \"jira\"`",
+    "why": "Matched exactly against tool names like `mcp__jira__create_issue`, so it matches nothing."
+   },
+   {
+    "t": "`\"matcher\": \"mcp__jira__.*\"`",
+    "why": "Wins. The `.*` makes it a regex, matching every tool named `mcp__jira__<tool>`."
+   },
+   {
+    "t": "`\"matcher\": \"mcp__.*\"`",
+    "why": "This matches tools from every MCP server, not just jira."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "MCP tools are named mcp__<server>__<tool>. Plain names match exactly; anything with other characters is an unanchored regex, so mcp__jira__.* matches every tool from the server.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Server-scoped regex. A bare server name would look right, but plain strings match exactly and no tool is named just mcp__jira."
+ },
+ {
+  "id": "P7.2-64",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A team adds `.claude/agents/reviewer.md` so Claude can delegate code review. Its frontmatter has `name`, `description` and `model`, but no `tools` field. During a review it edited two files. Why, and what is the fix?",
+  "options": [
+   {
+    "t": "Without `tools`, a subagent gets read-only defaults, so the edits came from the main conversation. Add `disallowedTools` to the parent.",
+    "why": "There is no read-only default. Omitting tools gives the subagent every tool available to subagents."
+   },
+   {
+    "t": "Without `tools`, a subagent inherits every tool available to subagents. Add `tools: Read, Grep, Glob`.",
+    "why": "Wins. The default is to inherit, so a reviewer needs an explicit read-only tool list."
+   },
+   {
+    "t": "Without `tools`, a subagent inherits only the tools the parent has already used. Add `permissionMode: plan`.",
+    "why": "Inheritance does not depend on what the parent has used. It inherits the full set available to subagents."
+   },
+   {
+    "t": "Without `tools`, a subagent inherits the parent's tools but not MCP tools. Add `tools: Read` to the description.",
+    "why": "It inherits MCP tools too, and tool lists go in the tools field, not in the description."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "A subagent with no tools field inherits every tool available to subagents, including MCP tools. Scope reviewers with an explicit tools list, or remove tools with disallowedTools.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Omitted means inherit all. Read-only defaults would be safer, but no such default exists."
+ },
+ {
+  "id": "P7.2-65",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "In a long Claude Code session, the team agrees a naming convention. Claude then delegates a refactor to a custom subagent, which ignores the convention. The convention is not in CLAUDE.md. What explains this?",
+  "options": [
+   {
+    "t": "The subagent received the full history, but compaction dropped the agreement before delegation.",
+    "why": "A custom subagent does not receive the parent's history at all, so nothing was dropped."
+   },
+   {
+    "t": "The subagent shares the parent's context window, but its own system prompt takes priority over it.",
+    "why": "Subagents have separate context windows. That separation is their main purpose."
+   },
+   {
+    "t": "The subagent starts fresh with only its prompt, CLAUDE.md and the task message Claude wrote for it.",
+    "why": "Wins. A non-fork subagent sees none of the parent conversation, so the convention must go in the task message or CLAUDE.md."
+   },
+   {
+    "t": "The subagent receives the last 20 messages of history, so the agreement fell outside its window.",
+    "why": "There is no partial history window. A non-fork subagent gets none of the parent's conversation."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "A subagent gets a fresh context: its own system prompt, CLAUDE.md and the task message Claude writes. Anything else it needs must be passed in that message or written to CLAUDE.md. Only a fork inherits the conversation.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Fresh context, nothing inherited. Compaction would also lose detail, but only from a context the subagent never received."
+ },
+ {
+  "id": "P7.2-66",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A CI step runs Claude Code headless to triage a failing test, and a script must read three fields that conform to a JSON Schema. Which invocation and field give schema-conforming output?",
+  "options": [
+   {
+    "t": "`--output-format json --json-schema '<schema>'`, then read the `result` field",
+    "why": "`result` holds the text answer. Schema-validated data is returned in a separate field."
+   },
+   {
+    "t": "`--output-format json --json-schema '<schema>'`, then read the `structured_output` field",
+    "why": "Wins. With --json-schema, the JSON output carries the validated object in structured_output."
+   },
+   {
+    "t": "`--output-format json` with the schema in `--append-system-prompt`, then parse `result`",
+    "why": "A schema in the prompt is a request, not validation, so the output can still drift."
+   },
+   {
+    "t": "`--output-format text --json-schema '<schema>'`, then parse stdout as JSON",
+    "why": "Structured output comes back as a field of the JSON output format, not as plain text."
+   }
+  ],
+  "answer": [
+   1
+  ],
+  "explain": "For machine-readable headless output, use --output-format json. Add --json-schema for validated structured data, read from structured_output, and check the field is present.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Validated field, not the text answer. Reading result would also return something parseable much of the time, but it is not schema-validated."
+ },
+ {
+  "id": "P7.2-67",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "An overnight `claude -p` job lists its permitted tools with `--allowedTools`. Last week it hung for hours on a permission prompt for an unlisted command. The team wants anything not explicitly allowed to be refused immediately, not run. Which permission mode fits?",
+  "options": [
+   {
+    "t": "`bypassPermissions`, so no prompt can ever appear and the job never waits.",
+    "why": "It removes the prompt by allowing everything, so the unlisted commands would run."
+   },
+   {
+    "t": "`acceptEdits`, so file edits are approved and other actions are skipped.",
+    "why": "acceptEdits auto-approves edits, but other actions that need approval still prompt."
+   },
+   {
+    "t": "`plan`, so the job analyses without acting and never waits for approval.",
+    "why": "Plan mode stops edits altogether, so the job could no longer do its work."
+   },
+   {
+    "t": "`dontAsk`, so a call that would prompt is denied while allowed tools run.",
+    "why": "Wins. It turns every would-be prompt into a denial, which suits unattended runs."
+   }
+  ],
+  "answer": [
+   3
+  ],
+  "explain": "dontAsk denies anything that would prompt, while explicitly allowed tools still run. bypassPermissions skips prompts by allowing everything, which is the opposite of what an unattended job usually needs.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Refuse, don't run. bypassPermissions would also stop the hang, but it does so by running every unlisted command."
+ },
+ {
+  "id": "P7.2-68",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 2,
+  "stem": "A team runs Claude Code headless and wants to add their house rules for a review job. After they switched to passing the rules with `--system-prompt`, Claude began using tools poorly and ignoring its usual safety behaviour. What should they use instead?",
+  "options": [
+   {
+    "t": "`--append-system-prompt`, which adds the rules and keeps Claude Code's built-in prompt.",
+    "why": "Wins. Appending keeps the default tool guidance and safety instructions."
+   },
+   {
+    "t": "`--system-prompt` with the default prompt copied in by hand above the rules.",
+    "why": "This can work at first, but the copy goes stale as Claude Code's built-in prompt changes."
+   },
+   {
+    "t": "`--system-prompt` with the rules placed in a CLAUDE.md file instead of on the command line.",
+    "why": "Using --system-prompt still replaces the default prompt, whatever else is loaded."
+   },
+   {
+    "t": "`--append-system-prompt` combined with `--system-prompt` to load the rules twice.",
+    "why": "--system-prompt still replaces the default, so the built-in guidance is still lost."
+   }
+  ],
+  "answer": [
+   0
+  ],
+  "explain": "--system-prompt replaces Claude Code's default prompt, including its tool guidance and safety instructions. --append-system-prompt adds to it.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Add, don't replace. Copying the default by hand would also restore the behaviour, but it goes stale with each release."
+ },
+ {
+  "id": "P7.2-69",
+  "track": "P",
+  "task": "P7.2",
+  "scenario": null,
+  "type": "single",
+  "kind": "fact",
+  "difficulty": 3,
+  "stem": "A PreToolUse guard script calls an internal policy service that sometimes takes 90 seconds. Twice, the hook timed out and the Bash command it was checking ran anyway. The team needs commands to be blocked when the check cannot finish. What should they change?",
+  "options": [
+   {
+    "t": "Make the script exit 1 on timeout, since any non-zero exit stops the tool call.",
+    "why": "Exit codes other than 2 are non-blocking errors, so the call still proceeds."
+   },
+   {
+    "t": "Raise the hook's timeout to 120 seconds, so the check always completes before the command.",
+    "why": "It makes timeouts rarer, not impossible, so the command could still run unchecked."
+   },
+   {
+    "t": "Set `\"onFailure\": \"block\"` on the hook, so a failure or timeout blocks the call.",
+    "why": "Wins. A timed-out PreToolUse hook does not block by default, and onFailure: block changes that."
+   },
+   {
+    "t": "Return `permissionDecision: \"ask\"` from the hook, so a slow check prompts the user.",
+    "why": "A hook that times out returns nothing, so its decision never arrives."
+   }
+  ],
+  "answer": [
+   2
+  ],
+  "explain": "A PreToolUse hook that times out or errors does not block by default. For guards that must fail closed, set onFailure: block on the hook.",
+  "verify": true,
+  "source": "Claude Code docs: hooks, subagents, CLI (checked Dec 2026)",
+  "decider": "Fail closed. A longer timeout would also reduce the problem, but it cannot guarantee the check finishes."
+ }
+]
