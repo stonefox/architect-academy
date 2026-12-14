@@ -44,27 +44,27 @@
    "stem": "The caseworker assistant drafts decision letters, including refusals. Administrative law requires that a named caseworker makes each decision and that residents can get an explanation. Caseworkers have a backlog of eight weeks, and most approvals are straightforward applications that meet every requirement. In testing, the assistant's recommended outcome matched caseworkers 93% of the time, and its draft letters cite the relevant rules. Management suggests issuing letters automatically where the assistant is confident. Which design fits?",
    "options": [
     {
-     "t": "The assistant drafts each letter with a recommendation and cited rules, and the caseworker decides, edits and signs it.",
-     "why": "Wins. The caseworker remains the decision-maker in law, and the draft and citations cut the time each decision takes."
+     "t": "The assistant drafts each letter with its recommendation and the rules relied on, and a caseworker reviews the file, decides and signs.",
+     "why": "Wins. A named caseworker takes each decision on the file, and the letter carries the reasons the resident is entitled to."
     },
     {
-     "t": "The assistant issues letters automatically above a confidence threshold, and caseworkers handle the rest and any appeals.",
-     "why": "Automatic decisions conflict with the legal requirement for a named caseworker to decide."
+     "t": "Letters above a confidence threshold are issued automatically in the name of the caseworker on duty, who can reopen any that are appealed.",
+     "why": "Putting a caseworker's name on a letter they never saw does not make them the decision-maker; the decision was taken by the system."
     },
     {
-     "t": "The assistant issues approvals automatically and drafts the refusals for caseworkers to decide on, edit and sign themselves.",
-     "why": "Approvals are decisions too, and the law requires a named caseworker for each one, not only refusals."
+     "t": "A caseworker decides and signs each case, and letters state only the outcome, with the assistant's reasoning kept in the internal case file.",
+     "why": "The caseworker decides, but residents have a right to an explanation, and a letter with only the outcome does not give one."
     },
     {
-     "t": "The assistant drafts the letter, a caseworker signs batches of 50 letters at a time, and appeals are reviewed in full.",
-     "why": "Signing in bulk makes the caseworker's decision nominal, which undermines the legal requirement and the right to explanation."
+     "t": "The assistant drafts the letters, and a caseworker signs straightforward approvals in batches of 50 after reading the assistant's summaries.",
+     "why": "Signing in bulk from summaries makes the caseworker's decision nominal, which undermines the legal requirement for a named decision-maker."
     }
    ],
    "answer": [
     0
    ],
-   "explain": "Where law or policy assigns a decision to a person, the AI's role is to prepare it, not take it. Design so that the person's review is meaningful, not a rubber stamp.",
-   "decider": "The decision belongs to a named caseworker. Straightforward approvals are tempting to automate, but an approval is still a decision in law.",
+   "explain": "Where law or policy assigns a decision to a person, the AI's role is to prepare it, not take it. Design so that the person's review is meaningful, not a rubber stamp or a name on a letter, and so that the explanation reaches the person affected.",
+   "decider": "The decision belongs to a named caseworker, and the letter must explain it. Three designs name a caseworker, but only one has them actually decide each case and give residents the reasons.",
    "verify": false,
    "source": "P guide P5.4"
   },
@@ -108,27 +108,27 @@
    "stem": "When the resident assistant cannot answer, it should hand the conversation to a person in the permits contact centre. Contact centre staff currently receive escalations as a bare chat transcript and spend several minutes re-reading it before replying, and in a survey most said they prefer to read conversations themselves rather than trust a summary. Residents complain about repeating themselves. Some escalations happen because the resident is upset, and some because the question needs a caseworker's judgement. Staff work in the council's CRM. What should the handoff include?",
    "options": [
     {
-     "t": "The full chat transcript only, attached to the CRM case, so that staff have every detail and nothing is lost in summarising.",
-     "why": "That is today's handoff, which is what makes staff re-read and residents repeat themselves."
+     "t": "Attach the transcript to the CRM case with the application reference and a sentiment score, so that staff answer upset residents first.",
+     "why": "Sorting by mood helps with upset residents, but staff still re-read the whole transcript, and questions needing a caseworker are not flagged."
     },
     {
-     "t": "A structured summary of the question, answers given, escalation reason and application reference, plus the transcript, in the CRM.",
-     "why": "Wins. Staff can act immediately, the reason tells them how to respond, and the transcript is there for detail."
+     "t": "Add a short note to the CRM case: what was asked, what the resident was told, why it was handed over and the application reference, with the transcript attached.",
+     "why": "Wins. Staff can act at once, knowing whether to calm a resident or involve a caseworker, and the transcript is there for those who want to read it."
     },
     {
-     "t": "A structured summary of the question and the answers already given, sent to contact centre staff by email rather than in the CRM.",
-     "why": "The summary helps, but it is missing the escalation reason, and email takes it out of the system staff work in."
+     "t": "Add the same short note to the CRM case and leave the transcript out, so that staff act on the note instead of spending minutes re-reading.",
+     "why": "Staff said they prefer to read conversations themselves, and without the transcript they cannot check a detail the note leaves out."
     },
     {
-     "t": "A structured summary of the question, the answers already given and the reason for escalation, replacing the transcript entirely.",
-     "why": "Close, but without the transcript staff cannot check details, and the application reference is missing."
+     "t": "Have the assistant draft a reply for staff to review and send, with the transcript attached to the CRM case for reference.",
+     "why": "The assistant handed over because it could not answer, so its draft reply is the weakest part; staff need the context, not another attempt."
     }
    ],
    "answer": [
     1
    ],
    "explain": "A good handoff gives the person what they need to act without re-reading everything: a structured summary, why it was escalated, key identifiers and the full record for reference, delivered where they already work.",
-   "decider": "Staff can act at once and check details if needed. Their preference to read the conversation themselves is met by keeping the transcript, not by dropping the summary.",
+   "decider": "Staff can act at once and check details if needed. Their preference to read the conversation themselves is met by keeping the transcript, and the two kinds of escalation need different responses, so the note must say why it was handed over.",
    "verify": false,
    "source": "P guide P1.5"
   },
@@ -172,27 +172,27 @@
    "stem": "After a month live, the resident assistant's satisfaction is high, but caseworkers report that 15% of applications marked 'complete' by the completeness checker are missing a required document. The checker runs on Claude Haiku 5.5 to save cost, and its prompt lists required documents by permit type. The team logs every check with the input documents and the result. Most failures involve event permits, whose requirements changed two months ago. What should the team do first?",
    "options": [
     {
-     "t": "Rewrite the checker's prompt so it is stricter about required documents for every permit type, and redeploy it this week.",
-     "why": "Changing the prompt before finding the cause risks fixing the wrong thing, and nothing shows whether it worked."
+     "t": "Update the event permit requirements in the checker's prompt to match the current rules, and redeploy it this week.",
+     "why": "Probably the right fix in the end, but it is made before the logs confirm the cause, and with no eval cases nothing shows it worked or keeps it fixed."
     },
     {
-     "t": "Pull failed checks from the logs, compare the event permit list with current rules, and add the cases to the eval set.",
-     "why": "Wins. The logs and the timing point to stale requirements, so verify the cause and turn the failures into regression tests."
+     "t": "Check the logged failures against the current event rules to confirm the cause, and add those applications to the eval set before changing anything.",
+     "why": "Wins. The logs confirm what went wrong, and the failures become regression tests that show whether the fix works."
     },
     {
-     "t": "Pull the failed checks from the logs, and switch the completeness checker to a larger and more capable model straight away.",
+     "t": "Pull the failed checks from the logs and rerun them on a larger model, to see whether the missed documents are then caught.",
      "why": "The logs are the right start, but if the prompt's requirements are out of date, any model will follow them."
     },
     {
-     "t": "Add a second checker that reviews every application marked complete, and compare the two checkers' results each week.",
-     "why": "Doubling the checks adds cost without finding out why the first checker is wrong."
+     "t": "Update the event permit list and move the checker to a larger model together, then compare next month's miss rate with this month's.",
+     "why": "Two changes at once hide which one mattered, and a monthly miss rate is measured after the fact rather than checked against known failures."
     }
    ],
    "answer": [
     1
    ],
    "explain": "Diagnose from production evidence before changing anything: segment the failures, look for what changed, verify the cause, and capture the failures as eval cases so they stay fixed.",
-   "decider": "Failures cluster where the requirements changed. Haiku is the obvious suspect, but any model will follow an outdated list.",
+   "decider": "Confirm the cause from the logs and capture it as tests before fixing. Haiku is the obvious suspect, but any model will follow an outdated list, and updating the list straight away skips the evidence that the fix worked.",
    "verify": false,
    "source": "P guide P4.5"
   }

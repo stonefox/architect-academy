@@ -140,27 +140,27 @@
    "stem": "A product manager proposes using Claude to check technicians' recorded findings against the AMM and suggest the engineering disposition for deviations. The airline customer has offered a bonus for aircraft returned to service early. Certifying engineers sign the release to service, and the regulator holds them accountable. In a trial on 200 deviations, the suggested disposition matched engineers' decisions 91% of the time, and every mismatch was reviewed. One mismatch would have released an aircraft with a crack outside limits. How should the architect advise?",
    "options": [
     {
-     "t": "Have it cross-reference the AMM and flag missing data while the engineer makes every disposition, and log mismatches as safety findings.",
-     "why": "Wins. It speeds up the engineer's research without moving the decision, and treats the dangerous miss as a safety finding."
+     "t": "Have it cross-reference the AMM and flag missing data for the engineer, who makes every disposition, and investigate each mismatch as a safety finding.",
+     "why": "Wins. It speeds up the engineer's research without moving the decision, and the dangerous miss is investigated rather than averaged."
     },
     {
-     "t": "Use the assistant to make dispositions automatically wherever the finding matches the AMM limits exactly, with engineers reviewing all the rest.",
-     "why": "The dangerous mismatch shows that exact-looking matches can still be wrong, and dispositions are an engineer's regulated decision."
+     "t": "Let it make dispositions automatically where the finding is within AMM limits exactly, with engineers deciding all the other cases.",
+     "why": "The dangerous mismatch shows that findings which look within limits can still be wrong, and dispositions are an engineer's regulated decision."
     },
     {
-     "t": "Use the assistant to suggest dispositions with a confidence score, and let engineers approve high-confidence ones in bulk.",
+     "t": "Show its suggested disposition with a confidence score, and let engineers approve the high-confidence suggestions in bulk.",
      "why": "Bulk approval makes the engineer's review nominal, which defeats the point of their accountability."
     },
     {
-     "t": "Stop the project, since any mismatch in an airworthiness decision is unacceptable.",
-     "why": "Overcorrects. Help with research and checks is valuable as long as the decision stays with the engineer."
+     "t": "Show its suggested disposition beside each finding, have the engineer confirm or change every one, and report the monthly match rate.",
+     "why": "The engineer still decides, but a 91% rate hides the one miss that would have released a cracked aircraft, which needs investigating on its own."
     }
    ],
    "answer": [
     0
    ],
    "explain": "In safety-critical, regulated decisions, keep the accountable person deciding. Use AI to gather and check information, and treat dangerous errors as findings to investigate, not as a rate to average away.",
-   "decider": "A safety-critical, regulated decision. The early-return bonus pushes toward bulk or automatic approval, but either would empty the engineer's review of meaning.",
+   "decider": "A safety-critical, regulated decision. The early-return bonus pushes toward bulk or automatic approval, which would empty the engineer's review of meaning, and a good match rate does not excuse the one dangerous miss.",
    "verify": false,
    "source": "P guide P5.3 + P5.4"
   },

@@ -108,27 +108,27 @@
    "stem": "Refunds over $150 need a support agent's approval. In the current design the agent asks the model to check the amount and request approval when it is over $150. In testing, the model requested approval correctly 98% of the time. Support agents are already stretched in peak season and want as few approval requests as possible. In peak season the agent will handle about 40,000 refund decisions, and the finance team has asked for an audit trail of every approval. Which design should the team use?",
    "options": [
     {
-     "t": "Keep the model's check, and add a weekly report of refunds over $150 issued without approval for finance to follow up.",
-     "why": "A report finds the missed approvals after the money has gone, about 800 of them at 2% of 40,000."
+     "t": "Keep the model's check, have the refund tool log every refund, and send finance a weekly list of refunds over $150 issued without approval.",
+     "why": "The log is complete, but it finds missed approvals after the money has gone, about 800 of them at 2% of 40,000."
     },
     {
-     "t": "Make the refund tool's code check the amount, hold refunds over $150 for approval in the support queue and log each decision.",
-     "why": "Wins. Code enforces the limit every time, approvals go to people, and the log is the audit trail."
+     "t": "Have the refund tool's code check the amount, hold any refund over $150 in the support queue until an agent approves it, and record who approved.",
+     "why": "Wins. Code enforces the limit every time, a person approves, and the record of who approved is the audit trail."
     },
     {
-     "t": "Make the refund tool's code check the amount and reject refunds over $150 with an error telling the model to ask for approval.",
-     "why": "The check is in code, but routing approval back through the model leaves the approval path and its log to chance."
+     "t": "Have the refund tool's code reject refunds over $150 with an error telling the model to request approval, and log each rejection.",
+     "why": "The check is in code, but whether approval is then requested, and recorded, is left to the model."
     },
     {
-     "t": "Keep the model's check, and make the system prompt's instruction about the $150 limit more prominent.",
-     "why": "Better prompts might reach 99%, but a financial control should not depend on probability."
+     "t": "Have the refund tool's code refuse refunds over $150 unless the input names the approving support agent, and log that name with the refund.",
+     "why": "The code checks only that a name is present; the model fills it in, so the log does not show that a person approved."
     }
    ],
    "answer": [
     1
    ],
-   "explain": "Business rules with financial consequences belong in code at the point of action. Use the model for judgement, and send gated actions through a deterministic approval path with logging.",
-   "decider": "A financial limit with an audit trail. Fewer approval requests is a fair wish, but a 2% miss rate on 40,000 decisions is about 800 refunds over the limit without approval.",
+   "explain": "Business rules with financial consequences belong in code at the point of action. Use the model for judgement, and send gated actions through a deterministic approval path whose record comes from the approver, not from the model.",
+   "decider": "A financial limit with an audit trail of approvals. Every option logs something, but only one has code hold the refund until a person approves it; a name supplied by the model or a report after the fact is not an approval.",
    "verify": false,
    "source": "P guide P5.4"
   },
@@ -180,8 +180,8 @@
      "why": "Wins. The irreversible action depends on verified data, not on the model's reading of text a seller controls."
     },
     {
-     "t": "Filter seller messages for words such as 'SYSTEM' and 'ignore previous', and drop any message that contains them.",
-     "why": "Keyword filters are easy to evade and would drop some genuine messages."
+     "t": "Keep the release tool, but have its code refuse unless tracking shows the item delivered and the case is marked closed.",
+     "why": "The checks are in code, but the agent can close the case itself, and in not-as-described cases the item was delivered, so an injection can still meet them."
     },
     {
      "t": "Require a support agent's approval for every case closure and every release of held funds, whatever the case.",
@@ -192,7 +192,7 @@
     1
    ],
    "explain": "Where untrusted input can reach an agent, remove or gate the irreversible actions it could trigger. Prefer making the action depend on verified system data over trying to detect every injection.",
-   "decider": "An irreversible action reachable through untrusted text. The spam filter and keyword lists tempt you, but neither stops a well-written injection; making the release depend on verified data does.",
+   "decider": "An irreversible action reachable through untrusted text. Checking delivery and case status in code looks safe, but the agent controls the case status, and the nightly job already releases funds from verified delivery data.",
    "verify": false,
    "source": "P guide P5.2"
   }

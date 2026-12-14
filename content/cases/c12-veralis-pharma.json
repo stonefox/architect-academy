@@ -9,22 +9,22 @@
    "task": "P4.4",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "The team runs the 900-case evaluation on Claude Sonnet 5.5. Overall extraction accuracy rises from 94.1% to 95.0%. Seriousness classification, which drives the 15-day deadline, falls from 98.8% to 97.9% on the 160 serious cases. Coding suggestions improve, and the new model is about 20% faster. The release manager wants to switch next week because the overall number is better. What should the team do before switching?",
+   "stem": "The team runs the 900-case evaluation on Claude Sonnet 5.5. Overall extraction accuracy rises from 94.1% to 95.0%. Seriousness classification, which drives the 15-day deadline, falls from 98.8% to 97.5% on the 160 serious cases. Coding suggestions improve, and the new model is about 20% faster. The release manager wants to switch next week because the overall number is better. What should the team do before switching?",
    "options": [
     {
      "t": "Switch next week, since the overall accuracy improved and safety physicians confirm every MedDRA code anyway.",
-     "why": "Physicians confirm codes, but the seriousness drop affects deadlines, and the overall number hides it."
+     "why": "Physicians confirm codes, not seriousness, and the overall number hides a drop that affects reporting deadlines."
     },
     {
-     "t": "Review the newly failed serious cases, test whether the drop exceeds noise on 160 cases, and fix or gate it before switching.",
-     "why": "Wins. The metric that matters most moved the wrong way, so it needs investigating before an inspected change goes live."
+     "t": "Review each serious case Sonnet 5.5 now gets wrong, find and fix the cause, and rerun the evaluation before switching.",
+     "why": "Wins. Each missed serious case is a deadline risk, so the cause is fixed and the fix validated before an inspected change goes live."
     },
     {
-     "t": "Rerun the full 900 cases three times on Sonnet 5.5 and switch if the overall average stays above 94.1%.",
-     "why": "Repeat runs reduce noise, but the decision still rests on the overall number rather than the critical subset."
+     "t": "Rerun the 160 serious cases several times on both models, and switch next week if the gap is within run-to-run noise.",
+     "why": "On 160 cases the gap is only two reports and may be noise, but each missed serious case risks a late report, so the failures need reviewing whatever the statistics say."
     },
     {
-     "t": "Review the serious cases that newly failed, and switch next week as planned while that review continues in parallel with go-live.",
+     "t": "Review each serious case Sonnet 5.5 now gets wrong, and switch next week as planned while that review continues after go-live.",
      "why": "Reviewing is right, but switching before the review finishes puts an unvalidated change into an inspected process."
     }
    ],
@@ -32,7 +32,7 @@
     1
    ],
    "explain": "Break evaluation results down by what matters most. A better overall score can hide a regression on a small, critical subset, and in regulated processes the change must be validated before use.",
-   "decider": "The critical subset regressed. Speed and the overall gain are real, but in an inspected process a seriousness regression must be resolved before go-live.",
+   "decider": "The critical subset regressed. Speed and the overall gain are real, and two cases may be within noise, but in an inspected process each new seriousness miss must be understood and fixed before go-live.",
    "verify": false,
    "source": "P guide P4.4"
   },
@@ -41,7 +41,7 @@
    "task": "P4.4",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "Finance budgets intake from token counts measured on Claude Sonnet 4.6, and the same reports are expected after the move. Per-token prices for Sonnet 5.5 match Sonnet 4.6, the prompts were not changed in the migration, and average report length is the same as last quarter. Requests include long reports, and the team uses `max_tokens` values tuned on the old model. Some extraction responses on Sonnet 5.5 are being cut off, and a developer suspects structured outputs now counts the schema as output. Which explanation accounts for both problems?",
+   "stem": "Finance budgeted intake from token counts measured on Claude Sonnet 4.6, and the first month on Sonnet 5.5 came in over budget for the same number of reports. Per-token prices for Sonnet 5.5 match Sonnet 4.6, the prompts were not changed in the migration, and average report length is the same as last quarter. Requests include long reports, and the team uses `max_tokens` values tuned on the old model. Some extraction responses on Sonnet 5.5 are being cut off, and a developer suspects structured outputs now counts the schema as output. Which explanation accounts for both problems?",
    "options": [
     {
      "t": "Its newer tokenizer gives about 30% more tokens for the same text, raising cost and pushing outputs past the old `max_tokens`.",
@@ -52,8 +52,8 @@
      "why": "This might explain truncation, but not higher input cost for the same reports."
     },
     {
-     "t": "Sonnet 5.5 uses a newer tokenizer that produces about 30% fewer tokens, so the truncation must come from a bug in the schema.",
-     "why": "The newer tokenizer produces more tokens, not fewer, for the same text."
+     "t": "Its newer tokenizer gives about 30% more tokens, which raises cost, while the truncation comes from structured outputs counting the schema.",
+     "why": "The tokenizer explains both: the schema is not generated as output, while the same text now needs more output tokens than the old max_tokens allows."
     },
     {
      "t": "Structured outputs on Sonnet 5.5 count the schema as output tokens, which both raises cost and uses up `max_tokens`.",
@@ -64,7 +64,7 @@
     0
    ],
    "explain": "Claude 4.7 and later models use a tokenizer that produces about 30% more tokens for the same text. When migrating, re-measure token counts with count_tokens and retune budgets and max_tokens.",
-   "decider": "Same text, more tokens. The schema theory is tempting, but the schema is not generated as output, and the cost rise is on input too.",
+   "decider": "Same text, more tokens. The schema theory is tempting, and pairing it with the tokenizer looks thorough, but the schema is not generated as output, and the tokenizer alone explains both problems.",
    "verify": true,
    "source": "Claude docs: token counting, model migration (Dec 2026)"
   },
@@ -84,8 +84,8 @@
      "why": "Numeric min/max and string min/maxLength are not supported either."
     },
     {
-     "t": "The enum and the array of drug objects, since structured outputs supports only flat objects with string fields.",
-     "why": "Enums, arrays and nested objects are supported. The unsupported parts are the limits and the recursion."
+     "t": "The limits, the recursive `related_case` and the `concomitant_drugs` array, since arrays of objects are not supported either.",
+     "why": "Arrays and nested objects are supported, as are enums. The unsupported parts are the limits and the recursion."
     },
     {
      "t": "The numeric minimum and maximum and the string maximum length, while the recursive `related_case` is supported.",
@@ -96,7 +96,7 @@
     0
    ],
    "explain": "Structured outputs does not support recursive schemas, numeric minimum/maximum, string minLength/maxLength or oneOf, and requires additionalProperties false. Keep the schema within what is supported, and validate other constraints in code.",
-   "decider": "Know what is unsupported. Arrays, nested objects and enums are fine, despite the developer's belief, while limits and recursion are not.",
+   "decider": "Know what is unsupported. Arrays, nested objects and enums are fine, despite the developer's belief, while numeric and length limits and recursion are not.",
    "verify": true,
    "source": "Claude docs: structured outputs (Dec 2026)"
   },
@@ -105,30 +105,30 @@
    "task": "P4.1",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "The 900-case evaluation set was built three years ago from reports about two medicines, and inspectors at the last inspection praised it. Since then Veralis has launched two more, one given by injection with injection-site reactions as common events, and partner reports now arrive as structured E2B files as well as free text. Safety physicians can label about 150 new cases this quarter. The team wants the evaluation to support the migration decision. How should the 150 cases be used?",
+   "stem": "The 900-case evaluation set was built three years ago from reports about two medicines, and inspectors at the last inspection praised it. Since then Veralis has launched two more, one given by injection with injection-site reactions as common events, and partner reports now arrive as structured E2B files as well as free text. The two newer medicines now account for about one report in ten, and E2B files for about one in five. Safety physicians can label about 150 new cases this quarter. The team wants the evaluation to support the migration decision. How should the 150 cases be used?",
    "options": [
     {
-     "t": "Add 150 more free-text reports about the two original medicines, to tighten the estimates already in the existing evaluation set.",
-     "why": "More of the same narrows the original estimate, but says nothing about the new medicines or E2B input."
+     "t": "Label 150 recent free-text reports about the two newer medicines, since E2B files arrive already structured.",
+     "why": "The new medicines are covered, but structured input still has to be read and mapped correctly, and it is a different input path to test."
     },
     {
-     "t": "Add reports about the two newer medicines, including injection-site reactions, and E2B partner reports, labelled the same way.",
-     "why": "Wins. The new cases cover what is now in production and missing from the evaluation set."
+     "t": "Spend the 150 on what the set does not yet cover, the newer medicines and E2B input, and add them to the existing set.",
+     "why": "Wins. The labelling budget goes where the set is blind, so the migration decision is tested on what is now in production."
     },
     {
-     "t": "Add 150 reports sampled at random from last quarter's intake, so the set reflects current volumes.",
-     "why": "Random sampling helps, but E2B reports and the new medicines may still be underrepresented among 150."
+     "t": "Label 150 reports sampled at random from last quarter's intake, so that the new cases mirror current production.",
+     "why": "At one in ten, about 15 of the 150 would be on the newer medicines, too few to measure either of them."
     },
     {
-     "t": "Add reports about the two newer medicines only, since E2B files are structured and do not need evaluation.",
-     "why": "Structured input still has to be read and mapped correctly, and it is a different input path to test."
+     "t": "Keep the inspected 900-case set for the migration decision, and build a 150-case set on the new medicines and E2B for after go-live.",
+     "why": "The gaps are covered, but only after the decision, so the migration is validated on a set that no longer reflects production."
     }
    ],
    "answer": [
     1
    ],
    "explain": "Keep evaluation sets representative of production as it changes. When labelling budget is limited, spend it on new products, new inputs and known-risk areas that the existing set does not cover.",
-   "decider": "Cover what has changed since the set was built. The inspectors' praise was for the set as it was then, not for today's products and inputs.",
+   "decider": "Cover what has changed since the set was built, before the decision. The inspectors' praise was for the set as it was then, and random sampling spreads a small budget too thinly over the new areas.",
    "verify": false,
    "source": "P guide P4.1"
   },
@@ -140,12 +140,12 @@
    "stem": "The medical information assistant answers doctors' questions using approved product information. Veralis's compliance team says answers must not promote off-label use, must cite the source document, and must refer to a medical information specialist when information is missing. In testing, when asked about an unapproved dose, the assistant sometimes gives the dose from a published study. Doctors rated these thorough answers highly in a satisfaction survey. The system prompt says 'Be helpful and answer doctors' questions thoroughly'. What should the team change first?",
    "options": [
     {
-     "t": "Rewrite the prompt to set scope: answer only from approved documents with citations, and refer anything else to a specialist.",
-     "why": "Wins. The current prompt rewards thoroughness with no scope, which is what leads to the study dose. Defining the boundary fixes the cause."
+     "t": "Replace the instruction with a scope: which sources to answer from, how to cite them, and what to do when they fall short.",
+     "why": "Wins. The current prompt rewards thoroughness with no scope, which is what leads to the study dose. Defining the boundary, and the alternative, fixes the cause."
     },
     {
-     "t": "Add 'Do not discuss off-label use' at the very top of the existing system prompt, above the instruction to be thorough.",
-     "why": "This helps, but it is in tension with 'answer thoroughly' and does not say what to do instead."
+     "t": "Keep 'answer thoroughly', and add the compliance team's three rules below it as a numbered list of firm requirements.",
+     "why": "The rules are all there, but they sit under an unchanged instruction to be thorough, which still rewards adding the study dose."
     },
     {
      "t": "Add an output filter that blocks any answer mentioning a dose that is not found in the approved product documents.",
@@ -172,19 +172,19 @@
    "stem": "The migration to Claude Sonnet 5.5 needs sign-off from the head of pharmacovigilance, who is not technical and has said they only want 'the bottom line', and from quality assurance, who will defend it in a regulatory inspection. The evaluation results, the fix for the seriousness regression, and the tokenizer cost impact are all known. The engineering lead has prepared a 20-page technical report, and the data team has built per-field metric dashboards. How should the architect present the decision?",
    "options": [
     {
-     "t": "Send the 20-page technical report to both, since it contains every detail they could need.",
-     "why": "Complete, but neither audience gets what they need quickly, and the decision is buried."
+     "t": "Give the head of pharmacovigilance a one-paragraph recommendation to switch, and give QA the 20-page report and the dashboards.",
+     "why": "The head signs off on safety but sees nothing about the regression or its fix, and QA gets detail without the decision framed."
     },
     {
-     "t": "A one-page summary of the decision, safety evidence, cost impact and validation record, with the full report attached for QA.",
-     "why": "Wins. It leads with what each audience needs to sign off, and keeps the full evidence available for the inspection."
+     "t": "Give both a one-page summary of the decision, the safety and validation evidence and the cost impact, with the full report attached.",
+     "why": "Wins. Each approver sees what they are signing off on, and the full evidence is there for the inspection."
     },
     {
-     "t": "A one-page summary of the decision and the cost impact, presenting the move as a routine upgrade with better overall accuracy.",
+     "t": "Give both a one-page summary of the decision and cost impact, presenting the move as a routine upgrade with better overall accuracy.",
      "why": "Short, but leaving out the seriousness regression and its fix would mislead both approvers."
     },
     {
-     "t": "A slide deck of the evaluation metrics for each field, followed by a live demo of the new model on sample reports.",
+     "t": "Present the per-field metric dashboards as a slide deck, followed by a live demo of the new model on sample reports.",
      "why": "Metrics and a demo show the work but do not frame the decision, the safety evidence or the validation record."
     }
    ],
@@ -192,7 +192,7 @@
     1
    ],
    "explain": "Present decisions to their audience: lead with the decision, the evidence on what they are accountable for, and the costs, with full detail available. Never smooth over known risks to make approval easier.",
-   "decider": "Two approvers with different needs, and an inspection to come. 'The bottom line' still has to include the regression and its fix, or the approval rests on a misleading picture.",
+   "decider": "Two approvers with different needs, and an inspection to come. 'The bottom line' still has to include the regression and its fix, or the approval rests on a misleading picture, so a bare recommendation to the head of pharmacovigilance is not enough.",
    "verify": false,
    "source": "P guide P6.3"
   }
