@@ -1,0 +1,232 @@
+{
+ "id": "C17",
+ "title": "Larkspur Academic Press",
+ "industry": "Academic publishing",
+ "text": "Larkspur Academic Press publishes 140 peer-reviewed journals and a monograph list. In the editorial office, desk editors triage each new submission against scope, ethics and reporting-standard checks before it goes out to referees. The production team copyedits accepted papers into house style and returns author queries on the proofs, and the research integrity team investigates image duplication and paper-mill signals.\n\nLarkspur has one Claude API organisation with two workspaces, journals-editorial and books-production, each with its own API keys and its own monthly spend limit, which finance reviews separately. The integrity team runs its tools on Amazon Bedrock under the group's AWS account, the result of a procurement deal. Most work runs on Claude Opus 5.5. A cheap pre-screen that rejects out-of-scope submissions runs on Claude Haiku 4.5, a model the editorial board validated and has frozen until next quarter's review. The platform team watches rate-limit errors; finance watches the monthly bill.\n\nThe innovation team is building three things: a submission screening assistant that reads the shared 9,000-token editorial policy handbook, the journal's own author guidelines and the manuscript; a copyediting assistant that works through a book chapter by chapter in one long conversation with the production editor; and an overnight job that checks the reference lists of the back catalogue.",
+ "questions": [
+  {
+   "id": "P2.5-C171",
+   "task": "P2.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Each screening request sends six tool definitions that never change, then a system prompt made of the 9,000-token policy handbook followed by the journal's author guidelines, about 2,500 tokens and revised monthly, then one user turn holding the manuscript and the checklist to apply. Submissions arrive across all 140 journals through the day, so a given journal often sees one every 20 minutes or so, while the screening service as a whole sends several a minute. Each manuscript is screened in a single request and never sent again. The platform team would like the one-line top-level caching setting, because it needs no maintenance. The lead developer points out that breakpoints cost nothing and wants all four slots in use. Every request runs on Claude Opus 5.5 in the journals-editorial workspace. Which caching configuration should the team use?",
+   "options": [
+    {
+     "t": "Top-level automatic caching on each request, keeping the default five-minute lifetime for every entry it writes.",
+     "why": "Automatic caching puts the breakpoint on the last block, the manuscript and checklist, which differ every time. Each request writes an entry nobody reads, and the stable handbook is never read either, because nothing was written there."
+    },
+    {
+     "t": "One explicit breakpoint at the end of the journal's author guidelines, with no marker on the handbook block.",
+     "why": "This caches tools, handbook and guidelines per journal. A request for another journal misses at the guidelines, and the lookback only finds entries earlier requests wrote, so with no write at the handbook end the handbook is rewritten for each journal and per-journal entries mostly expire within 20 minutes."
+    },
+    {
+     "t": "Explicit breakpoints at the end of the handbook and at the end of the journal's author guidelines block.",
+     "why": "Wins. The handbook entry is shared by every journal and kept warm by the service's steady traffic, while the guidelines entry gets a hit when the same journal comes back within its lifetime. The manuscript stays uncached, as it should."
+    },
+    {
+     "t": "Explicit breakpoints at the end of the handbook, the end of the guidelines and the end of the manuscript.",
+     "why": "Breakpoints are free, but writes are not. A marker after the manuscript pays the 1.25x write premium on text that is never sent again, so it is a surcharge with no reads."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Cache writes happen only at breakpoints, and the lookback can only find entries that earlier requests wrote. Put a breakpoint at each boundary where content changes at a different rate: after the handbook (shared by all journals) and after the guidelines (shared within a journal). Leave the one-off manuscript after the last breakpoint.",
+   "decider": "Sections that change at different rates need their own breakpoints. The lead developer is right that breakpoints are free, but a breakpoint after one-off content still pays for a write that nobody reads. Top-level caching fails because it places its single breakpoint on the varying last block.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P4.5-C172",
+   "task": "P4.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The out-of-scope pre-screen sends two short tool definitions and a fixed system prompt, about 3,200 tokens together, with `cache_control` on the system prompt's last block, followed by the submission's title and abstract. Requests arrive about every 30 seconds during the working day. Every response returns `cache_creation_input_tokens: 0` and `cache_read_input_tokens: 0`, and the API returns no errors or warnings. A near-identical 3,200-token prompt on the Opus 5.5 screening path shows reads on almost every request. The prompt also includes 1,600 tokens of worked screening examples, which currently sit in the user turn after the abstract. A developer suspects the cache expires between requests and proposes the one-hour lifetime. The editorial board will not approve a model change before its quarterly review. What should the team change?",
+   "options": [
+    {
+     "t": "Keep Haiku 4.5 and set the system prompt's marker to the one-hour lifetime, so entries outlast quiet spells.",
+     "why": "Requests come every 30 seconds, and the usage shows no write at all, not writes that expire. A longer lifetime cannot help an entry that is never created."
+    },
+    {
+     "t": "Move the pre-screen to Claude Haiku 5.5, whose 512-token minimum the current system prompt already clears.",
+     "why": "Haiku 5.5's minimum is 512 tokens, so this would cache, but the board has frozen the validated model until its quarterly review."
+    },
+    {
+     "t": "Keep Haiku 4.5 and add a second breakpoint on the last tool definition, so the tools are cached on their own.",
+     "why": "The tool definitions are an even shorter prefix than the system prompt, so they are further below the model's minimum and still won't cache."
+    },
+    {
+     "t": "Keep Haiku 4.5 and move the worked examples ahead of the marker, so that the cached prefix passes 4,096 tokens.",
+     "why": "Wins. Haiku 4.5 caches only prefixes of 4,096 tokens or more, and shorter ones are silently processed without caching. Moving the static examples before the breakpoint makes a 4,800-token prefix that caches."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "The minimum cacheable length depends on the model: 512 tokens on the newest models such as Opus 5.5, but 4,096 on Haiku 4.5. Below it, a marked prompt is processed without caching, with no error, and both cache fields read 0. The docs suggest growing the cached content to reach the threshold.",
+   "decider": "Both cache fields are 0 with no error, so the prefix is below Haiku 4.5's 4,096-token minimum. The lifetime is irrelevant with requests 30 seconds apart, and Haiku 5.5 would fix it only by changing the frozen model.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P2.5-C173",
+   "task": "P2.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The copyediting assistant runs on Claude Opus 5.5 with top-level automatic caching and a 12,000-token house style guide in the system prompt. When the editor loads a new chapter, the app appends it as one user turn of separate blocks: about 25 section text blocks, each followed by its figure as an image block. On the request that loads a chapter, `cache_read_input_tokens` is 0 and `cache_creation_input_tokens` is close to the whole conversation; on the editing turns between chapters, reads cover everything except the latest turn. A diff of consecutive payloads, with markers stripped, shows the earlier history is byte-identical. Chapter loads usually follow the previous turn within a minute. The managing editor wants the one-hour lifetime, because editors often break for lunch. Which change fixes the chapter-load requests?",
+   "options": [
+    {
+     "t": "Keep automatic caching and add an explicit breakpoint on the final block of the turn before each chapter.",
+     "why": "Wins. A chapter turn adds about 50 positions, so the end breakpoint's 20-position lookback cannot reach the previous request's entry. An explicit marker where that entry was written starts a second lookback window that finds it, and automatic caching still uses only one of the four slots."
+    },
+    {
+     "t": "Keep automatic caching and set its lifetime to one hour, so the history written before each chapter survives.",
+     "why": "The chapter load comes within a minute, so nothing has expired. The miss is about how far back the lookback can reach, not how long the entry lives. A lunch break is a different, rarer miss."
+    },
+    {
+     "t": "Drop automatic caching and put one explicit breakpoint on the final block of each chapter turn instead.",
+     "why": "This is the same position automatic caching already uses, so its lookback still checks only 20 positions and misses the previous entry 50 positions back."
+    },
+    {
+     "t": "Keep automatic caching and send each chapter's figures as one run of image blocks after all the section text.",
+     "why": "Only runs of consecutive `tool_use` blocks and runs of `tool_result` blocks count as one position. A run of image blocks still counts block by block, so the turn is as long as before."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Each breakpoint checks at most 20 positions backwards, counting itself, for an entry that an earlier request wrote. A turn that appends more than 20 positions pushes the previous entry out of reach and the whole conversation is written again. Add a breakpoint at or near where the previous entry was written so a second lookback window finds it.",
+   "decider": "Identical history and a gap of under a minute rule out an invalidator and expiry. The chapter turn adds more than 20 positions. The one-hour lifetime treats a different problem, and grouping images does not shorten the turn, because only tool_use and tool_result runs collapse.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P2.4-C174",
+   "task": "P2.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The author-query assistant on the proofs runs long conversations with authors, with eight tool definitions, a 6,000-token system prompt and explicit breakpoints after the system prompt and on the latest turn. Product wants two changes partway through a conversation. When an author disputes a correction, that turn would set `tool_choice` to force the `log_dispute` tool. When an author asks about a reference, that turn would enable the web search tool. A developer argues that both changes are tool configuration, so both must rebuild the cache from the tool definitions onward. Conversations run on Claude Opus 5.5 and turns are usually a minute or two apart. Finance has asked how much each change will cost in extra cache writes. What should the architect tell product?",
+   "options": [
+    {
+     "t": "Forcing the tool and turning on web search each keep the tool and system caches, and only the conversation is written again.",
+     "why": "True for `tool_choice`, but turning web search on or off changes the system prompt, so the 6,000-token system cache is lost as well as the conversation."
+    },
+    {
+     "t": "Forcing the tool keeps the tool and system caches, while turning on web search also writes the system prompt again.",
+     "why": "Wins. A `tool_choice` change invalidates only the messages cache. The web search toggle modifies the system prompt, so it invalidates the system and messages caches while the tool definitions stay cached."
+    },
+    {
+     "t": "Forcing the tool writes everything again from the tool definitions, while turning on web search costs only the conversation.",
+     "why": "This reverses the two. `tool_choice` affects only message blocks, and the web search toggle reaches back into the system prompt."
+    },
+    {
+     "t": "Forcing the tool and turning on web search each count as tool changes, so both write everything again from the tools.",
+     "why": "Only a change to the tool definitions themselves invalidates the whole cache. Neither `tool_choice` nor the web search toggle reaches the tool definitions' cache."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "The cache follows tools, then system, then messages, and a change invalidates its own level and everything after it. Changes to tool definitions invalidate everything. Toggling web search or citations, or the speed setting, invalidates system and messages. Changes to tool_choice or images invalidate messages only.",
+   "decider": "Each parameter sits at a known level of the hierarchy. The developer's view that both are tool configuration is wrong: tool_choice is rendered with the messages, and the web search toggle with the system prompt. Neither touches the tool definitions.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026); tool use with prompt caching"
+  },
+  {
+   "id": "P5.5-C175",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Books-production now wants to screen monograph proposals with the same 9,000-token policy handbook that journals-editorial already caches, using the same tools, model and byte-identical handbook text. Both workspaces send steady traffic through the working day. Finance requires that books-production stays in its own workspace with its own spend limit. An engineer proposes warming the handbook once each morning in journals-editorial so that books-production can read it. The integrity team mentions that on its Bedrock deployment, several applications read each other's cache entries. The handbook write costs $5 per million tokens on Opus 5.5, against $0.20 for a read. Which plan should the architect recommend?",
+   "options": [
+    {
+     "t": "Move the books-production calls into journals-editorial under a second key, so both teams read one handbook entry.",
+     "why": "This would share the entry, but it breaks finance's rule that books-production keeps its own workspace and spend limit."
+    },
+    {
+     "t": "Keep both workspaces and warm the handbook in journals-editorial each morning, so books-production reads that entry.",
+     "why": "On the Claude API each workspace builds its own cache, so an entry written in journals-editorial is never read by books-production, however identical the prefix."
+    },
+    {
+     "t": "Move the books-production calls to the group's Bedrock account, where caches are shared across the whole organisation.",
+     "why": "Bedrock isolates caches by organisation only, but the Bedrock account and the Claude API organisation are separate, and caches are never shared across organisations. It also leaves the workspace spend limit behind."
+    },
+    {
+     "t": "Keep both workspaces, each with a breakpoint after the handbook, and expect each one to write and read its own entry.",
+     "why": "Wins. Workspaces are isolated on the Claude API, so each one needs its own entry. With steady traffic in both, the extra cost is about one extra write per workspace while the entry stays warm."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Organisations never share caches. On the Claude API, Claude Platform on AWS and Microsoft Foundry, caches are also isolated between workspaces, and each workspace builds its own. On Bedrock and Google-managed Vertex AI, caches are isolated by organisation only.",
+   "decider": "Workspace isolation on the Claude API. The integrity team's experience is true of Bedrock, but that is a different platform and organisation. Merging workspaces would share the cache, but finance's requirement rules it out, and the extra write is small next to steady reads.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P3.8-C176",
+   "task": "P3.8",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "After a release, the screening service started hitting input-tokens-per-minute 429 errors on Opus 5.5 at mid-morning peaks. Typical usage on a request now reads `input_tokens: 9,400`, `cache_creation_input_tokens: 12,100` and `cache_read_input_tokens: 0`. Before the release, the same requests read about 11,900 tokens from cache. The release added a line at the top of the system prompt with the submission's tracking reference, ahead of the handbook, and the tools are unchanged. The account manager suggests moving to a higher usage tier. Finance notes that cache reads on Opus 5.5 are billed at 0.05x the input price. Which change should the platform team make?",
+   "options": [
+    {
+     "t": "Request a higher tier, since cached and uncached input both count toward the input-token limit on every request.",
+     "why": "On the Claude API, cache reads do not count toward the input-token limit, so a higher tier pays for throughput that fixing the prompt would recover."
+    },
+    {
+     "t": "Move the tracking reference into the user turn after the last breakpoint, so the handbook is read from cache again.",
+     "why": "Wins. A value at the top of the system prompt changes the hash of every prefix after it, so each request writes again. Once the value is after the breakpoint, the handbook comes back as reads, and only `input_tokens` and cache writes count toward the input-token limit."
+    },
+    {
+     "t": "Move the tracking reference into the user turn, and switch the handbook marker to the one-hour lifetime so writes stop counting.",
+     "why": "Moving the reference is the fix, but cache writes count toward the input-token limit whatever their lifetime, and a one-hour write costs 2x rather than 1.25x."
+    },
+    {
+     "t": "Keep the reference at the top of the system prompt and add a breakpoint on the last tool, so the tools are read from cache.",
+     "why": "This caches only the tool definitions, which come before the reference. The handbook is still after the changing line, so it is written again on every request."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Usage that switched from reads to writes after a release points to a value that varies per request ahead of the breakpoint. On the Claude API, default input-token limits count input_tokens and cache_creation_input_tokens but not cache_read_input_tokens, so restoring reads both cuts cost and frees rate-limit headroom.",
+   "decider": "The per-request reference at the top of the system prompt breaks the prefix. A higher tier treats the symptom and rests on a false fact, the lifetime does not change what counts toward the limit, and finance's read price is true but not the issue.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026); rate limits"
+  },
+  {
+   "id": "P4.6-C177",
+   "task": "P4.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The overnight reference check covers 20,000 back-catalogue articles through the Message Batches API on Opus 5.5. Every request starts with the same 14,000-token block of instructions and citation-style rules, followed by one article's reference list. Past batches of this size have taken between two and six hours to finish, and the job must be done before editors arrive at 8am. Finance has asked whether the batch discount and the caching price stack, and they do. An engineer proposes first warming the cache with a `max_tokens: 0` request so that the batch reads it. The team wants as many requests as possible to read the shared block from cache. How should the team submit the job?",
+   "options": [
+    {
+     "t": "Batch one request with a one-hour marker on the shared block, wait until it finishes, then submit the rest with the same marker.",
+     "why": "Wins. This is the pattern the docs recommend: the first batch writes the one-hour entry, and because batches often take five minutes to an hour, the one-hour lifetime gives the remaining requests a much better chance of reading it."
+    },
+    {
+     "t": "Submit all 20,000 requests in one batch, each with an identical five-minute marker on the shared block, and rely on the steady flow.",
+     "why": "Identical markers help, but batch requests run concurrently and in any order, and hits are best effort. The docs recommend priming with a one-hour entry because five minutes is often too short for batches."
+    },
+    {
+     "t": "Submit a first batch of one `max_tokens: 0` request marking the shared block with the one-hour lifetime, then submit the rest after it.",
+     "why": "`max_tokens: 0` pre-warming is rejected inside a Message Batches request, so the warming batch would fail."
+    },
+    {
+     "t": "Submit a batch of one request with the one-hour marker and, at the same time, a second batch holding the remaining requests.",
+     "why": "An entry can be read only after the first response has started, and batch requests run in any order, so the second batch's early requests would mostly miss. The docs say to wait for the first batch to complete."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Caching works with Message Batches, and the two discounts stack, but hits are best effort because batch requests are processed concurrently and in any order. The documented approach is to send one request with the shared prefix and a one-hour marker, wait for it to complete, then submit the rest.",
+   "decider": "Prime the one-hour entry first, then submit the rest. The engineer's `max_tokens: 0` idea is rejected inside batches, a simultaneous second batch races the write, and the stacking discount does not affect the choice.",
+   "verify": false,
+   "source": "Claude docs: prompt caching (Dec 2026); batch processing"
+  }
+ ]
+}

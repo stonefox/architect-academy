@@ -114,3 +114,91 @@ Feature gaps (docs lists):
 - **Google managed (Vertex)**: no Files or URL sources, code execution, web fetch, Skills, MCP connector, Message Batches API, Admin/Usage APIs or Managed Agents. Web search, citations, structured outputs and caching work. PDFs are base64 only.
 - **Foundry**: on any hosting, no Admin API, Managed Agents, Compliance API, Models API or Message Batches API. Azure-hosted also lacks code execution, Skills, programmatic tool calling and the Files API, and has basic web search/fetch versions only.
 - Cache isolation: workspace-level on the Claude API, CP on AWS and Foundry; organisation-level on Bedrock and Google managed.
+
+## Prompt caching in detail (verified against live docs, Dec 2026)
+
+
+PC = https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+RL = https://platform.claude.com/docs/en/api/rate-limits
+TU = https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching
+CD = https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics
+BP = https://platform.claude.com/docs/en/build-with-claude/batch-processing
+MS = https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
+
+## Mechanics
+- Prefix covers `tools`, `system`, `messages` "in that order", up to and including the block with `cache_control`. Changes at each level invalidate that level and all subsequent levels. (PC)
+- "Cache writes occur only at your breakpoint": a marked block writes exactly one entry, a cumulative hash of the prefix ending there; no entries are written for earlier positions. (PC)
+- Reads: the system checks the hash at the breakpoint, then walks backward one block at a time looking for entries that PRIOR requests wrote. "It is looking for prior writes, not for stable content." (PC)
+- Lookback window: at most 20 positions per breakpoint, counting the breakpoint itself as the first. If nothing matches, checking stops (or resumes from the next explicit breakpoint). On the Claude API a run of consecutive `tool_use` blocks counts as one position, and so does a run of consecutive `tool_result` blocks. (PC)
+- Doc worked example: turn 2 breakpoint at block 15 hits turn-1 entry at block 10; turn 3 breakpoint at block 35 checks 35..16 and misses the block-15 entry; a second breakpoint at block 15 "starts a second lookback window there". (PC)
+- Common mistake: breakpoint on a block containing a timestamp / per-request content -> fresh write every request, never a read; lookback does not find the stable blocks behind it because nothing was written there. Fix: put `cache_control` on the last block that stays identical. Automatic caching has the same problem in that structure. (PC)
+- Max 4 breakpoints per request. Use multiple when sections change at different frequencies (e.g. tools rarely, context daily), for control over what's cached, or when a growing conversation pushes the breakpoint 20+ blocks past the last write ("Add a second breakpoint closer to that position from the start so a write accumulates there before you need it"). (PC)
+- Breakpoints themselves cost nothing; number of breakpoints doesn't affect price. (PC FAQ)
+- A cache entry only becomes available after the first response starts; for parallel requests wait for the first response. (PC)
+- `ephemeral` is the only cache type. No way to manually clear the cache. (PC)
+- Cacheable: tool definitions, system blocks, text in user and assistant turns, images/documents in user turns, tool_use and tool_result blocks. Not directly cacheable: thinking blocks (cached alongside other content in prior assistant turns, and count as input tokens when read), sub-content blocks such as citations (cache the document instead), empty text blocks. (PC)
+- Tools: put `cache_control` on the last tool; for `mcp_toolset` (and computer/browser use toolsets) put it on the toolset entry. Deferred tools (`defer_loading`) aren't in the prefix; discovered tools are appended as `tool_reference` blocks, preserving the cache. (TU)
+
+## Automatic caching
+- Top-level `cache_control` field on the request body; the system applies the breakpoint to the last cacheable block and moves it forward as the conversation grows. Default 5m; `"ttl": "1h"` allowed. (PC)
+- Uses one of the 4 slots when combined with explicit breakpoints. Edge cases: last block already has explicit marker with same TTL -> no-op; different TTL -> 400; 4 explicit breakpoints already -> 400; last block not eligible -> silently walks backward to nearest eligible block, else skips caching. (PC)
+- Same pricing, minimums, ordering and 20-block lookback as explicit. (PC)
+- Available on every platform except Amazon Bedrock (`bedrock-runtime`), where a top-level `cache_control` returns 400. (PC)
+- Best practice: start with automatic caching for multi-turn; use explicit block-level breakpoints for sections with different change frequencies. (PC)
+- Pre-warming (`max_tokens: 0`) must use an explicit breakpoint on the last shared block, not automatic caching (which would key to the placeholder). Rejected with `stream: true`, `thinking.type: "enabled"`, `output_config.format`, forced `tool_choice` (tool/any), and inside Message Batches. (PC)
+
+## TTL and pricing
+- Default 5 min; "refreshed for no additional cost each time the cached content is used". Lifetime measured from the START of the request that writes or reads the entry; generation time counts against it. (PC)
+- `"cache_control": {"type": "ephemeral", "ttl": "1h"}`. 1h available on every platform that supports prompt caching. (PC)
+- Multipliers: 5m write 1.25x base input; 1h write 2x; reads 0.1x, except 0.05x on Opus 5.5 and Sonnet 5.5, and 0.025x on Fable 5.2/Mythos 5.2/Fable 5.1/Mythos 5.1 (Fable 5 / Mythos 5 are 0.1x: $1 on $10). Multipliers stack with the Batch discount, long-context pricing and data residency. (PC)
+- e.g. Opus 5.5: $4 base, $5 5m write, $8 1h write, $0.20 read. Haiku 4.5: $1 / $1.25 / $2 / $0.10. Sonnet 4.6: $3 / $3.75 / $6 / $0.30. (PC)
+- Use 5m if the prompt is reused more often than every 5 minutes (keeps refreshing free). 1h for gaps 5-60 min, side-agents over 5 min, users who may reply after 5 min, and rate-limit utilisation. Same latency for 5m and 1h. (PC)
+- Mixing TTLs: longer TTL entries must appear before shorter ones. Billing positions A (last hit), B (last 1h block after A), C (last block): read A, 1h write (B-A), 5m write (C-B). A read of a 5m entry restarts its 5m lifetime even if the request now sets 1h. (PC)
+- `usage.cache_creation` splits writes into `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`; `cache_creation_input_tokens` equals their sum. (PC)
+- Server tools (web search, web fetch, code execution): when the request has at least one `cache_control`, the API auto-places a breakpoint on the server tool result, always 5m TTL, so 5m writes appear even if all your markers are 1h. (TU)
+
+## Minimum cacheable length (Claude API, Claude Platform on AWS, Google Cloud (Google managed), Foundry)
+- 512: Fable 5.2, Mythos 5.2, Fable 5.1, Mythos 5.1, Opus 5.5, Opus 5, Sonnet 5.5, Fable 5, Mythos 5, Haiku 5.5. (PC)
+- 1,024: Opus 4.8, Sonnet 5, Sonnet 4.6, Opus 4.1, Opus 4, Sonnet 4. (PC)
+- 2,048: Mythos Preview, Opus 4.7. (PC)
+- 4,096: Opus 4.6, Opus 4.5, Haiku 4.5. (PC)
+- Shorter prompts are processed without caching, no error; both `cache_creation_input_tokens` and `cache_read_input_tokens` are 0. (PC)
+- Amazon Bedrock (`bedrock-mantle`): see AWS's Bedrock prompt caching docs for per-model minimums, failure behaviour and usage-field names. (PC)
+
+## Invalidation (PC table; TU table)
+- Tool definitions (names, descriptions, parameters): invalidates tools, system and messages caches.
+- Web search toggle, citations toggle, `speed` (fast vs standard): tools cache valid; system and messages invalidated. Web fetch toggle same (TU).
+- `tool_choice`, images added/removed anywhere: only messages cache invalidated. `disable_parallel_tool_use` change: messages cache (TU).
+- Thinking parameters (mode; `budget_tokens` in extended mode): messages always invalidated; tools/system "model-specific" (invalidated on models that render the configuration ahead of them).
+- `output_config.effort`: can invalidate messages, and on some models tools/system; setting effort explicitly to the model's default equals omitting it (no invalidation). Effort in a `role: "system"` message inside `messages` keeps the prefix (models with per-message effort).
+- Non-tool-result user content with thinking: on Opus 4.5+ Opus, Sonnet 4.6+ Sonnet, Haiku 5.5, every Fable/Mythos model, thinking blocks are preserved -> cache valid. On other models previous thinking blocks are stripped and messages after them drop out of cache. Tool-result-only user messages keep the cache valid on all models.
+- Dropped thinking blocks: messages cache invalidated from that block onward.
+- Mid-conversation system messages: append `{"role": "system"}` to `messages` instead of editing top-level `system`; cached prefix stays. Available on Fable 5.2/5.1/5, Mythos 5.2/5.1/5, Opus 5.5, Opus 5, Opus 4.8, Sonnet 5.5, Haiku 5.5; NOT Sonnet 5. Status stable, no beta header. (PC, MS)
+- Mid-conversation tool changes: `tool_addition` / `tool_removal` blocks in a system message, `tools` unchanged, beta headers `inline-tools-2026-09-15` (Claude API, CP on AWS, Google Cloud Anthropic-managed, Foundry; also defines tools inline) or `mid-conversation-tool-changes-2026-07-01` (also Google managed and Bedrock; references only). (MS)
+- Troubleshooting list: identical sections and marker locations; within TTL; consistent `tool_choice`, images, thinking, effort; minimum length; breakpoint on a stable block; stable key ordering in `tool_use` blocks (Swift, Go randomise). (PC)
+
+## Isolation and platforms
+- Organisations never share caches. Workspace isolation on Claude API, Claude Platform on AWS, Microsoft Foundry ("each workspace builds its own cache"). Google Cloud (Google managed) and Amazon Bedrock: isolated by organisation only. (PC)
+- Exact matching: 100% identical prompt segments incl. text and images up to the marked block. Caching does not change output. (PC)
+- Caching is ZDR eligible (excludes Covered Models): KV representations and hashes held in memory only, minimum lifetime 5m/1h then promptly deleted. HIPAA eligible. (PC)
+- Managed Agents: caching always on, 5-minute lifetime by default (Beta on Claude API, CP on AWS, Google Cloud Anthropic managed). (PC)
+
+## Usage fields and rate limits
+- `cache_creation_input_tokens` (written now), `cache_read_input_tokens` (read), `input_tokens` = tokens after the last breakpoint, not cached. Total input = read + creation + input_tokens. In `usage` (or `message_start` when streaming). (PC)
+- Claude API default ITPM counts `input_tokens` and `cache_creation_input_tokens`; `cache_read_input_tokens` do NOT count. Example: 2M ITPM with 80% hit rate -> 10M total input tokens/min. (RL) Ramp limits also exclude cache reads. (RL) The live RL page names no per-model exception (the bundled skill mentioned Haiku 3.5; not in live docs).
+- 1h cache use case includes "improve your rate limit utilization, because cache hits are not deducted against your rate limit". (PC)
+- Console Usage page shows cache rate for input tokens. (RL)
+
+## Cache diagnostics (CD)
+- Opt in with a `diagnostics` object on every request: `previous_message_id: null` first, then the previous response `id`. Response `diagnostics.cache_miss_reason.type`: `model_changed`, `system_changed`, `tools_changed`, `messages_changed`, `previous_message_not_found` (no fingerprint: previous request omitted the object, different workspace, too old), `unavailable` (e.g. `tool_choice`, `thinking`, `context_management`, `output_config`, `output_format` or beta headers differ). `diagnostics: null` = nothing diverged before last breakpoint (not proof of a hit). Platforms: Claude API and Google Cloud (Anthropic managed) only; not Managed Agents. Fingerprints scoped to organisation and workspace.
+
+## Batches (PC FAQ, BP)
+- Caching works with Message Batches; discounts stack; hits are best effort (typically 30-98%). Tips: identical `cache_control` blocks in every request; steady stream of requests; share as much as possible. Recommended: send one request with the shared prefix and a 1h block, wait for it to complete, then submit the rest (batches often take 5 min to 1 h). `max_tokens: 0` not allowed in a batch. (PC, BP)
+
+## Files API
+- The Files API page says nothing about caching. Document/image blocks in user turns are cacheable (PC), and Files are workspace-scoped (existing FACTS line 10). No documented special caching behaviour for `file_id` sources.
+
+## FACTS.md check
+- Lines 24, 29-36 and 116 agree with the live docs. Line 31 "Up to 4 breakpoints. The lookback window is 20 blocks per breakpoint" is right; could add "counting the breakpoint itself" and the tool_use/tool_result run = one position rule.
+- Line 33: correct, but the minimums are stated for Claude API, CP on AWS, Google managed and Foundry; Bedrock points to AWS docs. Opus 4.7's 2,048 group also includes Mythos Preview.
+- Bundled skill reference's invalidation table has its Yes/No columns inverted relative to the live doc (live doc: tool definitions invalidate everything); FACTS.md line 30 follows the live doc and is right.
