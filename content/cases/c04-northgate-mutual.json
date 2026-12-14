@@ -1,0 +1,200 @@
+{
+ "id": "C04",
+ "title": "Northgate Mutual",
+ "industry": "Insurance",
+ "text": "Northgate Mutual is a property and casualty insurer headquartered in Dublin, writing home and commercial property policies in Ireland, Germany and the Netherlands. Claims start with first notification of loss (FNOL) through the broker portal or the call centre. An adjuster then investigates, sets a reserve for the expected cost, agrees a settlement and, where a third party was at fault, passes the file to the subrogation team to recover costs.\n\nNorthgate runs almost entirely on AWS under an enterprise discount programme. Its data protection officer has ruled that personal data in claims must be processed within the EU, including model inference. Adjusters handle about 40 open files each, and a complex commercial claim can run for months, with long chains of policy wording, loss adjuster reports and correspondence.\n\nThe claims transformation team is building a Claude-based adjuster assistant that summarises files, drafts correspondence, suggests reserves with reasons and flags possible fraud. A broker-facing chat assistant is planned next year. Northgate's architecture board records major decisions as ADRs.",
+ "questions": [
+  {
+   "id": "P5.5-C041",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The adjuster assistant will send claim files containing personal data, so the data protection officer requires inference to run inside the EU. Northgate wants the spend to count toward its AWS discount programme, and the assistant needs prompt caching, citations and structured outputs but not the Files API or batch processing. The team also wants to use Claude Opus 5.5, and AWS has confirmed it is available in Northgate's EU regions. Latency targets are a few seconds per response. Which deployment meets the residency requirement?",
+   "options": [
+    {
+     "t": "The Claude API with `inference_geo` set to `\"eu\"` on each request, billed by Anthropic.",
+     "why": "The only inference_geo values are global and us, so the API cannot pin inference to the EU this way, and it would not count toward the AWS programme."
+    },
+    {
+     "t": "Claude Platform on AWS with the workspace created in eu-central-1, billed through AWS Marketplace.",
+     "why": "A Claude Platform on AWS workspace is bound to a region, but that does not pin inference, which offers only global or US geographies."
+    },
+    {
+     "t": "Amazon Bedrock using the `eu.` regional inference profile for Claude Opus 5.5, billed by AWS.",
+     "why": "Wins. Bedrock regional inference profiles keep processing in the named geography, the features needed are supported, and spend is native AWS."
+    },
+    {
+     "t": "Amazon Bedrock using the `global.` inference profile for Claude Opus 5.5, since Bedrock keeps data in the calling account's region.",
+     "why": "A global profile can route inference anywhere. Regional profiles exist precisely for data residency requirements."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "EU inference residency comes from a cloud surface's regional option: Bedrock regional profiles or endpoints, Google-managed EU multi-region endpoints, and so on. Anthropic's inference_geo currently offers only global and us, and a Claude Platform on AWS workspace region does not pin inference.",
+   "decider": "Inference must stay in the EU. Claude Platform on AWS would also bill through AWS, but its region binding does not pin inference.",
+   "verify": true,
+   "source": "Claude docs: data residency, Bedrock, Claude Platform on AWS (Dec 2026)"
+  },
+  {
+   "id": "P2.6-C042",
+   "task": "P2.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "On complex commercial claims the assistant's sessions run for hours, and context fills with large tool results such as loss adjuster reports and correspondence that matter only when first read. The policy wording returned by `get_policy_wording` is consulted throughout and must stay available. The adjuster's reserve decisions and reasons are written in the assistant's own messages and must stay verbatim for audit. The conversation prefix is cached, and finance has flagged the cost of frequent cache writes. Which context strategy fits?",
+   "options": [
+    {
+     "t": "Server-side compaction once context passes 100,000 tokens, with instructions to keep the policy wording and reserve reasons.",
+     "why": "Compaction replaces the history with a summary, so the reserve reasons are no longer verbatim, however the instructions are worded."
+    },
+    {
+     "t": "Context editing with `clear_tool_uses_20250919`, `exclude_tools` naming `get_policy_wording`, and a `clear_at_least` threshold.",
+     "why": "Wins. Old reports are cleared, policy wording is kept, the assistant's messages are untouched, and clear_at_least makes each cache rewrite worth it."
+    },
+    {
+     "t": "Context editing with `clear_tool_uses_20250919`, `exclude_tools` naming `get_policy_wording`, and no `clear_at_least` threshold.",
+     "why": "This keeps the right content, but it can clear small amounts often, and every clearing invalidates the cache, which is the cost finance flagged."
+    },
+    {
+     "t": "Context editing with `clear_tool_uses_20250919` and `clear_tool_inputs` set to true, with no tool exclusions.",
+     "why": "With no exclusions the policy wording results are cleared too, and clearing inputs removes more than the problem needs."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Context editing clears old tool results and leaves the assistant's reasoning and decisions in place. Exclude tools whose results stay relevant, and use clear_at_least so each clearing frees enough tokens to justify invalidating the cache.",
+   "decider": "Verbatim decisions, kept policy wording, limited cache writes. The version without clear_at_least would also keep the right content, but it can invalidate the cache for small gains.",
+   "verify": true,
+   "source": "Claude docs: context editing (Dec 2026)"
+  },
+  {
+   "id": "P6.1-C043",
+   "task": "P6.1",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "Sales is drafting the service schedule for the broker chat assistant planned next year. The draft promises that every answer about cover will be correct, that responses will arrive within one second at p99 even during storm surges, and that the assistant will never mention a competitor. In testing, answers are grounded in policy wording with citations, and evals show 96% agreement with underwriters on cover questions. Typical responses take 3 to 6 seconds. During the last storm surge, broker traffic rose tenfold. Which commitments should the architect support?",
+   "options": [
+    {
+     "t": "Commit to a measured accuracy target with citations and human referral when cover is unclear, and to p99 latency backed by a capacity plan for surges.",
+     "why": "Accuracy is now measurable, but one-second p99 is far below today's 3 to 6 seconds, so a capacity plan cannot make it achievable."
+    },
+    {
+     "t": "Commit to correct answers on every cover question, since citations ground every answer, and to a response time target derived from measured latency under load testing.",
+     "why": "Citations reduce errors but do not make every answer correct. 96% agreement means some answers will be wrong."
+    },
+    {
+     "t": "Commit to a measured accuracy target with citations and human referral when cover is unclear, and to a response time target from measured latency under load.",
+     "why": "Wins. Both commitments rest on evidence the team can measure and control, and unclear cases go to a person."
+    },
+    {
+     "t": "Commit to correct answers on cover and to one-second p99, and add a contractual exclusion for storm surge periods.",
+     "why": "An exclusion does not make 100% accuracy achievable, and one-second p99 is unrealistic even outside surges."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Only commit to what the architecture can measure and control. Replace absolute claims with measured targets, a defined fallback to people, and numbers taken from load testing rather than aspiration.",
+   "decider": "Commitments backed by evidence. A capacity plan helps with surges, but no plan turns 3 to 6 seconds into one-second p99.",
+   "verify": false,
+   "source": "P guide P6.1"
+  },
+  {
+   "id": "P6.2-C044",
+   "task": "P6.2",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "The architecture board is reviewing the ADR that chose Amazon Bedrock with an EU regional inference profile for the adjuster assistant. The Consequences section currently says only 'Meets residency. Uses AWS discount.' The team knows Bedrock does not offer the Files API or the Message Batches API. A planned overnight fraud re-scoring job would have benefited from batch pricing. The data protection officer has asked to be told if the residency basis ever changes, and the board wants each consequence to have an owner. Which Consequences entry is most complete?",
+   "options": [
+    {
+     "t": "Lists the Files API and Message Batches gaps, the cost impact on the fraud re-scoring job, an owner for each, and a trigger to re-evaluate if residency options change.",
+     "why": "Wins. It records the trade-offs, their cost, who owns them, and when the decision should be revisited."
+    },
+    {
+     "t": "Lists the Files API and Message Batches gaps and the cost impact on the fraud re-scoring job, with a note that the team will revisit the choice when convenient.",
+     "why": "It records the trade-offs, but 'when convenient' is not a trigger and nobody owns the consequences."
+    },
+    {
+     "t": "Restates that residency is met and the AWS discount applies, adds an owner for each, and sets a trigger to re-evaluate if residency options change.",
+     "why": "Owners and triggers are present, but the known downsides that motivate a future review are missing."
+    },
+    {
+     "t": "Restates that residency is met and the AWS discount applies, and links to the Bedrock documentation for any limitations.",
+     "why": "A link is not a recorded consequence, and there is no owner or re-evaluation trigger."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "An ADR's consequences should name the trade-offs accepted (including what you lose), their impact, who owns each, and a concrete trigger for re-evaluation. That is what makes the decision reviewable later.",
+   "decider": "Trade-offs, owners and a trigger together. Owners and a trigger without the downsides would look complete, but they leave nothing to monitor.",
+   "verify": false,
+   "source": "P guide P6.2"
+  },
+  {
+   "id": "P5.6-C045",
+   "task": "P5.6",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "In pilot, the fraud flag fires on 9% of claims from three postcode areas and 3% elsewhere, while confirmed fraud rates in those areas match the rest of the portfolio. Postcode is not passed to the model, but claimant address and the names of local repair firms are. The flag only routes a claim to the special investigations unit, which then contacts the claimant, and investigated claimants wait an extra three weeks for payment. Underwriting wants the flag live next month. Which response fits?",
+   "options": [
+    {
+     "t": "Treat address and repair firm fields as possible proxies, measure flag rates against confirmed fraud per segment, and fix them before launch.",
+     "why": "Wins. The disparity is not explained by real fraud rates, the proxies are named, and the harm is measured and fixed before launch."
+    },
+    {
+     "t": "Treat the address and repair firm fields as possible proxies, remove them from the prompt, and launch without further measurement.",
+     "why": "Removing obvious proxies may help, but without measuring by segment the team cannot tell whether the disparity is gone."
+    },
+    {
+     "t": "Accept the disparity because postcode is not an input, measure flag rates by segment after launch, and adjust thresholds if complaints arise.",
+     "why": "Proxies carry the same information as postcode, and delayed payments are real harm that should not wait for complaints."
+    },
+    {
+     "t": "Accept the disparity because the flag only routes claims for human review, and launch with a note to the special investigations unit describing the pattern.",
+     "why": "Routing for review still delays payment by three weeks for people flagged at three times the rate, with no fraud basis."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Bias can enter through proxies even when a protected or sensitive field is excluded. Measure outcomes by segment against ground truth, identify the source, and fix it before the harm happens, not after complaints.",
+   "decider": "Measure and fix before launch. Removing the proxy fields would also help, but without measurement nobody knows whether the disparity is gone.",
+   "verify": false,
+   "source": "P guide P5.6"
+  },
+  {
+   "id": "P4.2-C046",
+   "task": "P4.2",
+   "kind": "judgement",
+   "difficulty": 2,
+   "stem": "The team needs an evaluation for the assistant's subrogation recommendations, which say whether a claim should go to the recovery team. Northgate has eight years of closed claims showing which were referred and how much was recovered. Adjusters say many referrals were made out of habit and recovered nothing, while some claims with clear third-party fault were never referred. Recovery specialists can review about 150 claims a month. The business goal is more money recovered at lower legal cost. What should the evaluation measure?",
+   "options": [
+    {
+     "t": "Agreement with past referral decisions across a large sample of closed claims, since they reflect eight years of practice.",
+     "why": "Past referrals include habitual referrals and missed ones, so matching them reproduces the very decisions the business wants to improve."
+    },
+    {
+     "t": "Recommendations scored against what was actually recovered, plus a specialist-labelled sample of claims with clear fault that were never referred.",
+     "why": "Wins. It measures the business outcome, net recovery, and covers the known gap where history has no positive example."
+    },
+    {
+     "t": "Recommendations scored against what was actually recovered on referred claims only, since unreferred claims have no recovery data.",
+     "why": "This measures outcomes, but it ignores the missed referrals, the cases where the assistant could add most value."
+    },
+    {
+     "t": "A specialist-labelled sample of 150 claims a month, rated on whether the reasoning sounds sound and complete.",
+     "why": "Specialist time is well used, but rating how reasoning sounds does not measure recovery, the business outcome."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Derive evals from the business outcome, not from historical decisions that may encode the problem. Add labelled cases for gaps the history cannot show, such as missed opportunities.",
+   "decider": "Measure the outcome, cover the blind spot. Recovered amounts alone would also measure the outcome, but only for claims that were referred.",
+   "verify": false,
+   "source": "P guide P4.2"
+  }
+ ]
+}

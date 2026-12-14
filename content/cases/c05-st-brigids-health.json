@@ -1,0 +1,200 @@
+{
+ "id": "C05",
+ "title": "St Brigid's Health",
+ "industry": "Healthcare",
+ "text": "St Brigid's Health is a US hospital network with four acute hospitals and 30 outpatient clinics. Clinicians document in the electronic health record (EHR), where each inpatient stay produces admission notes, progress notes, medication administration records, lab results and imaging reports. When a patient is discharged, the attending physician writes a discharge summary covering the diagnosis, procedures, medication changes and follow-up, and must sign it within 24 hours.\n\nSt Brigid's has signed Anthropic's HIPAA arrangement for the Claude API, and its compliance office insists that protected health information (PHI) only goes to services covered by that arrangement. The clinical informatics team wants Claude to draft discharge summaries, answer clinicians' questions about a patient's chart, and help the revenue cycle team code diagnoses with ICD-10-CM for billing.\n\nA long inpatient stay can produce 300,000 tokens of chart text. Most patients are adults, but the network also runs a paediatric ward and a dialysis unit.",
+ "questions": [
+  {
+   "id": "P5.5-C051",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Discharge summary drafting needs scanned outside-hospital records, which arrive as PDFs, and the team would like to upload each PDF once and reuse it across the several drafting requests for the same stay. The compliance office requires every service that sees PHI to be covered by the HIPAA arrangement. Some of the team want to run drafting as a long-running hosted agent so they don't have to build their own tool loop. The drafts must come back as JSON for the EHR, and physicians must review and sign each one. Which design fits the compliance requirement?",
+   "options": [
+    {
+     "t": "Upload PDFs with the Files API and run drafting as a Claude Managed Agents session that returns the summary JSON.",
+     "why": "Neither the Files API nor Managed Agents is currently eligible for HIPAA coverage, so PHI cannot go to either."
+    },
+    {
+     "t": "Upload PDFs with the Files API and run drafting in the team's own Messages API loop, validating the summary JSON in code.",
+     "why": "The Messages API loop can be covered, but the Files API is not HIPAA-eligible, so the uploaded PHI is not."
+    },
+    {
+     "t": "Send PDFs inline as base64 document blocks and run drafting as a Claude Managed Agents session that returns the summary JSON.",
+     "why": "Inline PDFs can be covered, but Managed Agents is not eligible for HIPAA coverage."
+    },
+    {
+     "t": "Send PDFs inline as base64 blocks and run drafting in the team's own Messages API loop, validating the JSON in code.",
+     "why": "Wins. Inline PDFs sent through the team's own Messages API loop avoid both ineligible features."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Check eligibility feature by feature. The Files API and Managed Agents are currently not HIPAA-eligible, so PHI must not go through them. Features that store data server-side for convenience are the usual exceptions; sending content inline in Messages API requests avoids them.",
+   "decider": "Every PHI path must be eligible. The Files API would save resending PDFs, but it is not covered for PHI.",
+   "verify": true,
+   "source": "Claude docs: Files API, Managed Agents, PDF support, structured outputs (Dec 2026)"
+  },
+  {
+   "id": "P2.4-C052",
+   "task": "P2.4",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "For a long stay the full chart is about 300,000 tokens, most of it repetitive nursing flowsheets and vital-sign entries. In testing, drafts built from the full chart sometimes miss medication changes made on the last day, which appear in a single short note near the end. Drafts must be ready when the physician opens the discharge workflow, about 10 minutes after the order. Cost per draft is a secondary concern. The medication administration record, the final progress notes and the discharge order are always relevant. What should the drafting request contain?",
+   "options": [
+    {
+     "t": "The full 300,000-token chart in date order, since a model with a large context window can find the last-day changes itself.",
+     "why": "Fitting in the window is not the same as being used well. The key note is buried among flowsheets, which is the failure already seen."
+    },
+    {
+     "t": "The full chart in date order, with the medication record and final progress notes repeated at the end.",
+     "why": "Repeating the key sections helps attention, but it keeps all the noise and raises the cost of every draft."
+    },
+    {
+     "t": "The medication record, final progress notes and discharge order in full, with earlier notes condensed to key events.",
+     "why": "Wins. The context carries what the summary needs, the last-day changes are prominent, and the noise is gone."
+    },
+    {
+     "t": "Only the discharge order and the final progress note, so the context is small and fast to process.",
+     "why": "Small and fast, but without the medication record the medication changes the summary must list are missing."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Compose context for the task. Include the sources the output depends on in full, condense background, and remove repetitive noise. A larger window does not guarantee attention to a short, critical passage.",
+   "decider": "What the summary depends on, without the noise. Repeating key sections would also help, but it keeps the flowsheets that bury the critical note.",
+   "verify": false,
+   "source": "P guide P2.4"
+  },
+  {
+   "id": "P4.1-C053",
+   "task": "P4.1",
+   "kind": "judgement",
+   "difficulty": 2,
+   "stem": "The drafting eval has 400 adult inpatient stays from the two largest hospitals, scored by physicians for missing or incorrect medications, and the assistant scores 97%. The paediatric ward uses weight-based dosing, and the dialysis unit has medications timed around dialysis sessions. The team plans to launch across the whole network next month. Physicians can score about 60 more cases before launch. Where should the extra cases come from?",
+   "options": [
+    {
+     "t": "60 more adult stays from the two largest hospitals, to tighten the confidence interval on the 97% result.",
+     "why": "More of the same narrows the estimate for adults but tells you nothing about paediatrics or dialysis."
+    },
+    {
+     "t": "Paediatric and dialysis stays, plus adult stays from the two hospitals not yet represented.",
+     "why": "Wins. The extra cases go where the population differs from the eval set and the risk is highest."
+    },
+    {
+     "t": "Paediatric and dialysis stays only, since adults are already well covered at 400 cases.",
+     "why": "Close, but it leaves two hospitals with different documentation practices unrepresented."
+    },
+    {
+     "t": "60 stays sampled at random across the network, so the eval reflects real case mix.",
+     "why": "Random sampling will include very few paediatric or dialysis stays, the cases most likely to fail."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "An eval only tells you about the population it covers. Look for segments with different behaviour or higher stakes that the set does not represent, and add them deliberately.",
+   "decider": "Cover the unrepresented segments. Random sampling would also look fair, but it would include few of the high-risk cases.",
+   "verify": false,
+   "source": "P guide P4.1"
+  },
+  {
+   "id": "P2.2-C054",
+   "task": "P2.2",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "Physicians complain that drafts sometimes leave out medications that were stopped during the stay. The system prompt asks for a summary 'under 250 words, concise and readable' and later says to 'list every medication change'. A long stay can have 30 medication changes. The EHR template has a separate medication reconciliation section, and drafts are otherwise rated well. What is the best revision?",
+   "options": [
+    {
+     "t": "Keep 250 words for the narrative, and give the medication reconciliation section a complete list of starts, stops and dose changes.",
+     "why": "Wins. It resolves the conflict by giving each instruction its own section, matching the EHR template."
+    },
+    {
+     "t": "Keep the 250-word limit and move 'list every medication change' to the very top of the prompt so that it takes priority over length.",
+     "why": "Reordering does not remove the conflict. Thirty changes cannot fit in 250 words with the rest of the summary."
+    },
+    {
+     "t": "Raise the limit to 600 words and add 'be thorough about medications' to the existing instructions, keeping the rest unchanged.",
+     "why": "More room helps, but the conflict stays, and a vague instruction does not say that stopped medications count."
+    },
+    {
+     "t": "Remove the word limit entirely and add three examples of good discharge summaries for the model to follow closely.",
+     "why": "Examples help style, but removing the limit throws away the concise narrative physicians rate well."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Look for instructions that conflict before adding more. Resolve a conflict structurally, by giving each requirement a place where it can be met, rather than by emphasis or reordering.",
+   "decider": "Resolve the conflict, don't reorder it. Raising the word limit would also make room, but the instructions would still conflict.",
+   "verify": false,
+   "source": "P guide P2.2"
+  },
+  {
+   "id": "P5.4-C055",
+   "task": "P5.4",
+   "kind": "judgement",
+   "difficulty": 2,
+   "stem": "The revenue cycle team wants the assistant to assign ICD-10-CM codes to discharged stays. Codes drive billing, and incorrect codes can lead to audit findings and repayment demands. Certified coders currently review every stay and are three days behind. On a 500-stay eval, the assistant's principal diagnosis code matches the coders on 94% of stays, rising to 99% for routine single-condition stays, which are 55% of volume. Which way of using the assistant fits?",
+   "options": [
+    {
+     "t": "The assistant codes every stay and submits claims automatically, with coders auditing a weekly sample.",
+     "why": "With 6% disagreement overall, automatic submission would send errors to payers before anyone checks them."
+    },
+    {
+     "t": "The assistant pre-codes every stay, and coders confirm routine single-condition stays quickly and review complex stays in full.",
+     "why": "Wins. Every claim still has a coder's sign-off, the backlog falls because routine stays need only a quick check, and complex stays get full attention."
+    },
+    {
+     "t": "The assistant pre-codes only routine single-condition stays, and coders code complex stays from scratch as today.",
+     "why": "This helps, but it ignores useful pre-coding on complex stays, where coders spend most of their time."
+    },
+    {
+     "t": "The assistant codes routine single-condition stays and submits them automatically, and coders handle complex stays.",
+     "why": "Even 99% accuracy means errors reach payers on thousands of claims, and coding errors bring audit and repayment risk."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Where errors carry regulatory and financial consequences, keep a person accountable for each decision, and use the model to make their review faster. Vary the depth of review by risk rather than removing it.",
+   "decider": "A coder signs every claim, but reviews faster. Auto-submitting the 99% segment would clear more backlog, but billing errors carry audit and repayment risk.",
+   "verify": false,
+   "source": "P guide P5.4"
+  },
+  {
+   "id": "P3.4-C056",
+   "task": "P3.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "After launch, informatics wants to know quickly if drafting quality or reliability degrades. Logging full prompts and responses would put PHI into the logging platform, which is not approved for it. Last week a model update was followed by a run of drafts that were cut off before the follow-up section, which nobody noticed for two days. Physicians can rate drafts with a thumbs up or down in the EHR. Which monitoring fits?",
+   "options": [
+    {
+     "t": "Log `stop_reason`, token usage, latency and the physician rating per response, with no prompt or response text, and alert on rate shifts.",
+     "why": "Wins. A rise in max_tokens stop reasons would have caught last week's truncation within hours, and none of these fields carry PHI."
+    },
+    {
+     "t": "Log each response's `stop_reason`, token usage, latency and the full response text, and alert on shifts in each of their rates over time.",
+     "why": "The metrics are right, but the response text is PHI and the logging platform is not approved for it."
+    },
+    {
+     "t": "Log only the physician rating and latency for each draft, and review weekly the drafts that physicians rated down.",
+     "why": "Ratings are slow and sparse, and without stop_reason a run of truncated drafts could still go unnoticed for days."
+    },
+    {
+     "t": "Log only the error responses returned by the API, and alert whenever the error rate rises above 1% of all requests over an hour.",
+     "why": "Truncated drafts are successful responses with stop_reason max_tokens, so error monitoring would not see them."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Monitor the signals the API already gives you, such as stop_reason distribution, token usage and latency, alongside user feedback. They detect silent failures like truncation and refusals without logging sensitive content.",
+   "decider": "Catch truncation without logging PHI. Logging full responses would also catch it, but puts PHI on an unapproved platform.",
+   "verify": false,
+   "source": "P guide P3.4"
+  }
+ ]
+}
