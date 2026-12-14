@@ -443,3 +443,73 @@ Sources: CC = https://code.claude.com/docs/en/<page>.md ; PL = https://platform.
 - `claude setup-token` generates a one-year OAuth token for CI, printed not saved; requires a Pro, Max, Ultra, Team or Enterprise plan; can't fetch claude.ai connectors or establish Remote Control.
 - `apiKeyHelper`: shell command whose output is sent as both `X-Api-Key` and `Authorization: Bearer`; cached 5 minutes by default (`CLAUDE_CODE_API_KEY_HELPER_TTL_MS`), rerun on 401/403. Scope: any file. (settings-reference.md)
 - GitHub Action: secrets `ANTHROPIC_API_KEY` (input `anthropic_api_key`) or `CLAUDE_CODE_OAUTH_TOKEN` (input `claude_code_oauth_token`); `claude_args` passes any CLI argument, e.g. `--max-turns 5 --model ... --mcp-config ...`. (https://code.claude.com/docs/en/github-actions.md)
+
+## Files API in detail (verified against live docs, Dec 2026)
+
+
+Sources: F = https://platform.claude.com/docs/en/build-with-claude/files ; REF = https://platform.claude.com/docs/en/api/files ; PDF = https://platform.claude.com/docs/en/build-with-claude/pdf-support ; DR = https://platform.claude.com/docs/en/manage-claude/api-and-data-retention ; CE = https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool ; OV = https://platform.claude.com/docs/en/api/overview ; WS = https://platform.claude.com/docs/en/manage-claude/workspaces ; PC = https://platform.claude.com/docs/en/build-with-claude/prompt-caching ; FDY = https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry ; BR = https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock ; GM = https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed ; CIT = https://platform.claude.com/docs/en/build-with-claude/citations ; SK = https://platform.claude.com/docs/en/build-with-claude/skills-guide ; BATCH = https://platform.claude.com/docs/en/build-with-claude/batch-processing
+
+## What it is, status, endpoints
+- Purpose: "create-once, use-many-times": upload to Anthropic storage, get a `file_id`, reference it in Messages requests "without re-uploading content with each request"; download files created by skills or the code execution tool; list, retrieve metadata, delete. (F)
+- Status: stable. "The Files API is out of beta and needs no beta header." The old header `files-api-2025-04-14` still works (optional migration) and keeps returning the beta response shapes (list `{data, has_more, first_id, last_id}`, `before_id`/`after_id` cursors, no `expires_at`). Without it: list `{data, next_page}`, `page` cursor or up to 100 `ids[]`; `before_id`/`after_id` return 400. SDK: stable `client.files`, beta `client.beta.files`. (F)
+- Endpoints: `POST /v1/files` (multipart `file`, optional `expires_in_seconds`), `GET /v1/files` (list; `limit` default 20, max 1,000; newest first), `GET /v1/files/{file_id}` (metadata), `GET /v1/files/{file_id}/content` (download), `DELETE /v1/files/{file_id}`. (F, REF)
+- File object: `id` (`file_...`), `type: "file"`, `filename`, `mime_type`, `size_bytes`, `created_at`, `downloadable`, `expires_at`. (F)
+- Files are immutable: "cannot be modified or renamed after upload. To change a file's content, upload a new file and delete the old one." Deleted files cannot be recovered. (F)
+- File-related API calls are limited to "approximately 500 requests per minute"; more via sales. (F)
+- Available on every model (for a given file type, on all models that support that type). (F)
+
+## How a file is referenced (block type per file type)
+- PDF (`application/pdf`) and plain text (`text/plain`) -> `document` block, `"source": {"type": "file", "file_id": ...}`; optional `title`, `context`, `citations: {enabled: true}`. (F)
+- Images `image/jpeg`, `image/png`, `image/gif`, `image/webp` -> `image` block with `source.type: "file"`. (F)
+- Datasets and other formats -> `{"type": "container_upload", "file_id": ...}` for the code execution tool (must also include the code execution tool). Code execution can process CSV, Excel (.xlsx, .xls), JSON, XML, images, text files. (F, CE)
+- .docx/.xlsx are NOT supported in `document` blocks: convert to text or PDF (docx with images -> PDF to keep image parsing and citations), or upload for code execution with `container_upload`. .csv/.md can be uploaded with explicit `text/plain` and used in a document block. (F, PDF)
+- Mismatch of file type and block (e.g. image file in a document block) -> 400 "Invalid file type". (F)
+
+## Limits and retention
+- Max file size 500 MB (413 if exceeded); total storage 1 TB per organisation (400 `storage_quota_exceeded`). File name 1-255 chars, no `< > : " | ? * \ /` or control chars. (F, REF)
+- A file larger than the context window fails in a Messages request with 400 (e.g. 500 MB text file). (F)
+- Files "persist until you delete them with the `DELETE /v1/files/{file_id}` endpoint or they reach their `expires_at`". Optional `expires_in_seconds` at upload: 3,600 (1h) to 7,776,000 (90 days); set once, cannot be changed; `expires_at` is null without it. (F)
+- After expiry: download returns 404 (`file_expired`), a Messages request referencing it "fails before inference", metadata stays readable and listed for up to 30 days; DELETE removes metadata at once. "Expiration is a lifecycle feature, not a guaranteed-deletion control": content may be retained for a limited period for safety review. (F, REF)
+- After deletion: inaccessible through the API shortly after, "but they may persist in active Messages API calls and associated tool uses"; deleted per Anthropic's data retention policy. (F)
+- Downloads: only files created by skills or the code execution tool (`"downloadable": true`). Downloading an uploaded file returns 400 (`file_not_downloadable`). Generated `file_id`s appear in the `bash_code_execution_tool_result` content; only files at the top level of `$OUTPUT_DIR` are captured. (F, CE)
+- Skills that create documents (Excel, PowerPoint, PDF, Word) return `file_id`s; download them with the Files API. Skill inputs are uploaded via Files API and passed with `container_upload`. (SK)
+
+## Billing
+- Free: upload, download, list, metadata, delete. "File content used in Messages requests is priced as input tokens." (F)
+- PDFs: ~1,500-3,000 text tokens per page plus each page image (at most 1,568 visual tokens); "no additional PDF fees". (PDF)
+- Code execution: if files are included in the request, execution time is billed even if the tool is not called, because files are preloaded onto the container (min 5 minutes; 1,550 free hours per org per month, then $0.05/hour per container; free when used with web_search/web_fetch 20260209+). (CE)
+- Caching: images and documents in user-turn `messages.content` can be cached (PC "What can be cached"); the docs do not single out file_id sources. Citation source documents can be cached; citations blocks themselves cannot. (PC) (inferred: caching is the lever to cut repeated input-token cost of a referenced file; the Files API itself saves upload bandwidth, not tokens.)
+
+## Scope and access
+- "Files are scoped to the workspace they were uploaded in. Any request in the same workspace can reference them." "Any API key with access to a workspace can access any files uploaded to that workspace." Files are "not scoped to an end user, conversation, or session". (F)
+- Every service account, and every user whose org role allows API access, can use the Default Workspace, so keep files that must stay separate in their own workspace and use keys scoped to it. (F)
+- Multitenant: "create a separate workspace for each tenant. The workspace is the isolation boundary for files". Up to 1,000 workspaces per org by default. (F)
+- "Never accept `file_id` values from end users or other untrusted sources"; keep the user-to-file mapping in your application. (F)
+- Requests can only access resources in their own workspace (Files, Message Batches, Skills are workspace-scoped). (WS) No sharing across workspaces or organisations is described (inferred from the scoping rule).
+- Claude Platform on AWS: IAM policy naming a workspace ARN grants/denies it; `anthropic-workspace-id` header required on Files API requests. Google Cloud (Anthropic managed): an IAM role applies to every workspace in the Google Cloud project, so workspaces in one project don't limit who can read files. (F, WS)
+- Code execution containers are workspace-scoped "like the Files API"; containers expire 30 days after creation. (CE)
+
+## Compliance
+- Files API: ZDR eligible "No", HIPAA eligible "No": "Files retained until explicitly deleted or they reach their configured expiration." Endpoint `/v1/files`. (F, DR)
+- Under Legacy ZDR the API does not block non-eligible features: "Features marked 'No' for Legacy ZDR are fundamentally stateful: ... the Files API stores your files ... Using them is a choice to step outside your Legacy ZDR arrangement for that specific data." Under HIPAA readiness, requests using a "No" feature get a 400. (DR)
+- PDF support is ZDR and HIPAA eligible, but "HIPAA eligibility applies to PDFs sent inline through the Messages API, not through the Files API." (DR)
+- Code execution: not ZDR-eligible; container data (including uploaded files and outputs) retained up to 30 days; files code execution creates in the Files API persist until deleted. (CE)
+- Audit: with the Compliance API on, its Activity Feed records `platform_file_uploaded`, `platform_file_content_downloaded`, `platform_file_deleted` (not list/metadata; nothing recorded while it was off). On CP on AWS use CloudTrail data events; on Google Cloud (Anthropic managed) Cloud Audit Logs Data Access logs. (F)
+
+## Platform availability
+- Files API (Messages API): Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), Microsoft Foundry (hosted on Anthropic). (F)
+- With Managed Agents: Claude API, CP on AWS, Google Cloud (Anthropic managed); uploads mount read-only at `/mnt/session/uploads`; files written to `/mnt/session/outputs/` downloadable via Files API. (F)
+- Not on Bedrock ("Input sources (URL sources for images and documents, Files API)" not supported). Not on Google Cloud (Google managed) ("The Files API and URL sources for images and documents" not supported). Not on Foundry hosted on Azure: Files API, code execution, Skills return `400 Bad Request` there. (BR, GM, FDY)
+- PDFs on Bedrock and Google managed: base64 sources only; Foundry: "`file_id` sources need a Hosted on Anthropic deployment". (PDF)
+- Foundry (any hosting) has no Message Batches API; Bedrock and Google managed have no Message Batches API either. (FDY, BR, FACTS)
+
+## Interactions
+- Request size: first-party Messages/Token Counting 128 MB, Message Batches 256 MB, Files API 500 MB, Sessions/Agents/Environments 32 MB; 413 `request_too_large`. Bedrock 20 MB, Google managed 30 MB, and CP on AWS, Google Cloud (Anthropic managed) and Foundry 32 MB for Messages/Token Counting. (OV)
+- PDF: max 600 pages per request (100 when the context window is under 1M tokens); "Both limits are on the entire request payload"; Files API recommended "to keep request payloads small", but "Requests with large PDFs can also fail before reaching the page limit, even when using the Files API" (dense pages fill the context window). (PDF)
+- Citations: documents can be supplied by `file_id` (PDF -> page_location, plain text -> char_location). (CIT)
+- Batches: "Almost any request you can make to the Messages API can be included in a batch", including server tools such as code execution. The batch page does not explicitly mention file_id; it is not listed among unsupported params (stream, speed, fallbacks, max_tokens 0, async tools). (BATCH) Batches and Files are both not ZDR eligible. (DR)
+- Token counting (`POST /v1/messages/count_tokens`) does not accept "`image` or `document` blocks with a `url` or `file` source"; "Send images and PDFs as base64 to count them." (https://platform.claude.com/docs/en/build-with-claude/token-counting)
+
+## Keys and Foundry billing (context for scoping questions)
+- Key types: personal key (acts as you; "works in one workspace or in the workspaces where your role allows API use"), service account key ("works in one workspace or in the workspaces where the service account's role allows API use"), legacy workspace key (works only in the workspace it was created in). (https://platform.claude.com/docs/en/manage-claude/api-keys)
+- Foundry bills through the Azure Marketplace in Claude Consumption Units, "invoiced monthly in arrears on your Azure bill"; no CCU balance or commitment. Hosting is chosen per deployment: Hosted on Azure (Global Standard, US Data Zone Standard) or Hosted on Anthropic (Global Standard only). (FDY)

@@ -1,0 +1,232 @@
+{
+ "id": "C16",
+ "title": "Northmere Classification",
+ "industry": "Marine classification",
+ "text": "Northmere Classification is a ship classification society with 700 surveyors in 40 port offices. It classes about 4,000 merchant vessels, mostly bulk carriers, tankers and container ships, and issues class certificates after hull, machinery and statutory surveys. Several flag administrations delegate statutory surveys to it. Each vessel's class file holds decades of survey reports, drawings, hull photographs and ultrasonic thickness-gauging (UTM) records.\n\nThe digital team runs a Claude API organisation with Legacy zero data retention (ZDR) enabled, and Group IT also holds an Azure agreement with an existing Microsoft Foundry resource. Some flag administrations' contracts forbid any vendor from keeping survey data after processing. About 340 shipowners, several of them direct competitors, use Northmere's owner portal, and their contracts require each owner's documents to be kept apart from every other owner's.\n\nThe team is building a survey assistant that reads a vessel's class file, analyses UTM gauging workbooks to chart steel wastage against renewal limits, and drafts condition-of-class findings for a surveyor to sign. It is also adding a portal feature where owners upload their own documents and ask questions about their fleet's survey status.",
+ "questions": [
+  {
+   "id": "P1.6-C161",
+   "task": "P1.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Group procurement has ruled that the survey assistant's model usage must appear on Northmere's existing Azure bill. The assistant will reference each class file, typically a 60 MB PDF, by an uploaded file ID across many questions, and will hand UTM workbooks to Claude's sandboxed code execution to plot wastage charts. Group IT points out that Northmere already has a Foundry deployment hosted on Azure, set up last year for an internal chatbot on the US Data Zone Standard type. Legal has confirmed that survey data may be processed in any region. The Singapore office's AWS account team recommends running the assistant through Amazon Web Services instead. The pilot must start within six weeks. Which deployment should the team use?",
+   "options": [
+    {
+     "t": "Reuse the Foundry deployment hosted on Azure, referencing class files by file ID and workbooks through container upload blocks.",
+     "why": "Fails. The Azure bill is met, but deployments hosted on Azure do not support the Files API or code execution; requests using them return 400 by design."
+    },
+    {
+     "t": "Create a Foundry deployment hosted on Anthropic, referencing class files by file ID and workbooks through container upload blocks.",
+     "why": "Wins. Foundry bills on the Azure bill whatever the hosting, and deployments hosted on Anthropic support the Files API and code execution. Global-only hosting is fine because legal allows any region."
+    },
+    {
+     "t": "Move to Claude Platform on AWS, referencing class files by file ID and workbooks through container upload blocks in one workspace.",
+     "why": "Fails. Claude Platform on AWS supports both features, but it bills through AWS Marketplace, not the Azure bill that procurement requires."
+    },
+    {
+     "t": "Use a new Claude API workspace, referencing class files by file ID and workbooks through container upload blocks with workspace keys.",
+     "why": "Fails. Technically complete, but the Claude API bills through Anthropic, so the usage would not appear on the Azure bill."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Foundry is billed through the Azure Marketplace, but the Files API, code execution and Skills are available only on deployments hosted on Anthropic. Deployments hosted on Azure return 400 for them.",
+   "decider": "Azure billing plus file IDs and code execution: only a Foundry deployment hosted on Anthropic has both. The existing Azure-hosted deployment is the tempting reuse, the AWS recommendation fails the billing ruling, and the region statement removes the only reason to avoid Global-only hosting.",
+   "verify": false,
+   "source": "Claude docs: Files API, Microsoft Foundry (hosting options, billing, features not supported when hosted on Azure) (Dec 2026)"
+  },
+  {
+   "id": "P5.5-C162",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "A flag administration has delegated statutory surveys on 30 tankers to Northmere, and its contract forbids any vendor from keeping survey data after processing. Each request carries a survey report PDF of under 20 MB and a UTM workbook, and the surveyors want wastage charts in the draft findings. Northmere's organisation has Legacy ZDR, which the account team confirmed last quarter. A developer's test upload to the Files API succeeded without any error, which they take as a sign that the feature is covered. The data team suggests setting the shortest permitted expiry on every upload as a safeguard. The tankers' owners expect the draft findings within 48 hours of each survey. Which design should the team use?",
+   "options": [
+    {
+     "t": "Upload each report and workbook to the Files API with a one-hour expiry, and reference them by file ID for the drafting request.",
+     "why": "Fails. The Files API is not ZDR-eligible: files are retained until deleted or expired, and expiry is a lifecycle feature, not a guaranteed-deletion control."
+    },
+    {
+     "t": "Send each report inline as base64, and pass the workbook to the code execution tool through a container upload block for the charts.",
+     "why": "Fails. The inline PDF is fine, but container upload needs the Files API and code execution keeps container data for up to 30 days; neither is ZDR-eligible."
+    },
+    {
+     "t": "Send each report inline as base64 and the workbook readings as text in the prompt, and render the charts in Northmere's own application.",
+     "why": "Wins. Inline PDFs in ordinary Messages requests are ZDR-eligible, and rendering the charts in Northmere's own code avoids the stateful features."
+    },
+    {
+     "t": "Upload each report and workbook to the Files API, reference them by file ID, and delete each file as soon as the response returns.",
+     "why": "Fails. Deletion does not make the Files API ZDR-eligible, and the docs say deleted files may persist in active Messages calls and tool uses."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "ZDR eligibility is per feature. The Files API and code execution are stateful and not eligible, and under Legacy ZDR the API does not block them, so a successful call proves nothing. PDFs sent inline are eligible.",
+   "decider": "No vendor retention rules out every Files API and code execution path, however short the expiry or prompt the deletion. The confirmed ZDR, the successful test upload and the expiry suggestion are all confounders: Legacy ZDR does not block ineligible features, it just leaves that data outside the arrangement.",
+   "verify": false,
+   "source": "Claude docs: Files API (data handling, file lifecycle, expiration), API and data retention (feature eligibility, Legacy ZDR FAQ), code execution tool (data retention) (Dec 2026)"
+  },
+  {
+   "id": "P3.2-C163",
+   "task": "P3.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The owner portal will let each of about 340 shipowners upload its own documents to the Files API and ask questions about them. Owner contracts require that no credential Northmere uses to serve one owner can read another owner's documents. The portal team would rather manage a single set of rate limits, and one engineer worries that a workspace per owner would hit an organisation limit. The portal runs as a single service account. The security lead also wants the browser never to be trusted to say which document a question is about. Which design should the team use?",
+   "options": [
+    {
+     "t": "One portal workspace for all owners, with the portal keeping each owner's file IDs server-side and never accepting IDs from the browser.",
+     "why": "Fails. Server-side mapping is right, but any key with access to a workspace can read every file in it, so one credential reaches all owners' documents."
+    },
+    {
+     "t": "One portal workspace for all owners, with each file ID carried in a signed, owner-bound session token that the portal verifies on each question.",
+     "why": "Fails. The token stops tampering in the browser, but the shared workspace still lets the portal's credential read every owner's files, and file IDs still travel through the client."
+    },
+    {
+     "t": "A workspace per owner, all called with one service account key whose role allows API use in every owner workspace, with file IDs kept server-side.",
+     "why": "Fails. Separate workspaces help only if the credential is separate too; a service account key works in every workspace its role allows, so it reads every owner's files."
+    },
+    {
+     "t": "A workspace per owner, each called with a service account key limited to that owner's workspace, with file IDs kept server-side.",
+     "why": "Wins. The workspace is the isolation boundary for files, a key limited to one workspace cannot reach another, and the mapping never depends on the browser."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Files are scoped to the workspace, not the end user: any key with access to the workspace can read all its files. For tenants that need hard separation, use a workspace per tenant with keys limited to it, and never accept file IDs from end users.",
+   "decider": "No credential reads two owners' files. Only per-owner workspaces with per-owner keys meet that. 340 workspaces is well under the default 1,000, and a single set of rate limits is a convenience, not a requirement.",
+   "verify": false,
+   "source": "Claude docs: Files API (workspace-scoped access, multitenant guidance), Workspaces, API keys (key types) (Dec 2026)"
+  },
+  {
+   "id": "P2.4-C164",
+   "task": "P2.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "During a hull survey, a surveyor asks the assistant around 15 questions within an hour about the same 90-page scanned survey report. Because of its embedded high-resolution photographs, the PDF is 150 MB. Finance's cost model assumes that uploading the report once to the Files API means its tokens are billed once, so follow-up questions cost only the question. The finance lead also asks that actual input-token usage be logged for every question. The questions come a few minutes apart, and the assistant runs on the Claude API. Northmere's Files API storage is at about 40% of the organisation's limit. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "Reference the report by file ID with `cache_control` on the document block so later questions hit the cache, and log each response's usage fields.",
+     "why": "Wins. File content is billed as input tokens on every request, so caching is what makes follow-ups cheap, and the file ID keeps the 150 MB payload out of each request."
+    },
+    {
+     "t": "Reference the report by file ID without `cache_control`, because its tokens were billed once at upload, and log the usage fields of each response.",
+     "why": "Fails. Uploading is free and not a token charge; the file's content is billed as input tokens on every request that references it, so finance's model is wrong."
+    },
+    {
+     "t": "Send the report inline as base64 with `cache_control` on the document block, avoiding Files API storage charges, and log each response's usage fields.",
+     "why": "Fails. Caching would work, but a 150 MB PDF exceeds the 128 MB Messages request limit, and Files API storage is not charged anyway."
+    },
+    {
+     "t": "Reference the report by file ID and rely on the Files API keeping the parsed pages warm for an hour after each use, and log each response's usage fields.",
+     "why": "Fails. The Files API stores the file, not a parsed or cached form; without `cache_control` every question pays full input-token price for the report."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Files API operations are free, but file content used in Messages requests is billed as input tokens each time. Prompt caching cuts the repeated cost; the file ID keeps the request payload small.",
+   "decider": "Repeated questions on one large document: the file is billed per request, so caching it is the lever, and 150 MB rules out inline base64. Storage headroom is irrelevant because Files operations and storage are free; the usage logging is met by every option.",
+   "verify": true,
+   "source": "Claude docs: Files API (usage and billing), prompt caching (what can be cached), PDF support (request limits), API overview (request size limits) (Dec 2026)"
+  },
+  {
+   "id": "P1.2-C165",
+   "task": "P1.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "A 30-year-old bulk carrier's class file has been scanned into a single 1,400-page, 420 MB PDF of drawings, photographs and dense gauging tables. The assistant must review all of it for a special survey and list every recorded steel renewal. A trial request that referenced only the first 300 pages failed because the prompt exceeded the model's context window. The 420 MB file is under the Files API's per-file limit, which a developer sees as proof that it can be used as it is. The lead surveyor would like the whole file read in one pass so that cross-references between surveys are not lost. The finance team would welcome the batch discount. Which approach should the team use?",
+   "options": [
+    {
+     "t": "Upload the whole PDF once and reference its file ID in a single Messages request, since the file ID keeps the request payload small.",
+     "why": "Fails. The file ID solves payload size, not content size: the 600-page request limit and the context window still apply, and 300 pages already overflowed."
+    },
+    {
+     "t": "Split the PDF into three parts of about 470 pages, upload each, and reference each part's file ID in its own request.",
+     "why": "Fails. Each part is under the 600-page limit, but the trial showed 300 pages already overflows the context window, so 470-page parts fail the same way."
+    },
+    {
+     "t": "Split the PDF into parts of about 150 pages, upload each, reference each part's file ID in its own request, and merge the findings.",
+     "why": "Wins. Parts this size stay under both the page limit and the context window that 300 pages exceeded; merging per-part renewal lists recovers the cross-file view."
+    },
+    {
+     "t": "Upload the whole PDF once and reference its file ID in a Message Batch request, whose 256 MB limit and 24-hour window suit large files.",
+     "why": "Fails. A batch request is still a Messages request with the same page limit and context window; the batch limits do not change what one request can hold."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "PDF limits apply to the whole request: 600 pages, and dense pages can fill the context window first. The Files API keeps payloads small but does not lift either limit, so large files must be split.",
+   "decider": "The 300-page trial already overflowed the context window, so any part of 300 pages or more fails, whatever the 600-page limit says. The 500 MB file limit, the one-pass preference and the batch discount do not change what fits in one request.",
+   "verify": false,
+   "source": "Claude docs: PDF support (PDF requirements), Files API (storage limits, errors), Message Batches (Dec 2026)"
+  },
+  {
+   "id": "P3.6-C166",
+   "task": "P3.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The assistant passes each UTM workbook to the code execution tool, where Claude removes duplicate readings and adds a wastage column. The app then calls the Files API download endpoint with the workbook's original file ID to collect the cleaned version, and gets a 400 error. Northmere's records team wants every cleaned workbook filed in its document management system for seven years. The team's convention is to keep each vessel's outputs in a reports subfolder. A developer notes that code execution containers expire 30 days after creation. The workbooks are .xlsx files, which document blocks do not accept. What should the team change?",
+   "options": [
+    {
+     "t": "Prompt Claude to copy the cleaned workbook into `$OUTPUT_DIR` itself, then download the file ID listed in the code execution result and file it.",
+     "why": "Wins. Only files at the top level of `$OUTPUT_DIR` are captured as new, downloadable files; their IDs appear in the tool result."
+    },
+    {
+     "t": "Prompt Claude to copy the cleaned workbook into a reports folder inside `$OUTPUT_DIR`, then download the file ID listed in the code execution result.",
+     "why": "Fails. Only files at the top level of `$OUTPUT_DIR` are captured; a file in a subfolder is not returned, so no file ID appears for it."
+    },
+    {
+     "t": "Prompt Claude to save the cleaned workbook over the uploaded file, then retry the download with the original file ID once the run completes.",
+     "why": "Fails. Uploaded files are immutable and never downloadable; the original file ID returns 400 however the sandbox copy changes."
+    },
+    {
+     "t": "Prompt Claude to save the cleaned workbook under a reports folder in the container, then download it through the Files API by that container path.",
+     "why": "Fails. The Files API downloads by file ID, not container path, and a file written outside `$OUTPUT_DIR` is not captured as a file."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Uploaded files have downloadable false. Only files that code execution or skills create can be downloaded, and code execution captures only the top level of `$OUTPUT_DIR`, returning each file's ID in the tool result.",
+   "decider": "Which file ID is downloadable? Only a new one created from the top level of `$OUTPUT_DIR`. The subfolder convention is the trap, the seven-year retention is met by filing the download, and container expiry and .xlsx block support do not matter here.",
+   "verify": false,
+   "source": "Claude docs: Files API (downloading a file), code execution tool (how generated files are captured, retrieve generated files) (Dec 2026)"
+  },
+  {
+   "id": "P5.5-C167",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Owner contracts now say that 60 days after an owner uploads a document, no request in Northmere's portal workspace may be able to use it. The platform team will not run scheduled deletion jobs against owner workspaces. A nightly report must show each owner how many of its documents are still usable. Owners can upload files of up to 300 MB, well under the per-file limit. Most uploads are PDFs and JPEG hull photographs. An owner manager suggests that the portal simply hide older documents from the question screen. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "Upload each document with no expiry, then have the portal set its expiry to 60 days after upload when the nightly report runs.",
+     "why": "Fails. Expiry can only be set at upload with `expires_in_seconds`; it cannot be added or changed later."
+    },
+    {
+     "t": "Upload each document with `expires_in_seconds` of 5,184,000, and have the nightly report count every file the list endpoint returns.",
+     "why": "Fails. Expiry stops use correctly, but expired files stay in list responses for up to 30 days, so the report would overcount."
+    },
+    {
+     "t": "Upload each document with no expiry, have the portal refuse questions on documents older than 60 days, and count files the portal still shows.",
+     "why": "Fails. Hiding documents in one app leaves them usable by any other request in the workspace, which the contract forbids."
+    },
+    {
+     "t": "Upload each document with `expires_in_seconds` of 5,184,000, and have the nightly report count only files whose `expires_at` is in the future.",
+     "why": "Wins. After expiry any Messages request that references the file fails before inference, and filtering on `expires_at` excludes expired files that are still listed."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "`expires_in_seconds` (1 hour to 90 days) is set once at upload. After `expires_at`, the content cannot be used or downloaded, but metadata stays readable and listed for up to 30 days.",
+   "decider": "Workspace-wide expiry without deletion jobs means setting expiry at upload, and the report must filter on `expires_at` because expired files stay listed. File size and file types are irrelevant, and hiding documents in the portal leaves them usable by other requests.",
+   "verify": false,
+   "source": "Claude docs: Files API (file expiration, file lifecycle) (Dec 2026)"
+  }
+ ]
+}
