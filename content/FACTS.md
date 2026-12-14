@@ -13,6 +13,7 @@ Checked against platform.claude.com and code.claude.com docs in December 2026. W
 - A workspace at its own limit returns HTTP 400 `invalid_request_error`, "You have reached your specified workspace API usage limits".
 - A spend limit on the default workspace might not stop all usage there; the org spend limit applies to all of it. Default-workspace spend limits are not available on Claude Platform on AWS or Google Cloud (Anthropic managed).
 - Only the Claude Code workspace supports per-user monthly spend limits. The docs describe no per-key spend limit.
+- (Dec 2026 docs: API keys are now **personal**, **service account** or **workspace (legacy)** keys; personal and service account keys can be scoped to one workspace or to the organisation, and organisation-scoped keys must send `anthropic-workspace-id`. See the verified section at the end.)
 - Key types: **Developer API keys** call Claude. **Admin API keys** (`sk-ant-admin...`) manage and report on the organisation, and "An Admin API key can't call Claude." Only organisation admins can create Admin keys, and individual Console accounts can't. Workspace-scoped keys don't work on the Admin API.
 - Organisation roles: user (playground), claude_code_user (playground and Claude Code), developer (manage API keys), billing (manage billing), admin (everything, plus manage users). Workspace roles: Workspace User, Limited Developer, Developer, Admin, Billing. Org admins automatically get Workspace Admin on every workspace. Org users and developers must be added to each workspace explicitly.
 - Usage and Cost Analytics API (beta): `/v1/organizations/analytics/usage` and `/cost`, grouped by workspace, API key, model, service tier or identity (up to 5 dimensions). Data refreshes within about 4h, and up to 24h. The legacy Usage and Cost API attributes default-workspace usage to `workspace_id: null`.
@@ -202,3 +203,88 @@ MS = https://platform.claude.com/docs/en/build-with-claude/mid-conversation-syst
 - Lines 24, 29-36 and 116 agree with the live docs. Line 31 "Up to 4 breakpoints. The lookback window is 20 blocks per breakpoint" is right; could add "counting the breakpoint itself" and the tool_use/tool_result run = one position rule.
 - Line 33: correct, but the minimums are stated for Claude API, CP on AWS, Google managed and Foundry; Bedrock points to AWS docs. Opus 4.7's 2,048 group also includes Mythos Preview.
 - Bundled skill reference's invalidation table has its Yes/No columns inverted relative to the live doc (live doc: tool definitions invalidate everything); FACTS.md line 30 follows the live doc and is right.
+
+## Organisations, workspaces, keys, limits and reporting (verified against live docs, Dec 2026)
+
+
+Sources (all fetched as .md):
+- WS = https://platform.claude.com/docs/en/manage-claude/workspaces
+- KEYS = https://platform.claude.com/docs/en/manage-claude/api-keys
+- AKEYS = https://platform.claude.com/docs/en/manage-claude/admin-api-keys
+- ADMIN = https://platform.claude.com/docs/en/manage-claude/admin-api
+- RL = https://platform.claude.com/docs/en/api/rate-limits
+- RLAPI = https://platform.claude.com/docs/en/manage-claude/rate-limits-api
+- UCA = https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api
+- UCL = https://platform.claude.com/docs/en/manage-claude/usage-cost-api (legacy)
+- CCA = https://platform.claude.com/docs/en/manage-claude/claude-code-analytics-api
+- ADMINIS = https://platform.claude.com/docs/en/manage-claude/administering-claude
+- RET = https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+- CPAWS = https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+
+## Organisation / workspace structure
+- Workspaces "organize your API usage within an organization ... while maintaining centralized billing and administration". (WS)
+- Every org has a default workspace: cannot be renamed, archived or deleted; "has no member list of its own, because access to it follows each member's organization role". It has a real `wrkspc_` ID; List Workspaces includes it only with `include_default=true`; Get Workspace returns `"name": "Default"`. (WS)
+- Max 1,000 workspaces per org by default (archived and default don't count); at the limit create returns 400 `Workspace limit reached`. (WS)
+- "Only organization admins can create workspaces." (WS)
+- "Apart from organization-level requests, such as Admin API requests, every request runs in exactly one workspace. It can only access resources within that workspace." Workspace-scoped resources: Files, Message Batches, Skills; prompt caches isolated by workspace on the Claude API and some cloud platforms. MCP tunnels are created in a workspace, but the cap of 10 active tunnels is organisation-wide. (WS)
+- Responses carry `anthropic-workspace-id` (plus `request-id`, `anthropic-organization-id`); absent on Admin API requests and on failures before auth (e.g. 401). Use it to confirm which workspace's usage, cost and rate limits a request counted toward. (WS)
+- Archiving a workspace can't be undone and archives every Developer API key created for it within seconds; org-scoped keys can no longer act in it; historical data kept for reporting. (WS)
+- Parent organisation (comes with Claude Enterprise) holds linked Console and Enterprise orgs; SSO set on the parent; some features (e.g. Compliance API) turned on once for the parent. A Console org "can also stand alone". (ADMINIS)
+
+## Claude Code workspace
+- Created automatically when a member first signs in to Claude Code with a Console account; Claude Code mints a per-user API key there (you can't create keys there manually); a Claude Code key stops working when its owner is removed. (WS)
+- "Claude Code usage is rate-limited separately, and admins can cap its share of the organization's limits." "It is the only workspace that supports per-user monthly spend limits." Archiving it disables Claude Code sign-in through Console billing for the whole org. (WS)
+- Claude Code workspace limits are checked separately: requests over its limit "can instead receive a 429 that carries a `retry-after` header". (RL)
+
+## Roles
+- Org roles: user (playground), claude_code_user (playground + Claude Code), developer (playground + manage API keys), billing (playground + billing), admin (all + manage users). (ADMIN)
+- Workspace roles: Workspace User (playground only), Workspace Limited Developer (`workspace_restricted_developer`; Console-only restrictions, "aren't a security control"), Workspace Developer, Workspace Admin, Workspace Billing (inherited from org billing; can't be assigned manually). (WS)
+- Org admins automatically get Workspace Admin in all workspaces; org billing members get Workspace Billing; org users and developers must be added to each workspace explicitly. Org admins/billing can't be removed from workspaces while they hold those roles. (WS)
+- Workspace User and Workspace Billing roles can't send Messages requests (403 `permission_error`). (KEYS)
+
+## Developer API keys (changed model: personal / service account / legacy workspace keys)
+- Key types by **Linked account**: **personal key** (acts as you, stops when you leave), **service account key** (acts as a service account, stops when the service account is archived; keeps working if the creating user is removed), **workspace key (legacy)** (acts as no one; stops when its workspace is archived). Use personal or service account keys for new integrations. (KEYS, WS)
+- Scope: a personal or service account key is "scoped to one workspace or to the organization". Org-scoped key: "Each Claude API request must name a workspace in the `anthropic-workspace-id` header"; omitting it → 400 `invalid_request_error`; workspace outside reach → 404 `not_found_error`. Admin API requests refuse the header. (KEYS)
+- Who can create: personal key scoped to one workspace: Workspace Developer / Limited Developer / Admin there (plus org developers who are members); personal key scoped to the org: org developers and admins; service account key: org admins; legacy workspace key: workspace developer/limited developer/admin. Org admin can turn off key creation org-wide or only in the default workspace (Security page). (KEYS)
+- Key expiration chosen at creation (3h, 1d, 7d, 30d, custom, Never), can't be changed afterwards; expired key → 401. Admin API reports `expires_at`. (KEYS)
+- Admin API key list fields: `principal` (user_actor / service_account_actor / null for workspace key) and `scope` (`{"type":"workspace","workspace_id":...}` or `{"type":"organization"}`). (ADMIN)
+
+## Admin keys and Admin API
+- "There are two kinds of API key": Developer API key (calls Claude: Messages, Files, Managed Agents) and Admin API key (manages and reports). "An Admin API key can't call Claude." (AKEYS)
+- Console Admin key: secret starts `sk-ant-admin01-`; needs org admin role to create; created on Admin keys page; "belongs to the organization, not to a person"; has no scopes. Works with: Admin API, Usage and Cost Analytics API, legacy Usage and Cost API, Rate Limits API, Claude Code Analytics API, Compliance API Activity Feed. (AKEYS)
+- Admin API accepts: Console Admin API key; OAuth token with `org:admin` scope; or a personal/service account key **scoped to the organization** (with its linked account's permissions). "Keys scoped to a single workspace, including workspace keys, don't work." Service accounts, federation issuers and rules accept only an `org:admin` OAuth token. (ADMIN, WS)
+- "The Admin API isn't available to organizations on the claude.ai Team plan, and an individual Claude Console account can't create an Admin API key." (ADMIN)
+- Claude Platform on AWS: only workspace, external key (CMEK), telemetry destination, compliance settings, and Usage and Cost Analytics endpoints; platform credentials, not Admin API keys. Google Cloud (Anthropic managed): workspace, external key, Usage and Cost Analytics, legacy usage report, and the **read** Rate Limits endpoints. (ADMIN)
+- Org rate limits cannot be updated through the API ("For an organization: No"); request a tier increase instead. (RLAPI)
+
+## Limits
+- Two kinds: spend limits (max monthly cost) and rate limits (RPM, ITPM, OTPM per model class). "The API enforces service-configured limits at the organization level, but you can also set user-configurable limits for your organization's workspaces." (RL)
+- Tiers: placed automatically "based on usage history and account standing"; new orgs may start in an **Evaluation tier** below standard limits. Higher limits/spend cap: **Request tier increase** on the Console Rate limits page (CP on AWS: **Request higher limits**). Custom tier via sales. (RL)
+- Monthly spend caps: Start $500, Build $1,000, Scale $200,000, Custom none. At the tier cap: HTTP **429** `rate_limit_error`, **no `retry-after`**, `error.details.error_code` = `enforced_spend_limit_reached`; paused until 00:00 UTC on the 1st of next month; retries (incl. SDK automatic retries) fail. (RL)
+- Your own spend limit (below the tier cap; can't exceed it): HTTP **400** `invalid_request_error`, message starts `You have reached your specified API usage limits` or `You have reached your specified workspace API usage limits`; raise or remove to restore sooner. (RL)
+- Workspace limits "can keep a workspace below your organization's limits, but they can't raise those limits". "If not set, workspace limits match the organization's limits." "Organization-wide limits always apply, even if workspace limits add up to more." Workspace limits are set per limiter type (RPM, ITPM, OTPM). (WS, RL)
+- RL example: org 40,000 ITPM; one workspace limited to 30,000 ITPM; "The other 10,000 input tokens per minute, plus any of the 30,000 that workspace doesn't use, stay available to other workspaces." (i.e. a workspace limit is a ceiling, not a reservation.) (RL)
+- Rate Limits API stores a workspace value above the org limit "but still enforces the lower of the two"; response shows `org_limit`. Changes "take effect within about an hour". Setting workspace rate limits is not available on Claude Platform on AWS. Settable limiter types incl. `requests_per_minute`, `input_tokens_per_minute`, `output_tokens_per_minute`, `input_tokens_per_minute_cache_aware`, `tokens_per_minute`, `tokens_per_day`, `tool_uses_per_second`, `fast_itpmca`, `fast_otpm`. `value: null` clears the override. Endpoints: `GET /v1/organizations/rate_limits`, `GET /v1/organizations/workspaces/{id}/rate_limits` (`include_inherited=true`), `POST /v1/organizations/workspaces/{id}/rate_limits/{rate_limit_id}`. (RLAPI)
+- Default-workspace spend limit might not count or stop some usage there (Console playground, Managed Agents sessions, Claude Code/Desktop signed in with a Console account using the default workspace); the org spend limit applies to all of it. Not available on CP on AWS or Google Cloud (Anthropic managed). (WS, RL)
+- No per-API-key spend or rate limit is described anywhere; per-user monthly spend limits exist only in the Claude Code workspace. (WS, RL; absence inferred)
+- Ramp limits: 429 `ramp_limit_exceeded` after a sharp usage increase even under ITPM/OTPM; grow by at most one step per minute; Batches are not subject to ramp limits. (RL)
+- Rate limits shared across `inference_geo` values. Batches have their own limits (Start 1,000 RPM / 200,000 queued). Managed Agents: create 300 RPM, read 1,200 RPM per org. (RL)
+- CP on AWS: same spend caps; new orgs start on Start; tier rises automatically with a history of paid AWS Marketplace invoices; Rate limits page shows "Custom tier" badge for every org; per-workspace rate limit configuration not available; workspace spend limits can be set (Admin role). ZDR/HIPAA/CMEK orgs can't use the Request higher limits form. (RL, CPAWS)
+
+## Rate-limit headers
+- `retry-after`; `anthropic-ratelimit-requests-{limit,remaining,reset}`, `anthropic-ratelimit-tokens-*`, `anthropic-ratelimit-input-tokens-*`, `anthropic-ratelimit-output-tokens-*`, `anthropic-priority-input/output-tokens-*` (Priority Tier). "The `anthropic-ratelimit-tokens-*` headers display the values for the most restrictive limit currently in effect. For instance, if you have exceeded the workspace per-minute token limit, the headers contain the workspace per-minute token rate limit values." Read `anthropic-workspace-id` to see which workspace a request counted against. (RL)
+
+## Reporting
+- Usage and Cost Analytics API (beta, header `anthropic-beta: analytics-usage-cost-2026-08-24`): `GET /v1/organizations/analytics/usage` (tokens, requests) and `/cost` (USD; `amount` after discounts before credits, `list_amount`, decimal strings in cents). Group by up to five dimensions (e.g. `model`, `workspace_id`, `api_key_id`, `service_tier`, `actor`, `product`); `/cost` also `cost_type`, `token_type` (not counted). `starting_at` ≥ 2026-01-01, within 365 days; max 31 days per request; `1m` buckets max 24h. Data typically within 4h, up to 24h; `data_refreshed_at`. Default workspace reported under its real ID. Unknown ID filters match nothing (no error). Credential: Console Admin key or other Admin credential; Enterprise `read:analytics` key. Priority Tier requests show on /usage but add zero token cost on /cost. (UCA)
+- `actor` dimension: personal/service account keys show the linked identity as actor and key ID in `api_key_id`; legacy workspace keys show the key itself as actor; Console and WIF requests have `api_key_id: null`. Per-user Claude Code cost: `products[]=claude_code&group_by[]=actor`. (UCA)
+- CP on AWS: both analytics endpoints, IAM `ListAccountUsage` / `ListAccountCost`; "Each request covers only the workspaces in the AWS region of the endpoint you call". Google Cloud (Anthropic managed): org-level base URL, `usageAnalytics.list` / `costAnalytics.list`. (UCA)
+- Parent organisation: a `read:analytics` key at parent level reports across child orgs; `group_by[]=organization_id`; leaves out child orgs with HIPAA readiness. (UCA)
+- Legacy Usage and Cost API: `/v1/organizations/usage_report/messages` (~30 min latency; polling once per minute OK) and `/v1/organizations/cost_report` (daily only; excludes Priority Tier). Default workspace `workspace_id: null`. Playground usage has `api_key_id: null`. Not available to Enterprise orgs; CP on AWS has neither; Google-managed only the usage report. (UCL, admin-api.md reference)
+- Claude Code Analytics API: `GET /v1/organizations/usage_report/claude_code`, daily aggregates for one day (`starting_at` YYYY-MM-DD); sessions, lines added/removed, commits, PRs, tool accept/reject (Edit, MultiEdit, Write, NotebookEdit), tokens and estimated cost by model; actor `user_actor` (email) or `api_actor` (key name); data delay up to 1h; no real-time (use OpenTelemetry). Admin credentials; workspace-scoped keys don't work. Claude API only: on CP on AWS use the Console Usage page. Doesn't include usage from Pro/Max/Team/Enterprise subscription sign-ins (use Enterprise Analytics API, claude.ai dashboard, or OpenTelemetry). (CCA)
+
+## Separate organisations vs workspaces
+- ZDR: "enabled per organization; each new organization requires ZDR to be enabled separately by your account team, and enablement does not automatically extend to other organizations under the same account." (RET)
+- Covered Models (Fable/Mythos 5.x) need 30-day retention; an org with Legacy ZDR can enable 30-day retention **for a specific workspace only** (Console Data retention page); "The Default Workspace always follows the organization's setting, so use another workspace." (RET)
+- HIPAA readiness "is enforced at the organization level. If you need both HIPAA-ready and general-purpose API access, use separate organizations for each." Enabling it is permanent; non-eligible features return 400. (RET)
+- ZDR orgs can't call the API from a browser (CORS rejected). (RET)
+- Different orgs never share prompt caches; workspace cache isolation on Claude API (see FACTS). Workspaces keep centralised billing; separate orgs (inferred) have separate billing, tiers, limits and admin.
