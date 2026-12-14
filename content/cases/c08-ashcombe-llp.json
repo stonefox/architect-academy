@@ -80,23 +80,23 @@
      "why": "Compaction keeps a summary within a session but does not persist across sessions weeks apart."
     },
     {
-     "t": "The memory tool, with the firm's application storing the /memories files on its own systems.",
-     "why": "Wins. The memory tool is client-side, so storage is the firm's, and Claude is warned near the clearing threshold so it can save findings first."
+     "t": "The memory tool, keeping context editing at its current trigger.",
+     "why": "Wins. The memory tool is client-side: Claude issues file commands and the firm's application decides where the files live. With context editing, Claude can save findings to memory before old tool results are cleared."
     },
     {
-     "t": "Claude Managed Agents sessions, so that the session history is kept by Anthropic between conversations.",
-     "why": "History would be stored server-side by Anthropic, which conflicts with keeping memory on the firm's systems."
+     "t": "Managed Agents memory stores, attached to each associate's sessions so matters persist between conversations.",
+     "why": "Memory stores are hosted by Anthropic, which conflicts with keeping remembered content only on the firm's systems."
     },
     {
-     "t": "The memory tool, with a larger context editing trigger so that tool results are cleared less often.",
-     "why": "The memory tool is right, but raising the trigger only delays forgetting and makes every request larger."
+     "t": "The memory tool, with the context editing trigger raised so that tool results are cleared less often.",
+     "why": "The memory tool is right, but raising the trigger only delays forgetting and makes every request larger. Memory already lets Claude save findings before they are cleared."
     }
    ],
    "answer": [
     1
    ],
-   "explain": "The memory tool is executed by your application, so you own the storage. Paired with context editing, Claude gets a warning before clearing so it can write important findings to memory.",
-   "decider": "Memory across sessions, stored on the firm's systems. A larger window and a later trigger only delay forgetting within one session.",
+   "explain": "The memory tool is executed by your application, so the firm chooses where the /memories files are stored. Managed Agents memory stores also persist across sessions, but Anthropic hosts them. Paired with context editing, Claude can write important findings to memory before old tool results are cleared, so the trigger does not need raising.",
+   "decider": "Which memory feature is client-side? The memory tool's storage is whatever your application uses; Managed Agents memory stores are hosted by Anthropic. A later trigger only delays forgetting within one session.",
    "verify": true,
    "source": "Claude docs: memory tool, context editing (Dec 2026)"
   },

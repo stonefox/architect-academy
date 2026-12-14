@@ -1098,7 +1098,7 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
 - **What can't this option detect?** Sampling catches wrong findings but not missing ones.
 - **Patches:** "…and delete afterwards" or "…then confirm it with X". If an option needs a fix-up step, prefer the one that never has the problem.
 - **Fixes the noise but breaks a constraint?** Cross it out. Safe-looking options that protect billing or headcount are common traps.
-- **Prefer the option that names the requirement.** If the stem says "trace" and only one option says "cited", that's intentional.
+- **Don't expect the right option to repeat the requirement.** The real exam rarely says how an option meets a constraint, so you need to know which feature keeps data where, or which one runs on whose systems. When an option does repeat the stem's wording, don't treat that as proof it's right.
 - **Decide between the remaining options with the priority sentence.**
 
 ## When you don't know a product fact
