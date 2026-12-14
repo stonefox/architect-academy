@@ -128,7 +128,7 @@
   const routes = {
     '': home, 'map': mapView, 'zone': zoneView, 'skills': skillsView, 'task': taskView, 'cards': cardsView, 'sheets': sheetsView,
     'sheet': sheetView, 'mock': mockSetup, 'labs': labsView, 'badges': badgesView, 'settings': settingsView, 'more': moreView,
-    'play': playView, 'how': howView, 'flags': flagsView
+    'play': playView, 'how': howView, 'method': methodView, 'flags': flagsView
   };
   function route() {
     const h = location.hash.replace(/^#\/?/, '');
@@ -1048,6 +1048,7 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
       ['js:lightning', '⏱️', 'Lightning round', '60 seconds, quick-fire'],
       ['js:facts', '🔩', 'Product facts drill', 'Claude-specific knowledge only'],
       ['js:mistakes', '↻', 'Mistakes review', nm + ' questions you last got wrong'],
+      ['#/method', '🧩', 'How to tackle case questions', 'Frame, sort, eliminate. A process for long questions'],
       ['#/sheets', '📄', 'Cheat sheets', '12 domains, phone-sized'],
       ['reading/pro-weak-spots.html', '📖', 'Pro reading: hosting and governance', 'Surfaces, runtimes, compliance, auth, rollout. With diagrams'],
       ['#/labs', '🧪', 'Labs', 'Python + Claude Code, on your laptop'],
@@ -1067,6 +1068,52 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
     html(`<a href="#/more" class="small">‹ More</a><h1>Flagged questions</h1><p class="sub">Questions you thought were wrong or unclear. Copy the list to fix them later (or ask Claude to).</p>
       ${ids.length ? `<div class="card list">${ids.map(id => `<a onclick='CAA.start("ids", ${JSON.stringify(JSON.stringify([id]))})' style="cursor:pointer"><span class="l-ico">⚑</span><div class="l-body"><div class="l-title">${id}</div><div class="l-sub">${esc(s.flags[id])}</div></div></a>`).join('')}</div>
       <div class="field"><label>Copyable list</label><textarea readonly>${esc(txt)}</textarea></div>` : '<p class="muted">Nothing flagged yet.</p>'}`);
+  }
+
+  function methodView() {
+    html(`<a href="#/more" class="small">‹ More</a><h1>How to tackle case questions</h1><p class="sub">Three steps for long scenario questions: frame, sort, eliminate. Most of the text is there to distract you, so don't try to take it all in at once.</p><div class="md card">${CAA.md(`
+## 1. Frame: work out what's being decided
+- Read the **last sentence of the question first**, for example *"Which design should the team use?"*
+- **Skim the four options and ask what they disagree about.** That's the real topic, and the exam won't label it for you.
+- **Look for a 2×2 grid.** If the options are combinations of two yes/no choices (Files API or inline × Batches or Messages, say), settle each choice separately. The question usually has one deciding fact per choice.
+- **"One request" vs "two requests"** usually means the question is testing whether two features can be combined. If they can't, it's testing what order to use them in.
+- Use the case study only for what the question refers to. Don't reread all of it for every question.
+
+## 2. Sort: put each fact in a bucket
+| Bucket | What it is | Clues |
+|---|---|---|
+| **Hard constraint** | Any option that breaks it is wrong | Deadlines, volumes, "must", "will not accept", "requires", client terms, regulation |
+| **Priority** | Decides between the options left after eliminating | "Cares most about", "the main concern is" |
+| **Evidence** | Tells you how much to trust something | Pilot results, error rates, measurements |
+| **Proposal** | Someone's plan, for you to test | "The team plans to…", "wants to… so that…" |
+| **Noise** | Pressure to push you towards a wrong option | Competitors, billing worries, "cost is secondary", impatient executives |
+
+- **Proposals aren't constraints.** A plan and its stated benefits are often the trap. A benefit can break a constraint on its own: "results stay retrievable for 29 days" is retention.
+- **Be suspicious of reassurance.** "Confirmed by the account team" or "available on every model" are there to stop you checking.
+- **If the stem lowers a priority** ("cost is secondary"), an option that's mainly attractive for that reason, such as a discount, gets weaker.
+
+## 3. Eliminate: cross out options with a reason
+- Cross out each option by naming **the exact constraint it breaks**, quoting its wording. "Sign off every report" isn't the same as "check every contract".
+- Give **the strongest reason**. A broken hard constraint beats "probably slower".
+- **Absolutes** ("zero miss rate", "fully automated", "100%"): does the current process meet that bar? Usually it doesn't.
+- **What can't this option detect?** Sampling catches wrong findings but not missing ones.
+- **Patches:** "…and delete afterwards" or "…then confirm it with X". If an option needs a fix-up step, prefer the one that never has the problem.
+- **Fixes the noise but breaks a constraint?** Cross it out. Safe-looking options that protect billing or headcount are common traps.
+- **Prefer the option that names the requirement.** If the stem says "trace" and only one option says "cited", that's intentional.
+- **Decide between the remaining options with the priority sentence.**
+
+## When you don't know a product fact
+- The process narrows the question down to the **one fact** you need. Work out what that fact is first.
+- **Work out what the feature has to do to work.** A file you can refer to in several prompts has to be stored. Batch results you collect later have to be stored. Stored data conflicts with zero retention.
+- **Generated from the source vs checked afterwards:** a feature that makes the model quote the document is stronger than one where the model writes text and something checks it later.
+
+## Quick checklist
+1. What's being decided? What do the options disagree about?
+2. Constraints, priority, evidence, proposals, noise
+3. A reason for each option you cross out, quoting the stem
+4. Use the priority sentence to decide between the rest
+5. Pick how sure you are, then move on. Don't reread the whole case.
+`)}</div>`);
   }
 
   function howView() {
