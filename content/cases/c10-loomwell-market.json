@@ -184,8 +184,8 @@
      "why": "Keyword filters are easy to evade and would drop some genuine messages."
     },
     {
-     "t": "Require a support agent's approval for every case closure, so that the injection cannot complete.",
-     "why": "Safe, but it ends automation for the many routine cases the support team wants to keep automated."
+     "t": "Require a support agent's approval for every case closure and every release of held funds, whatever the case.",
+     "why": "This covers the irreversible release, but it ends automation for the many routine cases the support team wants to keep automated."
     }
    ],
    "answer": [
