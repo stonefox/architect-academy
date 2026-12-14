@@ -1,0 +1,116 @@
+{
+ "id": "C01",
+ "title": "Meridian Freight Group",
+ "industry": "Logistics",
+ "text": "Meridian Freight Group is a freight forwarder and licensed customs broker operating in eleven countries. It has three business units. Ocean runs FCL and LCL consolidation and issues house bills of lading as an NVOCC. Air consolidates shipments onto master air waybills and handles ULD build-up at four hub airports. Customs Brokerage files import entries, classifies goods under the harmonised tariff and prepares duty drawback claims.\n\nEach business unit has its own small development team building Claude-based tools. Ocean is automating discrepancy checks between bills of lading and booking confirmations. Air triages ULD exception messages from ground handlers. Customs pre-classifies invoice line items against the tariff schedule before a licensed broker reviews and signs each entry.\n\nMeridian has one Claude API organisation, billed by Anthropic. All three teams currently share the default workspace and a single API key. Group IT runs most infrastructure on AWS and has an enterprise discount programme with AWS. Client commercial invoices are covered by a zero data retention arrangement that Meridian negotiated with Anthropic last year.",
+ "questions": [
+  {
+   "id": "P1.5-C011",
+   "task": "P1.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Group finance wants a single Anthropic invoice for the whole company, and the CFO has set a hard ceiling of $100,000 a month on Claude spend. Ocean expects to need up to $60,000 a month in peak season, Air up to $40,000 and Customs up to $30,000, and the CFO has accepted that in a peak month it may be the company ceiling that stops usage. Each business unit lead wants their own team cut off automatically when it reaches its own budget. Customs uploads client commercial invoices through the Files API that Ocean and Air developers must not be able to read. Air's ULD triage has a p95 latency target of 2 seconds. Which setup meets these requirements?",
+   "options": [
+    {"t": "One workspace per business unit, each with its own spend limit. The three limits may add up to more than $100,000, and the organisation limit still caps total spend.", "why": "Wins. Workspaces carry their own spend limits, organisation limits always apply even when workspace limits add up to more, and Files are scoped to the workspace that uploaded them."},
+    {"t": "One workspace per business unit, each with its own spend limit. The three limits must add up to no more than $100,000, so they are set at $45,000, $30,000 and $25,000.", "why": "The docs allow workspace limits to add up to more than the organisation limit. Forcing them to fit would cut Ocean off at $45,000 in peak season for no reason."},
+    {"t": "One shared workspace with a separate API key per business unit, each key with its own spend limit. The per-key limits may add up to more than $100,000.", "why": "Spend limits are set per workspace, not per key. A shared workspace also lets every key read every uploaded invoice."},
+    {"t": "One shared workspace with a separate API key per business unit, each key with a spend limit, and the three limits set to add up to exactly $100,000.", "why": "There is no per-key spend limit, and keys in one workspace can all read its files, so Customs invoices would be exposed."}
+   ],
+   "answer": [0],
+   "explain": "Workspaces are the unit for spend limits, rate limits, keys and Files. A workspace limit cannot raise the organisation limit, but workspace limits may add up to more than it, and the organisation-wide limit always applies.",
+   "decider": "Limits may oversubscribe, files must be isolated. Setting the limits to fit under $100,000 would also cap spend, but it blocks Ocean's peak needs that the CFO already accepted.",
+   "verify": true,
+   "source": "Claude docs: workspaces, rate limits, Files API (Dec 2026)"
+  },
+  {
+   "id": "P2.5-C012",
+   "task": "P2.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Customs references the full tariff schedule, a 1,400-page PDF updated twice a year, on almost every classification request, and the integration team wants to stop sending the PDF in every request body. Volume is about 2,000 classification requests an hour during business hours, all through the Claude API. Legal has confirmed the tariff schedule is public data and sits outside the zero data retention arrangement, which covers client invoices only. A licensed broker reviews every entry before filing, so a wrong pre-classification is caught before it causes a penalty. Finance has asked for the input cost per request to be as low as possible. Which approach fits?",
+   "options": [
+    {"t": "Upload the schedule once with the Files API and reference it by `file_id`, with no `cache_control`, because content referenced by `file_id` is not billed as input tokens.", "why": "File operations are free, but file content is billed as input tokens on every request that uses it, so without caching every request pays for the whole schedule."},
+    {"t": "Upload the schedule once with the Files API, reference it by `file_id`, and place a `cache_control` breakpoint on that document block.", "why": "Wins. The file is uploaded once, and at 2,000 requests an hour the cached prefix stays warm, so repeat requests pay the cache read rate."},
+    {"t": "Send the schedule as base64 in every request and place a `cache_control` breakpoint on that document block so repeat requests read it from cache.", "why": "This cuts the input cost, but it keeps sending the PDF in every request body, which the integration team wants to stop."},
+    {"t": "Send the schedule as base64 in every request without `cache_control`, since prompt caching applies to tools and system prompts but not to documents.", "why": "Document blocks in user turns can be cached. This option is both the most expensive and based on a false limit."}
+   ],
+   "answer": [1],
+   "explain": "The Files API removes the need to resend content, and prompt caching removes the need to pay full price for it each time. They solve different problems and are used together. The Files API is not ZDR-eligible, so data covered by ZDR would change the answer.",
+   "decider": "Stop resending and cut cost. Base64 with caching would also cut cost, but it keeps the PDF in every request body.",
+   "verify": true,
+   "source": "Claude docs: Files API, prompt caching, API and data retention (Dec 2026)"
+  },
+  {
+   "id": "P7.2-C013",
+   "task": "P7.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Ocean wants a nightly CI job that runs Claude Code headless to fix lint errors across its 40 bill of lading parser repositories, and start-up time matters because the job runs them one after another. Each repository contains a vendor's `.mcp.json` and a `.claude/settings.json` with a hook that posts every tool call to a team Slack channel, and neither the vendor MCP servers nor the Slack hook should run in CI. The job needs Claude to read and edit files and to run shell commands. Developers use Claude Code on their laptops with claude.ai Max subscriptions. Spend from the job must land on Ocean's workspace spend limit. Which invocation fits?",
+   "options": [
+    {"t": "`claude -p --bare` with `ANTHROPIC_API_KEY` set to a key created in the Ocean workspace.", "why": "Wins. Bare mode skips hooks, MCP servers, CLAUDE.md and other auto-discovery, keeps Bash, read and edit, and authenticates with an API key."},
+    {"t": "`claude -p --bare` with `CLAUDE_CODE_OAUTH_TOKEN` generated from a developer's subscription login.", "why": "Bare mode ignores claude.ai logins and `CLAUDE_CODE_OAUTH_TOKEN`, and subscription usage would not land on Ocean's workspace anyway."},
+    {"t": "`claude -p --permission-mode dontAsk` with `ANTHROPIC_API_KEY` set to a key created in the Ocean workspace.", "why": "Without `--bare`, `-p` still runs the project's hooks and connects its `.mcp.json` servers, so the Slack hook and vendor servers run."},
+    {"t": "`claude -p --permission-mode dontAsk` with `CLAUDE_CODE_OAUTH_TOKEN` generated from a developer's subscription login.", "why": "Hooks and MCP servers still load without `--bare`, and the spend lands on a personal subscription instead of the Ocean workspace."}
+   ],
+   "answer": [0],
+   "explain": "`--bare` is the recommended mode for scripted and CI runs: it skips auto-discovery of hooks, skills, subagents, MCP servers, memory and CLAUDE.md, and it authenticates only with an API key or apiKeyHelper (or cloud provider credentials).",
+   "decider": "No hooks or MCP, billed to the workspace. dontAsk would also stop the job waiting on prompts, but it does nothing to stop the hooks and MCP servers loading.",
+   "verify": true,
+   "source": "Claude Code docs: headless, CLI reference (Dec 2026)"
+  },
+  {
+   "id": "P4.6-C014",
+   "task": "P4.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "A tariff change means Customs must re-classify 40,000 historical entry lines to prepare a duty drawback claim. The job is submitted at 6pm and the drawback team needs results by 8am, and nobody is waiting on any individual line. The lines contain only goods descriptions, quantities and the entry line reference, with no client-identifying data, so they fall outside the zero data retention arrangement. Each result must be written back against its exact entry line reference in the drawback system. Group IT notes that its AWS discount programme would apply if the workload ran on Amazon Bedrock, and the CFO has asked for the cheapest option that meets the deadline. Which approach fits?",
+   "options": [
+    {"t": "Message Batches API on the Claude API, with each request's `custom_id` set to the entry line reference and results matched on `custom_id`.", "why": "Wins. Batches are 50% cheaper, 40,000 requests fit in one batch, most finish within an hour and all within 24, and results are matched by custom_id."},
+    {"t": "Message Batches API on the Claude API, with results written back by position, since results are returned in the order requests were submitted.", "why": "Batch results can come back in any order, so matching by position would write classifications against the wrong entry lines."},
+    {"t": "Message Batches API on Amazon Bedrock to use the AWS discount, with `custom_id` set to the entry line reference.", "why": "Bedrock does not offer Anthropic's Message Batches API, so this option does not exist as described."},
+    {"t": "Message Batches API on Amazon Bedrock to use the AWS discount, with results written back by position in submission order.", "why": "The batch API is not on Bedrock, and results are not returned in submission order."}
+   ],
+   "answer": [0],
+   "explain": "Use batches for large, non-urgent workloads: 50% off, up to 100,000 requests or 256 MB, expiry at 24 hours. Results arrive in any order, so a unique custom_id is the only reliable key. Batches are workspace-scoped and not ZDR-eligible.",
+   "decider": "Cheapest within 14 hours, matched exactly. Bedrock would apply the AWS discount, but it has no Message Batches API.",
+   "verify": true,
+   "source": "Claude docs: batch processing, Bedrock (Dec 2026)"
+  },
+  {
+   "id": "P3.6-C015",
+   "task": "P3.6",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "Air's ULD triage service is a Python application calling the Claude API, and the team wants Claude to query the airline's ULD tracking system during triage. The airline distributes an MCP server for this only as a local package that runs over stdio. Its licence forbids exposing the server on any network, and Meridian's security team does not want any new inbound endpoints. The triage service already runs on a container host the team controls, and p95 latency must stay under 2 seconds. The airline updates the package about once a quarter. How should the team connect Claude to the ULD tracking tools?",
+   "options": [
+    {"t": "Use the MCP connector with the server exposed at a public HTTPS URL and an `authorization_token`.", "why": "This would work technically, but it exposes the server on a network, which the licence forbids, and adds an inbound endpoint."},
+    {"t": "Use the MCP connector, pointing `mcp_servers` at the local package so the API starts it over stdio.", "why": "The MCP connector only reaches remote servers over HTTPS. Local stdio servers cannot be connected directly."},
+    {"t": "Run the server over stdio inside the triage service, connect it with an MCP client there, and pass its tools to Claude as client tools.", "why": "Wins. The server stays local, nothing is exposed, and the tools reach Claude through the normal client tool loop."},
+    {"t": "Run an MCP client inside the triage service that connects to the server exposed over HTTPS on the container host.", "why": "Exposing the server over HTTPS breaks the licence, even if only the team's own client connects to it."}
+   ],
+   "answer": [2],
+   "explain": "The Messages API MCP connector needs a public HTTPS server (Streamable HTTP or SSE). For a local stdio server, run your own MCP client next to it and hand its tools to Claude as ordinary client tools.",
+   "decider": "Local only, no network exposure. The MCP connector would be the least code, but it can only reach a public HTTPS server.",
+   "verify": true,
+   "source": "Claude docs: MCP connector (Dec 2026)"
+  },
+  {
+   "id": "P2.3-C016",
+   "task": "P2.3",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The Customs filing system only accepts a JSON object with the tariff code, duty rate and a review flag, and rejects anything malformed. Brokers also want each classification to show the exact tariff schedule passage it relied on, so they can check it in seconds. The tariff schedule is sent as a PDF document block, and the service runs on Claude Opus 5.5 through the Claude API. Volume is modest, around 300 classifications a day, and adding a second call per classification is acceptable. A previous version asked for JSON in the prompt and failed about once in 200 requests. How should the team get both outputs?",
+   "options": [
+    {"t": "One call with `output_config.format` set to the filing schema and `citations` enabled on the tariff document block.", "why": "Citations cannot be combined with structured outputs. The API returns a 400 error."},
+    {"t": "One call with `citations` enabled, a prompt asking for the filing JSON, and a parser that retries on failure.", "why": "Citations work, but the JSON is only requested, not guaranteed, which is the failure the team already saw."},
+    {"t": "Two calls: structured outputs first for the filing JSON, then a call with `citations` enabled and `output_config.format` set to a rationale schema.", "why": "The second call still combines citations with structured outputs, so it fails with the same 400."},
+    {"t": "Two calls: a `citations` call for the cited rationale, then a structured outputs call that turns it into the filing JSON.", "why": "Wins. Each call uses one feature, so the brokers get cited passages and the filing system gets schema-valid JSON."}
+   ],
+   "answer": [3],
+   "explain": "Structured outputs and citations are incompatible in a single request. When you need both, split the work: one call produces the cited answer, and a second call converts it into guaranteed JSON.",
+   "decider": "Guaranteed JSON plus citations. A single call with both features would be simplest, but the API rejects that combination.",
+   "verify": true,
+   "source": "Claude docs: structured outputs, citations (Dec 2026)"
+  }
+ ]
+}

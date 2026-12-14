@@ -245,6 +245,9 @@
       if (f.lightning && (q.type !== 'single' || q.artifact || (q.stem || '').length > 420 || q.difficulty === 3)) return false;
       if (f.ids && f.ids.indexOf(q.id) < 0) return false;
       if (f.kind && q.kind !== f.kind) return false;
+      if (f.cases && !q.case) return false;
+      // The Pro exam only uses 4-option single-answer items, so Pro practice does too.
+      if (q.track === 'P' && q.type !== 'single') return false;
       return true;
     });
   };
@@ -285,6 +288,44 @@
     var out = facts.slice(0, nf).concat(judg.slice(0, n - nf));
     if (out.length < n) out = out.concat(facts.slice(nf, nf + (n - out.length)));
     return shuffle(out).map(function (q) { return q.id; });
+  };
+
+  /* ---------- case studies (Pro exam format) ---------- */
+  CAA.CASES = D.cases || {};
+  CAA.caseIds = function () { return Object.keys(CAA.CASES); };
+  CAA.caseQs = function (cid) { return D.questions.filter(function (q) { return q.case === cid; }); };
+
+  /** Priority of one question for adaptive picking (weak tasks, unseen, due, missed). */
+  function qPriority(q, s, now) {
+    var qs = s.q[q.id];
+    var ts = s.task[q.task] || { m: 0.5 };
+    var due;
+    if (!qs) due = 1.3;
+    else if (now >= qs.due) due = qs.box === 0 ? 1.6 : 1.0 + Math.min(0.5, (now - qs.due) / 864e5 / 14);
+    else due = 0.05;
+    return (0.35 + 1.6 * (1 - ts.m)) * due;
+  }
+
+  /**
+   * Build an exam-shaped queue: nCases case studies, up to `per` questions each, kept in case order.
+   * Cases are chosen by how much useful practice they hold; questions within a case by priority.
+   */
+  CAA.caseQueue = function (nCases, per, avoidCases) {
+    var s = CAA.state(), now = Date.now();
+    var scored = CAA.caseIds().filter(function (c) { return !avoidCases || avoidCases.indexOf(c) < 0; }).map(function (cid) {
+      var qs = CAA.caseQs(cid).map(function (q) { return { q: q, p: qPriority(q, s, now) * rnd(0.85, 1.15) }; });
+      qs.sort(function (a, b) { return b.p - a.p; });
+      var top = qs.slice(0, per);
+      var score = top.reduce(function (t, x) { return t + x.p; }, 0) / Math.max(1, per) * rnd(0.8, 1.2);
+      return { cid: cid, score: score, qids: top.map(function (x) { return x.q.id; }) };
+    });
+    scored.sort(function (a, b) { return b.score - a.score; });
+    var pick = scored.slice(0, nCases);
+    // Keep each case's questions in authored order, as the exam does.
+    return pick.map(function (c) {
+      var order = CAA.caseQs(c.cid).map(function (q) { return q.id; });
+      return { cid: c.cid, qids: c.qids.slice().sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }) };
+    });
   };
 
   CAA.dueCards = function (filter) {

@@ -16,6 +16,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def check(path, verbose):
     qs = json.load(open(path, encoding="utf-8"))
+    if isinstance(qs, dict):
+        qs = [dict(q, type=q.get("type", "single")) for q in qs["questions"]]
     singles = [q for q in qs if q["type"] == "single"]
     longest, over, shortest = [], [], []
     for q in singles:

@@ -1,0 +1,200 @@
+{
+ "id": "C02",
+ "title": "Halvorsen Build",
+ "industry": "Construction",
+ "text": "Halvorsen Build is a general contractor delivering hospitals, schools and mid-rise residential projects, with about 30 live projects at any time. Each project has a project manager, site engineers and a document controller. Subcontractors send requests for information (RFIs), shop drawing submittals and variation claims, and the contractor issues change orders to the client once the project manager approves them.\n\nProject documents include the specification (organised by standard section numbers such as 03 30 00 for cast-in-place concrete), drawing registers, site diaries, RFI logs and the contract. A typical hospital specification runs to 4,000 pages.\n\nHalvorsen is a Microsoft shop. Staff sign in with Entra ID, most systems run on Azure, and the company has a large Azure consumption commitment it is under pressure to use. A small digital construction team of five developers builds internal tools. They use Claude Code daily and want to build Claude-based assistants for RFIs, submittals and change orders. Contract values on change orders range from a few hundred dollars to several million.",
+ "questions": [
+  {
+   "id": "P1.6-C021",
+   "task": "P1.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Finance wants Claude usage billed against the Azure consumption commitment, and IT wants it managed in the Azure portal alongside other services. The submittal assistant needs Claude to run Python over the quantity schedules that subcontractors upload as spreadsheets, and the team wants to upload each schedule once and reference it across several requests. Every night a job re-checks all open submittals across 30 projects, around 6,000 requests, and finishes before 6am, and no user waits on any single result. Site engineers expect answers within a few seconds during the day. Which deployment and overnight design fit?",
+   "options": [
+    {
+     "t": "Microsoft Foundry with an Azure-hosted Claude deployment, and the overnight re-check submitted through the Message Batches API.",
+     "why": "Azure-hosted deployments lack the Files API and code execution, and Foundry does not offer the Message Batches API on any hosting."
+    },
+    {
+     "t": "Microsoft Foundry with an Azure-hosted Claude deployment, and the overnight re-check run as a scheduled job of standard requests.",
+     "why": "The overnight design works, but Azure-hosted deployments lack the Files API and code execution the submittal assistant needs."
+    },
+    {
+     "t": "Microsoft Foundry with a Hosted on Anthropic deployment, and the overnight re-check submitted through the Message Batches API.",
+     "why": "Hosted on Anthropic covers Files and code execution, but Foundry does not offer the Message Batches API."
+    },
+    {
+     "t": "Microsoft Foundry with a Hosted on Anthropic deployment, and the overnight re-check run as a scheduled job of standard requests.",
+     "why": "Wins. It bills through Azure Marketplace, supports Files and code execution, and 6,000 requests overnight need no batch API."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Foundry bills through Azure Marketplace. Its Hosted on Anthropic deployments carry more of the Claude API feature set (Files, code execution, Skills) than Azure-hosted ones, but no Foundry hosting offers the Message Batches API, so bulk overnight work runs as ordinary requests.",
+   "decider": "Files and code execution on Azure billing, no batch API. Batches would halve the overnight cost, but Foundry does not offer them.",
+   "verify": true,
+   "source": "Claude docs: Claude in Microsoft Foundry (Dec 2026)"
+  },
+  {
+   "id": "P2.5-C022",
+   "task": "P2.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The RFI assistant sends 14 tool definitions that change only at monthly releases, then a 9,000-token block of Halvorsen engineering standards used on every project, then the specification extract for the engineer's current project, which differs per project, then the conversation. Engineers on the same project ask questions every few minutes through the working day. The team has read that more breakpoints mean better caching and proposes one breakpoint after each tool definition plus three more. The assistant runs on Claude Sonnet 5.5 through the Claude API. Which breakpoint layout should they use?",
+   "options": [
+    {
+     "t": "Breakpoints at the end of the standards block, the end of the project specification and the latest message, three in total.",
+     "why": "Wins. Each boundary between content that changes at different rates gets a breakpoint, within the limit of four."
+    },
+    {
+     "t": "Breakpoints after every tool definition and at the end of the standards, specification and latest message, seventeen in total.",
+     "why": "A request can carry at most four cache breakpoints, and per-tool breakpoints add nothing because the tools never change separately."
+    },
+    {
+     "t": "A single breakpoint at the end of the project specification, since everything before it is cached with it.",
+     "why": "Switching to another project changes the specification, so without a breakpoint after the standards the shared standards are rewritten for every project."
+    },
+    {
+     "t": "Breakpoints at the end of the tool definitions and the end of the project specification, leaving the conversation uncached.",
+     "why": "The standards are shared, but with no breakpoint after them they are only cached together with one project's specification, and growing conversations are rewritten each turn."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Up to four breakpoints. Place them at the boundaries where content stops being shared: after what is stable for everyone, after what is stable for a project or user, and on the latest message for multi-turn conversations.",
+   "decider": "Boundaries between change rates, maximum four. One breakpoint per tool sounds thorough, but the API allows only four, and those tools never change on their own.",
+   "verify": true,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P4.5-C023",
+   "task": "P4.5",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "After last Tuesday's release, cost per request for the submittal assistant tripled and its usage shows a large cache write and no cache read on almost every request. Traffic did not change, with requests arriving every few seconds during the day. The cached prefix is about 18,000 tokens on Claude Sonnet 5.5, and the system prompt and breakpoints were not touched in the release. The release added a feature that sorts the tool definitions so the tools each engineer used most often come first. The team also upgraded the logging library in the same release. What is the most likely cause?",
+   "options": [
+    {
+     "t": "The tool definitions are now ordered per engineer, so the tools prefix differs between requests and every cache level is invalidated.",
+     "why": "Wins. Tools sit first in the prefix, and any change to them, including their order, invalidates tools, system and messages caches."
+    },
+    {
+     "t": "The tool definitions are now ordered per engineer, which only invalidates the messages cache, so the drop comes from conversation turns.",
+     "why": "Changing tool definitions invalidates every level, not just messages. That is why the system prompt cache is also missing."
+    },
+    {
+     "t": "The 5-minute cache is expiring between requests, so each request writes a new entry, and a 1-hour TTL would fix it.",
+     "why": "Requests arrive every few seconds, so the cache never expires. The TTL is not the problem."
+    },
+    {
+     "t": "The prefix fell below the minimum cacheable length after the release, so caching silently stopped applying.",
+     "why": "An 18,000-token prefix is far above the 512-token minimum for Sonnet 5.5, and the logs still show cache writes."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "The cache matches an exact prefix in the order tools, system, messages. Anything that varies per request early in that order, such as tool order, timestamps or per-user text in the system prompt, defeats caching for everything after it. Keep the stable parts byte-identical.",
+   "decider": "Writes every request, no reads, steady traffic. TTL expiry would also cause repeated writes, but only if requests were more than five minutes apart.",
+   "verify": true,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P5.4-C024",
+   "task": "P5.4",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "The change order assistant drafts change orders from approved variation claims and can send them to the client through a `send_change_order` tool. Once sent, a change order is contractually binding and can only be reversed by a formal variation, which takes weeks. Halvorsen policy says any change order over $25,000 needs the project manager's sign-off, and project managers have complained about being asked to approve small items. Last month the assistant sent a $140,000 change order without sign-off after a subcontractor's email said it was pre-approved. Engineers want drafts to stay fast. Which control fits?",
+   "options": [
+    {
+     "t": "A system prompt rule requiring sign-off above $25,000, with an instruction to treat emails claiming pre-approval as untrusted.",
+     "why": "A prompt rule is advice the model can be argued out of, which is exactly what the subcontractor's email did."
+    },
+    {
+     "t": "A check in the `send_change_order` handler that holds change orders over $25,000 until the project manager approves.",
+     "why": "Wins. The check runs in code before the irreversible action, keys on the amount, and leaves small items fast."
+    },
+    {
+     "t": "A check in the `send_change_order` handler that holds every change order, whatever its value, until the project manager approves it.",
+     "why": "This would be safe, but it sends every small item to project managers, which policy does not require and they have objected to."
+    },
+    {
+     "t": "A nightly review in which project managers check every change order sent that day and reverse any over $25,000 they did not approve.",
+     "why": "Reversal takes a formal variation over several weeks, so a review after sending is too late for a binding document."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Put human checkpoints before irreversible, high-stakes actions, enforce them in code at the point of action, and scope them to the stakes the policy names so humans are not flooded with approvals.",
+   "decider": "Irreversible, above a threshold. Holding every change order would also be safe, but it floods project managers with items policy does not require them to see.",
+   "verify": false,
+   "source": "P guide P5.4"
+  },
+  {
+   "id": "P3.1-C025",
+   "task": "P3.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The digital construction team adds a Claude Code subagent at `.claude/agents/estimator.md` that reads drawings and specifications and produces quantity take-offs. Its frontmatter sets `name`, `description` and `model`, with the system prompt in the body. The project also has a procurement MCP server configured, with a `create_purchase_order` tool that raises real orders with suppliers. During testing the estimator raised two purchase orders. The estimator does need to read files and search the repository, and nothing else. What should change?",
+   "options": [
+    {
+     "t": "Add `tools: Read, Grep, Glob`, because a subagent with no `tools` field inherits every available tool, MCP tools included.",
+     "why": "Wins. Omitting tools means inheriting all tools available to subagents, so the estimator needs an explicit read-only list."
+    },
+    {
+     "t": "Add `tools: Read, Grep, Glob` to the estimator's frontmatter, because a subagent with no `tools` field inherits only MCP tools, not built-in ones.",
+     "why": "The fix is right but the reason is wrong: an omitted tools field inherits built-in and MCP tools alike."
+    },
+    {
+     "t": "Leave `tools` unset and add a line to the estimator's prompt forbidding purchase orders, because subagents already default to read-only tools.",
+     "why": "There is no read-only default, and a prompt line does not remove a tool the subagent can still call."
+    },
+    {
+     "t": "Leave `tools` unset and remove the procurement server from the project, because subagents can only see MCP servers defined at project level.",
+     "why": "Removing the server would stop the orders, but it also takes the tool away from everyone else, and the inheritance rule is about all tools, not where they are defined."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "A Claude Code subagent with no tools field inherits every tool available to subagents, including MCP tools. Least privilege for a subagent means listing its tools explicitly (or removing some with disallowedTools).",
+   "decider": "Inheritance is the cause. Removing the procurement server would also stop it, but it breaks the server for people who legitimately need it.",
+   "verify": true,
+   "source": "Claude Code docs: subagents (Dec 2026)"
+  },
+  {
+   "id": "P3.5-C026",
+   "task": "P3.5",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "The RFI assistant retrieves from a 4,000-page hospital specification using embeddings over 800-token chunks. Evaluation on 300 real RFIs shows most failures happen when the engineer cites a section number such as 08 71 00 or a product code from the door hardware schedule, and the right chunk is not in the top 10. When the right chunk is retrieved, answers are almost always correct. Many chunks read similarly out of context, for example several sections that all start with 'Submit product data for review'. The assistant must answer within 5 seconds, and currently takes 2.5. The team has budget for a one-off re-indexing run. Which change fits?",
+   "options": [
+    {
+     "t": "Add BM25 alongside embeddings, and prepend a short generated context to each chunk when indexing.",
+     "why": "Wins. BM25 catches exact section numbers and codes that embeddings blur, and indexing-time context separates chunks that read alike, at almost no query-time cost."
+    },
+    {
+     "t": "Add BM25 keyword search alongside embeddings and raise top-k from 10 to 50 chunks sent to the model.",
+     "why": "BM25 helps the exact matches, but sending 50 chunks adds tokens and latency and does nothing for chunks that read alike."
+    },
+    {
+     "t": "Keep embeddings only and prepend a short generated context to each chunk at index time.",
+     "why": "Context helps similar-looking chunks, but embeddings still blur exact identifiers like 08 71 00, which is where most failures are."
+    },
+    {
+     "t": "Keep embeddings only and switch the generation model to a larger tier to reason around missing passages.",
+     "why": "The right chunk is not retrieved, so no model can answer from it, and a larger tier adds latency."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Match the fix to the failure. Exact identifiers point to BM25 hybrid search, chunks that lose meaning out of context point to contextual retrieval at index time, and both mostly cost index-time work rather than query-time latency.",
+   "decider": "Exact codes and similar-looking chunks. Raising top-k would also surface more right chunks, but it adds latency and noise without fixing either cause.",
+   "verify": false,
+   "source": "P guide P3.5 + Anthropic contextual retrieval"
+  }
+ ]
+}

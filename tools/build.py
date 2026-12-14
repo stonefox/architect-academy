@@ -45,6 +45,21 @@ def main():
             questions += load(p)
         except Exception as ex:  # noqa
             print("skip %s: %s" % (p, ex))
+    # Case-study bank: each file is one case with its questions embedded.
+    cases = {}
+    for p in sorted(glob.glob(os.path.join(ROOT, "content", "cases", "*.json"))):
+        try:
+            c = load(p)
+        except Exception as ex:  # noqa
+            print("skip %s: %s" % (p, ex))
+            continue
+        cases[c["id"]] = {k: c[k] for k in ("id", "title", "industry", "text")}
+        for q in c["questions"]:
+            q["case"] = c["id"]
+            q.setdefault("track", "P")
+            q.setdefault("scenario", None)
+            q.setdefault("type", "single")
+            questions.append(q)
     for p in sorted(glob.glob(os.path.join(ROOT, "content", "flashcards", "*.json"))):
         try:
             cards += load(p)
@@ -93,6 +108,7 @@ def main():
         "version": version,
         "taxonomy": taxonomy,
         "questions": questions,
+        "cases": cases,
         "cards": cards,
         "sheets": sheets,
         "labs": labs,
@@ -115,8 +131,8 @@ def main():
     for q in questions:
         key = "%s-%s" % (q.get("track"), q.get("kind"))
         by_track[key] = by_track.get(key, 0) + 1
-    print("\nBuilt %s (%d KB): questions %s, cards %d, sheets %d, labs %d, version %s" % (
-        os.path.relpath(out, ROOT), os.path.getsize(out) // 1024, by_track, len(cards), len(sheets), len(labs), version))
+    print("\nBuilt %s (%d KB): questions %s, cases %d, cards %d, sheets %d, labs %d, version %s" % (
+        os.path.relpath(out, ROOT), os.path.getsize(out) // 1024, by_track, len(cases), len(cards), len(sheets), len(labs), version))
     return 0
 
 

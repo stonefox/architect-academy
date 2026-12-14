@@ -138,7 +138,7 @@
     const tab = { '': 'home', map: 'map', zone: 'map', cards: 'cards', skills: 'skills', task: 'skills' }[name] || 'more';
     qa$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
     if (name !== 'play' && session && session.mode !== 'mock' && session.done) session = null;
-    if (name !== 'play') stopTimer();
+    if (name !== 'play') { stopTimer(); document.body.classList.remove('in-case'); }
     try { fn(arg ? decodeURIComponent(arg) : undefined); } catch (e) { console.error(e); html(`<div class="card"><h2>Something went wrong</h2><p class="muted">${esc(e.message)}</p><a class="btn" href="#/">Home</a></div>`); }
     topbar();
   }
@@ -178,6 +178,7 @@
       <div class="grid2" style="margin-top:10px">
         ${focus === 'P' && !proDiagDone ? `<a class="tile hero" onclick="CAA.start('diag','P')"><span class="t-icon">🧭</span><span class="t-title">Pro diagnostic (21 questions, ~25 min)</span><span class="t-sub">3 per Professional domain. Calibrates your Pro readiness light.</span></a>`
         : !diagDone ? `<a class="tile hero" onclick="CAA.start('diag')"><span class="t-icon">🧭</span><span class="t-title">Diagnostic (20 questions, ~15 min)</span><span class="t-sub">Calibrates your starting point across both exams. Worth doing first.</span></a>`
+        : focus === 'P' && CAA.caseIds().length >= 3 ? `<a class="tile hero" onclick="CAA.start('cases')"><span class="t-icon">🎯</span><span class="t-title">Adaptive case studies · 3 × 5</span><span class="t-sub">Exam format: case on the left, 4 near-identical options, ${PACE_LABEL} a question. Targets your weakest tasks.</span></a>`
         : `<a class="tile hero" onclick="CAA.start('adaptive')"><span class="t-icon">🎯</span><span class="t-title">Adaptive session · 15</span><span class="t-sub">Targets your weakest ${trackName(focus)} tasks and anything due for review.</span></a>`}
         <a class="tile" onclick="CAA.start('quick')"><span class="t-icon">⚡</span><span class="t-title">Quick 5</span><span class="t-sub">Two minutes. Perfect for the couch.</span></a>
         <a class="tile" onclick="CAA.start('facts')"><span class="t-icon">🔩</span><span class="t-title">Product facts · 10</span><span class="t-sub">Flags, files, API fields, frontmatter. Pure Claude knowledge.</span></a>
@@ -317,7 +318,7 @@
     diag: { title: 'Diagnostic', n: 20 }, adaptive: { title: 'Adaptive session', n: 15 }, quick: { title: 'Quick 5', n: 5 },
     zone: { title: 'Zone practice', n: 10 }, boss: { title: 'Boss battle', n: 10, lives: 3 }, task: { title: 'Task drill', n: 8 },
     domain: { title: 'Domain drill', n: 12 }, lightning: { title: 'Lightning round', seconds: 60 }, mock: { title: 'Mock exam' },
-    ids: { title: 'Retry' }, facts: { title: 'Product facts', n: 10 }, mistakes: { title: 'Mistakes review', n: 15 }, review: { title: 'Mock review' }
+    ids: { title: 'Retry' }, cases: { title: 'Case studies', n: 15 }, facts: { title: 'Product facts', n: 10 }, mistakes: { title: 'Mistakes review', n: 15 }, review: { title: 'Mock review' }
   };
 
   CAA.start = function (mode, arg) {
@@ -330,6 +331,11 @@
     else if (mode === 'domain') { sess.filter = { domain: arg }; sess.title = I.DOMAIN[arg].name; }
     else if (mode === 'lightning') { sess.filter = { track: focus, lightning: true }; sess.endAt = Date.now() + 60e3; }
     else if (mode === 'ids') { sess.queue = JSON.parse(arg); sess.n = sess.queue.length; }
+    else if (mode === 'cases') {
+      const picked = CAA.caseQueue(3, 5);
+      if (!picked.length) { toast('No case studies yet.'); return; }
+      sess.queue = [].concat(...picked.map(c => c.qids)); sess.cases = picked.map(c => c.cid);
+    }
     else if (mode === 'facts') { sess.filter = { track: focus, kind: 'fact' }; }
     else if (mode === 'mistakes') {
       const s = CAA.state(); const ids = Object.keys(s.q).filter(id => !s.q[id].lastC && I.Q[id]);
@@ -411,6 +417,30 @@
 
   /* ================= PLAYER ================= */
   let timerH = null;
+  // Real Pro exam: 70 questions in 120 minutes.
+  const PACE_S = Math.round(120 * 60 / 70);
+  const PACE_LABEL = Math.floor(PACE_S / 60) + ':' + String(PACE_S % 60).padStart(2, '0');
+  const mmss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+
+  /** Case-study layout: case text on the left (collapsible on phones), question on the right. */
+  function caseWrap(q, inner, openOnPhone) {
+    const c = q.case && CAA.CASES[q.case];
+    document.body.classList.toggle('in-case', !!c);
+    if (!c) return inner;
+    return `<div class="casegrid"><aside class="casepanel${openOnPhone ? '' : ' collapsed'}" id="casePanel">
+        <button class="cp-head" type="button" onclick="this.parentNode.classList.toggle('collapsed')"><span class="cp-k">Case study</span><span class="cp-t">${esc(c.title)}</span><span class="cp-chev">▾</span></button>
+        <div class="cp-body">${CAA.text(c.text)}</div></aside><div class="caseq">${inner}</div></div>`;
+  }
+  function startPace() {
+    stopTimer();
+    const tick = () => {
+      const el = q$('#pace'); if (!el || !session || !session.cur) return stopTimer();
+      const ms = Date.now() - session.cur.t0;
+      el.textContent = '⏱ ' + mmss(ms) + ' / ' + PACE_LABEL;
+      el.classList.toggle('over', ms > PACE_S * 1000);
+    };
+    tick(); timerH = setInterval(tick, 1000);
+  }
   function stopTimer() { clearInterval(timerH); timerH = null; }
 
   function playView() {
@@ -428,6 +458,7 @@
     let right = '';
     if (s.mode === 'boss') right = `<span class="lives">${[0, 1, 2].map(i => `<span class="${i < s.lives ? '' : 'lost'}">♥</span>`).join('')}</span>`;
     if (s.mode === 'lightning') right = `<span class="timer" id="timer">60</span>`;
+    if (s.mode === 'cases' && !(s.cur && s.cur.done)) right = `<span class="timer pace" id="pace"></span>`;
     const combo = s.combo >= 2 ? `<span class="combo" id="combo">🔥${s.combo}</span>` : `<span class="combo" id="combo"></span>`;
     return `<div class="qhead"><button class="close" onclick="CAA.quit()" aria-label="Quit">✕</button>
       ${s.mode === 'lightning' ? `<b style="flex:1">⚡ ${s.correct} correct</b>` : `<div class="qprog"><span style="width:${prog}%"></span></div>`}${combo}${right}</div>`;
@@ -519,16 +550,21 @@
     if (!q) { nextQ(); return playView(); }
     const ask = store.settings.askConfidence && s.mode !== 'lightning' && !cur.done;
     const firstOfScen = true;
-    html(`${headerBar()}
-      <div class="small muted" style="margin-bottom:6px">${esc(s.title)}${s.n ? ` · ${Math.min(s.asked.length + 1, s.n)} of ${s.n}` : ''}</div>
-      ${qMeta(q, firstOfScen)}
+    const prevId = s.asked.length ? s.asked[s.asked.length - (cur.done ? 2 : 1)] : null;
+    const newCase = !!q.case && (!prevId || !I.Q[prevId] || I.Q[prevId].case !== q.case);
+    const caseNo = s.cases && q.case ? ` · case ${s.cases.indexOf(q.case) + 1} of ${s.cases.length}` : '';
+    const inner = `<div id="qmetaWrap">${s.mode === 'cases' && !cur.done ? '' : qMeta(q, firstOfScen)}</div>
       <div id="qbody">${questionBody(q, cur, cur.done)}</div>
       ${ask ? `<div class="conf" id="conf"><span>How sure?</span>${['guess', 'unsure', 'sure'].map(c => `<button data-cf="${c}" class="${cur.cf === c ? 'sel' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="fb">${cur.done ? feedbackHtml(q, cur.g) : ''}</div>
-      <div class="qfoot" id="qfoot"></div>`);
+      <div class="qfoot" id="qfoot"></div>`;
+    html(`${headerBar()}
+      <div class="small muted" style="margin-bottom:6px">${esc(s.title)}${s.n ? ` · ${Math.min(s.asked.length + (cur.done ? 0 : 1), s.n)} of ${s.n}` : ''}${caseNo}</div>
+      ${caseWrap(q, inner, newCase)}`);
     wireQ(q);
     footer(q);
     if (s.mode === 'lightning') startLightningTimer();
+    else if (s.mode === 'cases' && !cur.done) startPace();
   }
 
   function footer(q) {
@@ -593,7 +629,8 @@
     const g = CAA.grade(q, cur.resp);
     cur.g = g; cur.done = true;
     s.asked.push(q.id);
-    s.log.push({ id: q.id, c: g.c, s: g.s, cf: cur.cf });
+    s.log.push({ id: q.id, c: g.c, s: g.s, cf: cur.cf, ms: Date.now() - cur.t0 });
+    if (s.mode === 'cases') { stopTimer(); const pe = q$('#pace'); if (pe) pe.remove(); }
     if (g.c) { s.correct++; s.combo++; } else { s.combo = 0; }
     const xpBefore = CAA.state().xp;
     celebrate(() => store.add('a', { q: q.id, c: g.c ? 1 : 0, s: Math.round(g.s * 100) / 100, m: s.mode, cf: cur.cf || undefined, ms: Date.now() - cur.t0 }));
@@ -615,6 +652,7 @@
       return;
     }
     q$('#qbody').innerHTML = questionBody(q, cur, true);
+    const mw = q$('#qmetaWrap'); if (mw && !mw.innerHTML) mw.innerHTML = qMeta(q, true);
     const conf = q$('#conf'); if (conf) conf.remove();
     q$('#fb').innerHTML = feedbackHtml(q, g);
     if (!g.c) q$('#qbody').classList.add('shake');
@@ -670,6 +708,8 @@
     const missed = s.log.filter(l => !l.c).map(l => l.id).filter((v, i, a) => a.indexOf(v) === i);
     const tasks = {}; s.log.forEach(l => { const t = I.Q[l.id].task; tasks[t] = tasks[t] || { n: 0, c: 0 }; tasks[t].n++; if (l.c) tasks[t].c++; });
     html(`<div class="result-hero">${hero}<p><span class="chip">+${gained} XP</span> <span class="chip">Level ${st.level}</span> <span class="chip">🔥 best combo ${Math.max(...s.log.map((_, i) => runLen(s.log, i)), 0)}</span></p></div>
+      ${s.mode === 'cases' && s.log.length ? (() => { const avg = s.log.reduce((t, l) => t + (l.ms || 0), 0) / s.log.length; const slow = s.log.filter(l => l.ms > PACE_S * 1000).length;
+        return `<div class="card"><b>Pace</b> <span class="muted">average ${mmss(avg)} per question against the exam's ${PACE_LABEL}. ${slow ? plural(slow, 'question') + ' over pace.' : 'Every question within pace.'} ${avg > PACE_S * 1000 ? 'At this pace you would answer about ' + Math.floor(120 * 60e3 / avg) + ' of 70 in the real exam.' : ''}</span></div>`; })() : ''}
       ${s.mode === 'diag' ? `<div class="card"><b>Calibrated.</b> <span class="muted">Your readiness lights now reflect evidence, not just my guesses. From here, the adaptive session will keep pulling you toward your weakest tasks.</span></div>` : ''}
       <div class="card"><b>By task</b>${Object.keys(tasks).sort().map(t => `<div class="row small" style="margin-top:6px"><span>${t} ${esc(I.TASK[t].name)}</span><span class="spacer"></span><b>${tasks[t].c}/${tasks[t].n}</b></div>`).join('')}</div>
       <div class="grid2" style="margin-top:12px">
@@ -804,12 +844,12 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
     const hist = s.mocks.slice(-6).reverse();
     const half = store.settings.mockLen === 'half';
     html(`<h1>Mock exam</h1>
-      <p class="sub">Exam conditions: no feedback until you submit, a countdown, flag-for-review, and a scaled-score estimate. ${half ? 'Half length: 30 questions, 60 minutes.' : 'Full length: 60 questions, 120 minutes.'}</p>
+      <p class="sub">Exam conditions: no feedback until you submit, a countdown, flag-for-review, and a scaled-score estimate. Professional: ${half ? '35 questions in 60 minutes' : '70 questions in 120 minutes'}, built from case studies like the real exam. Foundations: ${half ? '30 questions, 60 minutes' : '60 questions, 120 minutes'}.</p>
       ${inProg ? `<div class="card"><b>Mock in progress</b><div class="small muted">${trackName(session.track)} · ${Object.keys(session.answers).length}/${session.qids.length} answered</div><button class="btn primary block" style="margin-top:10px" onclick="CAA.go('#/play')">Resume</button></div>` : ''}
       <div class="row" style="margin:12px 0"><span class="small muted">Length</span><span class="spacer"></span><div class="seg" id="lenSeg"><button data-v="full" class="${!half ? 'on' : ''}">Full</button><button data-v="half" class="${half ? 'on' : ''}">Half</button></div></div>
       <div class="grid2">
         <a class="tile" onclick="CAA.startMock('F')"><span class="t-icon">🎓</span><span class="t-title">Foundations mock</span><span class="t-sub">4 random scenarios of 6, like the real thing</span></a>
-        <a class="tile pro-tile" onclick="CAA.startMock('P')"><span class="t-icon">👑</span><span class="t-title">Professional mock</span><span class="t-sub">Weighted by the 7-domain blueprint</span></a>
+        <a class="tile pro-tile" onclick="CAA.startMock('P')"><span class="t-icon">👑</span><span class="t-title">Professional mock</span><span class="t-sub">Case studies, 4-option single answer, ${PACE_LABEL} a question</span></a>
       </div>
       <p class="small muted">The real exams use multi-response items that state how many to select; so does this. [Assumption] The scaled score is an estimate (720 ≈ 70% correct); the real scale is equated per exam form.</p>
       ${hist.length ? `<h2>History</h2><div class="card list">${hist.map(m => `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><span class="light ${m.scaled >= 720 ? 'green' : m.scaled >= 650 ? 'amber' : 'red'}" style="width:16px;height:16px"></span>
@@ -819,7 +859,7 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
 
   CAA.startMock = function (track) {
     const half = store.settings.mockLen === 'half';
-    const N = half ? 30 : 60, minutes = half ? 60 : 120;
+    const N = track === 'P' ? (half ? 35 : 70) : (half ? 30 : 60), minutes = half ? 60 : 120;
     let qids = [], scenarios = [];
     if (track === 'F') {
       scenarios = CAA.shuffle(TR.F.scenarios.map(x => x.id)).slice(0, 4);
@@ -831,6 +871,10 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
       qids = qids.slice(0, N);
       const ord = {}; scenarios.forEach((s, i) => ord[s] = i);
       qids.sort((a, b) => (ord[I.Q[a].scenario] ?? 9) - (ord[I.Q[b].scenario] ?? 9));
+    } else if (CAA.caseIds().length) {
+      // Whole case studies in random order, as the real exam presents them; top up with other Pro items if the case bank is still small.
+      CAA.shuffle(CAA.caseIds()).forEach(cid => { if (qids.length < N) CAA.caseQs(cid).slice(0, N - qids.length).forEach(q => qids.push(q.id)); });
+      if (qids.length < N) CAA.shuffle(CAA.pool({ track: 'P' }).filter(q => !q.case && qids.indexOf(q.id) < 0)).slice(0, N - qids.length).forEach(q => qids.push(q.id));
     } else {
       TR.P.domains.forEach(d => { const k = Math.max(1, Math.round(N * d.weight / 100)); CAA.mixPick(CAA.pool({ domain: d.id }), k, 0.35).forEach(id => qids.push(id)); });
       if (qids.length < N) CAA.shuffle(CAA.pool({ track: 'P' }).filter(q => qids.indexOf(q.id) < 0)).slice(0, N - qids.length).forEach(q => qids.push(q.id));
@@ -857,9 +901,9 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
       <div class="row small muted" style="margin-bottom:6px"><span>${esc(s.title)} · ${s.i + 1} of ${s.qids.length}</span><span class="spacer"></span>
         ${review ? '' : `<button class="btn sm ghost" id="flagBtn">${s.flags[id] ? '⚑ Flagged' : '⚐ Flag'}</button>`}<button class="btn sm ghost" id="gridBtn">▦</button></div>
       ${newScen && s.track === 'F' && I.SCEN[q.scenario] ? `<div class="card small" style="margin-bottom:10px"><b>Scenario: ${esc(I.SCEN[q.scenario].name)}</b><div class="muted">${esc(I.SCEN[q.scenario].blurb)}</div></div>` : ''}
-      ${review ? qMeta(q, true) : `<div class="qmeta">${q.type === 'multi' ? `<span class="tag dom">Select ${q.answer.length}</span>` : ''}</div>`}
+      ${caseWrap(q, `${review ? qMeta(q, true) : `<div class="qmeta">${q.type === 'multi' ? `<span class="tag dom">Select ${q.answer.length}</span>` : ''}</div>`}
       <div id="qbody">${questionBody(q, cur, review)}</div>
-      ${review ? `<div id="fb">${feedbackHtml(q, cur.g)}</div>` : ''}
+      ${review ? `<div id="fb">${feedbackHtml(q, cur.g)}</div>` : ''}`, !prevQ || prevQ.case !== q.case)}
       <div id="gridWrap" style="display:none;margin-top:14px" class="card"><div class="mgrid">${s.qids.map((qid, k) => {
         let c = review ? (s.answers[qid] && CAA.grade(I.Q[qid], s.answers[qid]).c ? 'r' : 'w') : (s.answers[qid] ? 'ans' : '');
         if (s.flags[qid]) c += ' flag'; if (k === s.i) c += ' cur';

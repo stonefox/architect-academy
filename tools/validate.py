@@ -109,6 +109,37 @@ def check_question(q, errs, warns):
                 break
 
 
+def case_questions(c, errs):
+    """Flatten a case file into questions, applying defaults and case-format rules."""
+    cid = c.get("id", "<no case id>")
+    for f in ("id", "title", "industry", "text", "questions"):
+        if f not in c:
+            errs.append("%s: case missing %s" % (cid, f))
+    if not str(cid).startswith("C"):
+        errs.append("%s: case id should start with C" % cid)
+    out = []
+    for q in c.get("questions", []):
+        q = dict(q)
+        q.setdefault("track", "P")
+        q.setdefault("scenario", None)
+        q.setdefault("type", "single")
+        qid = q.get("id", "<no id>")
+        if q["type"] != "single":
+            errs.append("%s: case questions must be single" % qid)
+        if len(q.get("options") or []) != 4:
+            errs.append("%s: case questions need exactly 4 options" % qid)
+        if "**" in q.get("stem", ""):
+            errs.append("%s: no bold in case stems" % qid)
+        out.append(q)
+    if not (4 <= len(out) <= 8):
+        errs.append("%s: a case needs 4-8 questions (has %d)" % (cid, len(out)))
+    for s in text_fields(c):
+        if "\u2014" in s:
+            errs.append("%s: contains em-dash" % cid)
+            break
+    return out
+
+
 def check_card(c, errs):
     cid = c.get("id", "<no id>")
     for f in ("id", "task", "front", "back"):
@@ -128,6 +159,9 @@ def main(paths):
         fd = os.path.join(ROOT, "content", "flashcards")
         paths = [os.path.join(qd, f) for f in sorted(os.listdir(qd)) if f.endswith(".json")]
         paths += [os.path.join(fd, f) for f in sorted(os.listdir(fd)) if f.endswith(".json")]
+        cd = os.path.join(ROOT, "content", "cases")
+        if os.path.isdir(cd):
+            paths += [os.path.join(cd, f) for f in sorted(os.listdir(cd)) if f.endswith(".json")]
     errs, warns = [], []
     ids = Counter()
     per_task = Counter()
@@ -138,6 +172,9 @@ def main(paths):
             errs.append("%s: JSON parse error: %s" % (p, ex))
             continue
         is_cards = "flashcards" in p
+        if isinstance(data, dict) and "questions" in data:
+            ids[data.get("id")] += 1
+            data = case_questions(data, errs)
         for item in data:
             ids[item.get("id")] += 1
             per_task[item.get("task")] += 1
