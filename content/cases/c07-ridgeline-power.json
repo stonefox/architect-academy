@@ -137,7 +137,7 @@
    "task": "P4.6",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "The overnight job submits the day's 4,000 inspection reviews as one batch at 10pm, each request with `custom_id` set to the inspection record ID. Planners need every result by 7am. Last week 30 results were missing at 7am, and the log shows the batch ended with some requests marked expired. The planning team suspects the missing ones were the longest inspection records and asks whether `max_tokens` is too low. The job writes results to the planning database in the order they are returned. Which change fixes the missing results?",
+   "stem": "The overnight job submits the day's 4,000 inspection reviews as one batch at 10pm, each request with `custom_id` set to the inspection record ID. Planners need every result by 7am. Last week 30 results were missing at 7am, and the log shows the batch ended with some requests marked expired. The planning team suspects the missing ones were the longest inspection records and asks whether `max_tokens` is too low. The job pairs each result with the inspection record at the same position in its submission list, and two planners have reported reviews that describe the wrong transformer. Which change fixes the missing results?",
    "options": [
     {
      "t": "Poll until the batch ends, then resubmit any expired or errored requests in a new batch, and match all results by `custom_id`.",
@@ -160,7 +160,7 @@
     0
    ],
    "explain": "Batch results come back in any order with a result type per request: succeeded, errored, canceled or expired. Match by custom_id, and resubmit expired and errored requests. Leave time before the deadline for a second pass.",
-   "decider": "Requests expired and results arrive in any order. The max_tokens theory is a reasonable guess, but a request that hits max_tokens comes back as succeeded with a truncated result, not as expired.",
+   "decider": "Requests expired and results arrive in any order. The max_tokens theory is a reasonable guess, but a request that hits max_tokens comes back as succeeded with a truncated result, not as expired, and the wrong-transformer reports come from pairing results by position.",
    "verify": true,
    "source": "Claude docs: Message Batches (Dec 2026)"
   },
@@ -169,7 +169,7 @@
    "task": "P3.3",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "Engineers ask the assistant whether a transformer fault matches a known issue. Manufacturer bulletins are PDFs that refer to models by exact part numbers, such as 'TX-4410-B', and some bulletins supersede earlier ones. Retrieval today uses embeddings only, and in a review of 100 failed answers, 60 retrieved a bulletin for a similar but different part number and 25 retrieved a superseded bulletin. Bulletins carry a status field in the document system. The embedding vendor says its new version handles alphanumeric codes better. Which change addresses most of the failures?",
+   "stem": "Engineers ask the assistant whether a transformer fault matches a known issue. Manufacturer bulletins are PDFs that refer to models by exact part numbers, such as 'TX-4410-B', and some bulletins supersede earlier ones. Retrieval today uses embeddings only, and in a review of 100 failed answers, 60 retrieved a bulletin for a similar but different part number and 25 retrieved a superseded bulletin. Bulletins carry a status field in the document system. The embedding vendor says its new version handles alphanumeric codes better. What should the team change?",
    "options": [
     {
      "t": "Add BM25 keyword search alongside embeddings and merge the results, and filter out bulletins marked superseded before ranking.",
@@ -180,8 +180,8 @@
      "why": "Hybrid search fixes the part numbers, but asking the model to spot supersession is less reliable than filtering on a known field."
     },
     {
-     "t": "Switch to a larger embedding model and filter out bulletins marked superseded before ranking.",
-     "why": "The filter is right, but embeddings, however large, struggle to tell 'TX-4410-B' from 'TX-4410-C'."
+     "t": "Move to the vendor's new embedding version, and filter out bulletins marked superseded before ranking.",
+     "why": "The filter is right, but the vendor's claim is untested here, and embeddings place 'TX-4410-B' and 'TX-4410-C' close together whatever the version."
     },
     {
      "t": "Increase the number of retrieved chunks from 5 to 20, and filter out bulletins marked superseded before ranking.",

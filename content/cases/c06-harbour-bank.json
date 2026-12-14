@@ -24,8 +24,8 @@
      "why": "The drafting key is right, but workspace-scoped keys cannot use the Admin API's organisation-wide reporting."
     },
     {
-     "t": "The dashboard uses a developer API key scoped to the platform workspace, and the drafting service uses an Admin API key so it can create its own keys.",
-     "why": "Both are wrong: a workspace key cannot read org-wide reports, and an Admin key cannot call Claude."
+     "t": "The dashboard sums the `usage` returned to a developer key in each workspace, and the drafting service uses a key scoped to financial crime.",
+     "why": "No Admin key at all is tempting, but per-response usage covers only that key's own calls, not every key across the organisation, and it adds a credential per workspace."
     }
    ],
    "answer": [
@@ -41,7 +41,7 @@
    "task": "P3.4",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "Finance wants an alert within 15 minutes if any workspace's Claude spend in a day runs 50% above its normal rate, because a runaway agent loop last quarter cost $8,000 before anyone noticed. The Usage and Cost Analytics API already feeds the daily dashboard and can group by workspace and API key, which is exactly the breakdown finance wants. Each service logs the response from every request it makes. The financial crime workspace also has a monthly spend limit set. Which approach meets the 15-minute requirement?",
+   "stem": "Finance wants an alert within 15 minutes if any workspace's Claude spend in a day runs 50% above its normal rate, because a runaway agent loop last quarter cost $8,000 before anyone noticed. The Usage and Cost Analytics API already feeds the daily dashboard and can group by workspace and API key, which is exactly the breakdown finance wants. Each service logs the response from every request it makes. The financial crime workspace also has a monthly spend limit set. Which approach should the platform team build?",
    "options": [
     {
      "t": "Poll the Usage and Cost Analytics API every five minutes and alert on the latest figures for each workspace.",
@@ -77,26 +77,26 @@
    "options": [
     {
      "t": "An autonomous agent with tools for the case system that decides which evidence to gather for each alert.",
-     "why": "Flexible, but the steps would vary by alert, which conflicts with the requirement that processing is reproducible and follows policy."
+     "why": "Flexible, but the steps would vary by alert, which conflicts with the requirement that processing follows policy and is reproducible."
     },
     {
-     "t": "A fixed workflow in code that calls Claude for the typology checks and the disposition reasons, with document requests handed to investigators.",
-     "why": "Wins. Code enforces the policy steps and reproducibility, Claude does the judgement within each step, and long waits sit with people."
+     "t": "Code runs the policy steps in order, calls Claude for typology checks and reasons, and sends document requests to investigators.",
+     "why": "Wins. Code enforces the steps and their order, Claude does the judgement within each step, and the days-long waits sit with people."
     },
     {
-     "t": "A fixed workflow in code that calls Claude for the typology checks, with Claude also sending document requests to customers directly.",
-     "why": "The workflow is right, but sending requests to customers is an investigator's decision with tipping-off risk under AML rules."
+     "t": "Code runs the policy steps in order and calls Claude for each step, keeping each run open until any requested documents arrive.",
+     "why": "The steps are right, but about 360 alerts a day would hold runs open for days, and requesting documents is the investigator's call."
     },
     {
-     "t": "An autonomous agent whose system prompt lists the policy steps in order and tells it to always follow them.",
-     "why": "A prompt makes the steps likely, not guaranteed, which falls short of the reproducibility requirement."
+     "t": "An autonomous agent whose prompt lists the policy steps in order, with every tool call logged so each alert can be audited.",
+     "why": "Logging makes the run auditable after the fact, but a prompt makes the steps likely, not guaranteed, so runs are not reproducible."
     }
    ],
    "answer": [
     1
    ],
    "explain": "Use a workflow when the steps are known and must be enforced, and use the model for judgement inside the steps. Reserve agentic patterns for work where the path genuinely cannot be fixed in advance.",
-   "decider": "Policy-fixed steps that must be reproducible. The demo shows agents can find things, but triage must follow the fixed procedure in the same way on every alert.",
+   "decider": "Policy-fixed steps that must be reproducible. The demo shows agents can find things, and logging makes an agent auditable, but only code guarantees the same steps on every alert.",
    "verify": false,
    "source": "P guide P1.3"
   },
@@ -108,27 +108,27 @@
    "stem": "The SAR drafting service is a single Python service that calls the case management REST API to read case evidence. The platform team already runs an MCP server framework that other teams use, and offers to host this integration on it. No other team or client needs case evidence through Claude, and the API's schema is stable and versioned. Investigators expect a draft within 30 seconds. Security wants the drafting service to read case evidence and never write to the case system. How should the service connect to the case API?",
    "options": [
     {
-     "t": "Build an MCP server over the case API with read and write tools, so other teams can reuse it later.",
-     "why": "Nobody else will reuse it, and adding write tools gives the service a capability security explicitly does not want."
+     "t": "Host read-only tools on the platform team's MCP framework, backed by a read-only service credential for the case API.",
+     "why": "Read-only is enforced, but an MCP server adds a component to run and a hop on every call when one client uses one stable API and nobody will reuse it."
     },
     {
      "t": "Define read-only tools in the drafting service's requests that call the case API directly, using a read-only service credential.",
-     "why": "Wins. One client, a stable API, no reuse, so direct tool definitions are proportionate, and read-only is enforced by both tool surface and credential."
+     "why": "Wins. One client, a stable API and no reuse make direct tool definitions proportionate, and read-only holds at both the tool surface and the credential."
     },
     {
      "t": "Define read and write tools in the drafting service's requests that call the case API directly, and instruct Claude never to write.",
      "why": "The connection style is right, but write tools plus a prompt instruction is not how you enforce read-only."
     },
     {
-     "t": "Give Claude a shell tool with `curl` access to the case API so it can query any endpoint it needs.",
-     "why": "A shell reaches far beyond one API, puts credentials in commands the model writes, and gives no tool-level control."
+     "t": "Define read-only tools in the drafting service's requests that call the case API directly, using the existing read-write credential.",
+     "why": "The tool surface is right, but a read-write credential leaves writes one bug or injected argument away."
     }
    ],
    "answer": [
     1
    ],
-   "explain": "For one client and one stable API, define tools directly. Enforce least privilege at the tool surface and the credential, rather than with instructions.",
-   "decider": "One client, read-only, enforced. The existing MCP framework makes a server cheap to add, but nobody needs the reuse, and it offers write tools as well.",
+   "explain": "For one client and one stable API, define tools directly; an MCP server earns its place when several clients reuse it. Enforce least privilege at both the tool surface and the credential, rather than with instructions.",
+   "decider": "One client, read-only at two layers. The existing MCP framework makes a server cheap to add, but nobody needs the reuse, and removing write tools without narrowing the credential leaves the write path open.",
    "verify": false,
    "source": "P guide P3.6 + P3.1"
   },
@@ -137,15 +137,15 @@
    "task": "P1.2",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "The proposed SAR design has Claude gather evidence through case system tools, draft the narrative, and save the draft for an investigator to edit and file. The case API allows 20 requests per second shared across the bank. A typical investigation makes 40 to 60 tool calls, and at month-end about 200 drafts are started within the same few minutes. Draft generation takes about 25 seconds of model time, and an investigator has asked whether a faster model would help at month-end. The bank is on a usage tier that comfortably covers the expected Claude token volume. What is most likely to fail first at month-end?",
+   "stem": "The proposed SAR design has Claude gather evidence through case system tools, draft the narrative, and save the draft for an investigator to edit and file. A typical investigation makes 40 to 60 tool calls, and at month-end about 200 drafts are started within the same five minutes. The bank's Claude limit for the model in use is 4,000 requests per minute. The case API allows 20 requests per second, shared with every other system in the bank that calls it. Draft generation takes about 25 seconds of model time, and an investigator has asked whether a faster model would help at month-end. What is most likely to fail first at month-end?",
    "options": [
     {
-     "t": "The Claude rate limits, as concurrent drafts exceed the bank's input tokens per minute.",
-     "why": "The scenario says the usage tier comfortably covers the token volume, so the model side is not the binding constraint."
+     "t": "The Claude request limit, since every tool call in every concurrent draft is followed by another model request.",
+     "why": "About 10,000 model requests over five minutes is roughly 2,000 a minute, half of the 4,000 limit."
     },
     {
      "t": "The case API's shared request limit, as tool calls from concurrent drafts queue behind it.",
-     "why": "Wins. 200 drafts times 50 calls is about 10,000 calls in the busy period, bursty and shared with the rest of the bank."
+     "why": "Wins. About 10,000 calls in five minutes is over 30 a second, above the 20 a second the whole bank shares."
     },
     {
      "t": "Model latency, as generation time per draft exceeds investigators' patience at month-end.",
@@ -153,14 +153,14 @@
     },
     {
      "t": "The case API's response time, as the drafting service times out waiting and retries each tool call.",
-     "why": "Right component, wrong mechanism. The problem is call volume against a shared limit, not timeouts waiting on Claude."
+     "why": "Right component, wrong mechanism. Nothing suggests the API is slow; the problem is call volume above its shared limit."
     }
    ],
    "answer": [
     1
    ],
-   "explain": "To find what fails first, multiply load through each dependency and compare it with that dependency's limit. Shared internal APIs called many times per task are often the bottleneck, not the model.",
-   "decider": "Calls per task multiplied by concurrent tasks, against a shared limit. A faster model would shorten each draft but would not reduce the calls hitting the case API.",
+   "explain": "To find what fails first, multiply load through each dependency and compare it with that dependency's limit. Here both the model and the case API see about 10,000 requests, but only the case API's limit is below that rate. Shared internal APIs called many times per task are often the bottleneck, not the model.",
+   "decider": "Calls per task multiplied by concurrent tasks, against each limit. Claude sees the same 10,000 requests but has twice the headroom, and a faster model would not reduce the calls hitting the case API.",
    "verify": false,
    "source": "P guide P1.2"
   },
@@ -169,22 +169,22 @@
    "task": "P5.3",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "Model risk management asks the team to rank the risks of the SAR drafting assistant, and its template lists model bias as the first category to assess. Investigators edit and file every SAR themselves. The assistant can read case evidence but not send anything to customers. Drafts sometimes describe transactions with slightly wrong amounts, which investigators usually catch. A tipping-off offence occurs if a customer learns they are the subject of a SAR, and the draft is stored in the case system, which customer service staff can also read. Which risk should rank highest?",
+   "stem": "Model risk management asks the team to rank the risks of the SAR drafting assistant, and its template lists model bias as the first category to assess. Investigators edit and file every SAR themselves. The assistant can read case evidence but not send anything to customers. Drafts sometimes describe transactions with slightly wrong amounts, which investigators usually catch. Drafts are saved in the case system, which customer service staff open to answer customer calls. Under AML rules, letting a customer know they are the subject of a SAR is a criminal offence. Which risk should rank highest?",
    "options": [
     {
-     "t": "Wrong transaction amounts in drafts, because they are frequent and an investigator could miss one.",
+     "t": "Wrong transaction amounts in drafts, since they occur often and an investigator could miss one.",
      "why": "Frequent but caught by the review step, and the consequence is a correction to a filing, not a legal offence."
     },
     {
-     "t": "Drafts stored where customer service staff can read them, because exposure could lead to a tipping-off offence.",
-     "why": "Wins. The impact is severe and legal, nothing in the current design prevents it, and a control is straightforward."
+     "t": "Customer service access to saved drafts, since staff who talk to customers could reveal what a draft says.",
+     "why": "Wins. Tipping off is a criminal offence, nothing in the current design prevents it, and restricting access is straightforward."
     },
     {
-     "t": "Model bias in which alerts get drafted first, because it could affect some customer groups more than others.",
+     "t": "Model bias in which alerts get drafted first, since some customer groups could be affected more than others.",
      "why": "Worth assessing, but investigators file every SAR, and nothing in the scenario suggests this is happening."
     },
     {
-     "t": "Drafts stored where customer service staff can read them, because staff might edit the draft before the investigator files it.",
+     "t": "Customer service access to saved drafts, since staff could change a draft before the investigator files it.",
      "why": "Right exposure, wrong harm. The serious consequence is the customer learning about the SAR, not an edit."
     }
    ],

@@ -41,30 +41,30 @@
    "task": "P2.4",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "For a long stay the full chart is about 300,000 tokens, most of it repetitive nursing flowsheets and vital-sign entries, and the model in use has a 1M-token context window. In testing, drafts built from the full chart sometimes miss medication changes made on the last day, which appear in a single short note near the end. Drafts must be ready when the physician opens the discharge workflow, about 10 minutes after the order. Cost per draft is a secondary concern. The medication administration record, the final progress notes and the discharge order are always relevant. What should the drafting request contain?",
+   "stem": "For a long stay the full chart is about 300,000 tokens, most of it repetitive nursing flowsheets and vital-sign entries, and the model in use has a 1M-token context window. In testing, drafts built from the full chart sometimes miss medication changes made on the last day, which appear in a single short note near the end. The medication administration record for a long stay runs to about 20,000 tokens. A developer proposes having a cheaper model condense the whole chart first, so that every drafting request is small. Drafts must be ready when the physician opens the discharge workflow, about 10 minutes after the order. Cost per draft is a secondary concern. What should the drafting request contain?",
    "options": [
     {
-     "t": "The full 300,000-token chart in date order, since a model with a large context window can find the last-day changes itself.",
+     "t": "The full 300,000-token chart in date order, since a model with a 1M-token window can find the last-day changes itself.",
      "why": "Fitting in the window is not the same as being used well. The key note is buried among flowsheets, which is the failure already seen."
     },
     {
-     "t": "The full chart in date order, with the medication record and final progress notes repeated at the end.",
-     "why": "Repeating the key sections helps attention, but it keeps all the noise and raises the cost of every draft."
+     "t": "The full chart in date order, with the notes from the final day of the stay repeated at the end of the request.",
+     "why": "This helps the last-day note, but changes made earlier in the stay remain buried among the flowsheets, and the summary must list those too."
     },
     {
-     "t": "The medication record, final progress notes and discharge order in full, with earlier notes condensed to key events.",
-     "why": "Wins. The context carries what the summary needs, the last-day changes are prominent, and the noise is gone."
+     "t": "The medication record and physician notes in full, with flowsheets and vitals cut to abnormal values and key events.",
+     "why": "Wins. Everything the medications section depends on is present word for word, and the bulk that buried the last-day note is gone."
     },
     {
-     "t": "Only the discharge order and the final progress note, so the context is small and fast to process.",
-     "why": "Small and fast, but without the medication record the medication changes the summary must list are missing."
+     "t": "A condensed version of the whole chart, including the medication record, produced by a cheaper model before drafting.",
+     "why": "Short and cheap, but a lossy summary of the medication record can drop the very stop or dose change the draft must list. At 20,000 tokens it can go in whole."
     }
    ],
    "answer": [
     2
    ],
-   "explain": "Compose context for the task. Include the sources the output depends on in full, condense background, and remove repetitive noise. A larger window does not guarantee attention to a short, critical passage.",
-   "decider": "What the summary depends on, without the noise. The 1M window means the whole chart fits, but fitting is not the same as attending to a short note buried at the end.",
+   "explain": "Compose context for the task. Include the sources the output depends on in full, condense background, and remove repetitive noise. A larger window does not guarantee attention to a short, critical passage, and condensing a source the output depends on loses the detail you need.",
+   "decider": "Keep what the summary depends on verbatim and cut the noise. The 1M window means the whole chart fits, but fitting is not attending; condensing everything with a cheaper model cuts the noise but also the medication detail.",
    "verify": false,
    "source": "P guide P2.4"
   },
@@ -85,7 +85,7 @@
     },
     {
      "t": "Paediatric and dialysis stays only, since adults are already well covered at 400 cases.",
-     "why": "Close, but it leaves two hospitals with different documentation practices unrepresented."
+     "why": "Close, but it leaves two of the network's four hospitals untested before a launch that covers all of them."
     },
     {
      "t": "60 stays sampled at random across the network, so the eval reflects real case mix.",
@@ -105,19 +105,19 @@
    "task": "P2.2",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "Physicians complain that drafts sometimes leave out medications that were stopped during the stay. The system prompt asks for a summary 'under 250 words, concise and readable' and later says to 'list every medication change'. A long stay can have 30 medication changes. The EHR template has a separate medication reconciliation section, and drafts are otherwise rated well for readability. A colleague suggests a more capable model would handle the competing instructions better. What is the best revision?",
+   "stem": "Physicians complain that drafts sometimes leave out medications that were stopped during the stay. The system prompt asks for a summary 'under 250 words, concise and readable' and later says to 'list every medication change'. A long stay can have 30 medication changes, and physicians check them against the medication record before signing. Drafts are otherwise rated well for readability, and physicians read the narrative first. A colleague suggests a more capable model would handle the competing instructions better. What is the best revision?",
    "options": [
     {
-     "t": "Keep 250 words for the narrative, and give the medication reconciliation section a complete list of starts, stops and dose changes.",
-     "why": "Wins. It resolves the conflict by giving each instruction its own section, matching the EHR template."
+     "t": "Keep 250 words for the narrative only, and add a separate list of all starts, stops and dose changes outside the limit.",
+     "why": "Wins. Each instruction gets its own place, so the narrative stays readable and the list can be complete however many changes there are."
     },
     {
-     "t": "Keep the 250-word limit and move 'list every medication change' to the very top of the prompt so that it takes priority over length.",
+     "t": "Keep the 250-word limit and move 'list every medication change' to the very top of the prompt so that it takes priority.",
      "why": "Reordering does not remove the conflict. Thirty changes cannot fit in 250 words with the rest of the summary."
     },
     {
-     "t": "Raise the limit to 600 words and add 'be thorough about medications' to the existing instructions, keeping the rest unchanged.",
-     "why": "More room helps, but the conflict stays, and a vague instruction does not say that stopped medications count."
+     "t": "Raise the limit to 600 words so that all 30 changes fit alongside the narrative, and leave the other instructions unchanged.",
+     "why": "More room helps this stay, but the list and the narrative still share one budget, and a longer summary loses the readability physicians rate well."
     },
     {
      "t": "Switch to a more capable model that handles competing instructions better, and keep the prompt exactly as it is.",
@@ -149,7 +149,7 @@
     },
     {
      "t": "The assistant pre-codes only routine single-condition stays, and coders code complex stays from scratch as today.",
-     "why": "This helps, but it ignores useful pre-coding on complex stays, where coders spend most of their time."
+     "why": "This helps, but complex stays are 45% of volume and still match the coders about 88% of the time, so pre-coding them would save coder time too."
     },
     {
      "t": "The assistant codes routine single-condition stays and submits them automatically, and coders handle complex stays.",
@@ -172,19 +172,19 @@
    "stem": "After launch, informatics wants to know quickly if drafting quality or reliability degrades. Logging full prompts and responses would put PHI into the logging platform, which is not approved for it, although a PHI-redaction add-on for the platform is in procurement and expected next quarter. Last week a model update was followed by a run of drafts that were cut off before the follow-up section, which nobody noticed for two days. Physicians can rate drafts with a thumbs up or down in the EHR, and about 20% do. What should the team monitor?",
    "options": [
     {
-     "t": "Log `stop_reason`, token usage, latency and the physician rating per response, with no prompt or response text, and alert on rate shifts.",
+     "t": "Log `stop_reason`, token usage, latency and the physician rating per response, and alert when any of their rates shift.",
      "why": "Wins. A rise in max_tokens stop reasons would have caught last week's truncation within hours, and none of these fields carry PHI."
     },
     {
-     "t": "Log each response's `stop_reason`, token usage, latency and the full response text, and alert on shifts in each of their rates over time.",
-     "why": "The metrics are right, but the response text is PHI and the logging platform is not approved for it."
+     "t": "Log the same fields plus the full response text so reviewers can see what went wrong, and alert when their rates shift.",
+     "why": "The metrics are right, but the response text is PHI and the logging platform is not approved for it today."
     },
     {
-     "t": "Log only the physician rating and latency for each draft, and review weekly the drafts that physicians rated down.",
-     "why": "Ratings are slow and sparse, and without stop_reason a run of truncated drafts could still go unnoticed for days."
+     "t": "Wait for the redaction add-on and then log full prompts and responses, reviewing drafts physicians rate down until then.",
+     "why": "Ratings are slow and sparse, and for a quarter a run of truncated drafts could again go unnoticed for days."
     },
     {
-     "t": "Log only the error responses returned by the API, and alert whenever the error rate rises above 1% of all requests over an hour.",
+     "t": "Log only the error responses returned by the API, and alert whenever the error rate rises above 1% of requests in an hour.",
      "why": "Truncated drafts are successful responses with stop_reason max_tokens, so error monitoring would not see them."
     }
    ],
