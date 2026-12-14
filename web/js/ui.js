@@ -553,7 +553,7 @@
     const prevId = s.asked.length ? s.asked[s.asked.length - (cur.done ? 2 : 1)] : null;
     const newCase = !!q.case && (!prevId || !I.Q[prevId] || I.Q[prevId].case !== q.case);
     const caseNo = s.cases && q.case ? ` · case ${s.cases.indexOf(q.case) + 1} of ${s.cases.length}` : '';
-    const inner = `<div id="qmetaWrap">${s.mode === 'cases' && !cur.done ? '' : qMeta(q, firstOfScen)}</div>
+    const inner = `<div id="qmetaWrap">${cur.done ? qMeta(q, firstOfScen) : ''}</div>
       <div id="qbody">${questionBody(q, cur, cur.done)}</div>
       ${ask ? `<div class="conf" id="conf"><span>How sure?</span>${['guess', 'unsure', 'sure'].map(c => `<button data-cf="${c}" class="${cur.cf === c ? 'sel' : ''}">${c}</button>`).join('')}</div>` : ''}
       <div id="fb">${cur.done ? feedbackHtml(q, cur.g) : ''}</div>
