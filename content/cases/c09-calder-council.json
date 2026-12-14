@@ -84,7 +84,7 @@
      "why": "Cheap and fast, but detailed zoning reasoning is where a smaller model is most likely to get answers wrong."
     },
     {
-     "t": "Classify each question with Claude Haiku 5.5, answer simple ones with Haiku and send permit questions to a more capable model.",
+     "t": "Classify each question with Claude Haiku 5.5, answer simple ones with Haiku, and send permit questions to a stronger model.",
      "why": "Wins. Cost and latency stay low on the bulk, and capability is spent where the answer matters."
     },
     {
@@ -176,7 +176,7 @@
      "why": "Changing the prompt before finding the cause risks fixing the wrong thing, and nothing shows whether it worked."
     },
     {
-     "t": "Pull failed checks from the logs, compare the event permit list with current requirements, and add the cases to the eval set.",
+     "t": "Pull failed checks from the logs, compare the event permit list with current rules, and add the cases to the eval set.",
      "why": "Wins. The logs and the timing point to stale requirements, so verify the cause and turn the failures into regression tests."
     },
     {
