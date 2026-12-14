@@ -9,7 +9,7 @@
    "task": "P3.8",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "The Consumer workspace has a monthly spend limit of $40,000, and the organisation's own spend limit of $150,000 sits below the Scale tier's $200,000 cap. When Consumer's budget runs out, the dispute assistant must drop agents straight into the scripted dispute flows and page the Consumer finance lead, because agents cannot leave a customer waiting on the line. When requests are only being throttled, the gateway should back off and retry. During last month's handset launch, the gateway logged bursts of 429 responses carrying a `retry-after` header and the error code `ramp_limit_exceeded`, although traffic was under the workspace's rate limits. The Consumer finance lead would prefer the spend limit simply be raised for launches. A developer has proposed keying the fallback on `enforced_spend_limit_reached`, which he found in the error reference. Which error handling should the gateway use?",
+   "stem": "The Consumer workspace has a monthly spend limit of $40,000, and the organisation's own spend limit of $150,000 sits below the Scale tier's $200,000 cap. When Consumer's budget runs out, the dispute assistant must drop agents straight into the scripted dispute flows and page the Consumer finance lead, because agents cannot leave a customer waiting on the line. When requests are only being throttled, the gateway should back off and retry. During last month's handset launch, the gateway logged bursts of 429 responses carrying a `retry-after` header and the error code `ramp_limit_exceeded`, although traffic was under the workspace's rate limits. The Consumer finance lead would prefer the spend limit simply be raised for launches. A developer has proposed keying the fallback on `enforced_spend_limit_reached`, which they found in the error reference. Which error handling should the gateway use?",
    "options": [
     {
      "t": "Back off and retry on every 429, and switch to the scripted flows on a 400 `invalid_request_error` saying the specified API usage limits were reached.",
@@ -103,7 +103,7 @@
    "options": [
     {
      "t": "A personal key that the Wholesale lead creates herself, scoped to the Wholesale workspace.",
-     "why": "It stays inside Wholesale, but it acts as her, so reports attribute the traffic to a person, and it stops working when she leaves the organisation."
+     "why": "It stays inside Wholesale, but it acts as them, so reports attribute the traffic to a person, and it stops working when they leave the organisation."
     },
     {
      "t": "A legacy workspace key that the Wholesale lead creates herself in the Wholesale workspace.",
@@ -189,7 +189,7 @@
    "task": "P1.5",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "The NOC director wants each of the 120 or so engineers using Claude Code held to $250 a month, so that one engineer's runaway session cannot use up the team's budget. Engineers sign in to Claude Code with their Console accounts, and Claude Code mints a separate API key for each of them. She also wants a report each morning showing, for each engineer, the previous day's pull requests and commits created through Claude Code, lines of code added, and estimated cost. Group finance already runs a cost dashboard on the Usage and Cost Analytics API and would like the report built there. The CFO's organisation spend limit of $150,000 is far above what the engineers spend. Which approach should Group Digital take?",
+   "stem": "The NOC director wants each of the 120 or so engineers using Claude Code held to $250 a month, so that one engineer's runaway session cannot use up the team's budget. Engineers sign in to Claude Code with their Console accounts, and Claude Code mints a separate API key for each of them. The director also wants a report each morning showing, for each engineer, the previous day's pull requests and commits created through Claude Code, lines of code added, and estimated cost. Group finance already runs a cost dashboard on the Usage and Cost Analytics API and would like the report built there. The CFO's organisation spend limit of $150,000 is far above what the engineers spend. Which approach should Group Digital take?",
    "options": [
     {
      "t": "A $250 monthly spend limit on each engineer's Claude Code API key, with the report from the Claude Code Analytics API.",
