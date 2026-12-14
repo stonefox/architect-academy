@@ -1,0 +1,232 @@
+{
+ "id": "C19",
+ "title": "Halden & Roe",
+ "industry": "Confectionery manufacturing",
+ "text": "Halden & Roe is a chocolate and confectionery maker with factories in York and Antwerp and a US brand, Keystone Candy, acquired last year in Pennsylvania. Its cocoa sourcing desk buys beans from West African and Latin American suppliers and hedges cocoa and sugar on the futures exchanges. Its quality team in Antwerp releases each production batch against tempering, moisture and allergen checks, and audits ingredient suppliers.\n\nHalden & Roe's IT grew through acquisitions, so each division sits on a different cloud. The cocoa sourcing desk runs on AWS, where the company has an enterprise commitment that finance wants drawn down, and its first agents called Claude through Amazon Bedrock. The Antwerp plant runs on Google Cloud and wants Claude charges on its Google Cloud bill. Finance shared services, which also keeps Keystone Candy's books, runs on Azure, where every login goes through Microsoft Entra ID.\n\nThe digital team is now choosing where each Claude workload should run: a position-workbook agent and a market commentary feed for the desk, a batch-release assistant for the Antwerp quality team, an invoice reconciliation assistant for finance, and assistants for the new product development and consumer care teams. The Antwerp works council, Keystone Candy's contracts and the company's internal audit team each add their own requirements about where data is processed and what is logged.",
+ "questions": [
+  {
+   "id": "P5.5-C191",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The Antwerp quality team is building a batch-release assistant that reads batch records and supplier audit reports and answers with citations to the record text. The plant's works council agreement requires that inference on these records runs inside the European Union. The team wants Claude Opus 5.5, which beat Sonnet in its evaluation of release decisions. Its engineering lead would prefer the Anthropic-managed Google Cloud offering, because features arrive there on the Claude API schedule. The plant wants the charges on its Google Cloud bill. Finance has already accepted a price premium of around 10% for residency. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "Claude Models on Google Cloud (Anthropic managed), with the client location set to europe-west4 and the model claude-opus-5-5.",
+     "why": "The location for the Anthropic-managed offering should stay global, and the docs say it is separate from where inference runs, so this does not keep inference in the EU. The engineering lead's preference does not create an EU option there."
+    },
+    {
+     "t": "Claude Models on Google Cloud (Anthropic managed), with inference_geo set to \"eu\" on each request and the model claude-opus-5-5.",
+     "why": "inference_geo accepts only \"global\" and \"us\", so there is no EU value to set. The Anthropic-managed offering can pin US inference, not EU inference."
+    },
+    {
+     "t": "Claude Models on Google Cloud (Google managed), calling the eu multi-region endpoint with the model claude-opus-5-5.",
+     "why": "Wins. On the Google-managed offering the endpoint decides where inference runs, and the eu multi-region endpoint keeps requests in EU regions while still serving the newest models. It costs 10% more than global, which finance accepted, it supports citations, and Google Cloud bills it."
+    },
+    {
+     "t": "Claude Models on Google Cloud (Google managed), calling the europe-west4 regional endpoint with the model claude-opus-5-5.",
+     "why": "Regional endpoints serve only Claude Sonnet 4.6 and earlier models, so Opus 5.5 is not available on a single-region endpoint. The multi-region endpoint is the EU option for newer models."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Only the Google-managed offering has EU routing on Google Cloud. Its regional endpoints stop at Sonnet 4.6, so for Opus 5.5 the eu multi-region endpoint is the EU option. The Anthropic-managed offering's inference_geo has only global and us.",
+   "decider": "EU inference with Opus 5.5. inference_geo has no EU value, and the Anthropic-managed location does not control where inference runs, so the engineering lead's preference cannot be met. Google-managed regional endpoints serve Sonnet 4.6 and earlier only, which leaves the eu multi-region endpoint. Citations and Google Cloud billing work on both offerings, so they don't separate the options.",
+   "verify": false,
+   "source": "Claude docs: Google Cloud (Anthropic managed), Google Cloud (Google managed), Data residency (Dec 2026)"
+  },
+  {
+   "id": "P1.6-C192",
+   "task": "P1.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The cocoa sourcing desk wants an agent that turns each day's trade confirmations into a position workbook for traders, produced as an Excel file with the pre-built xlsx Agent Skill running in code execution. Overnight, the desk also re-prices about 40,000 historical bean contracts and wants the 50% batch discount for that job. Finance wants Claude spend to draw down the company's AWS commitment and to be invoiced by AWS rather than by a new vendor. The CISO wants callers to authenticate with IAM roles, not long-lived keys. A desk analyst points out that Bedrock suits organisations that need FedRAMP High, but the desk does no government work. Which platform should the desk use?",
+   "options": [
+    {
+     "t": "The Claude API directly, with workspace-scoped Developer API keys and the Message Batches API for the overnight re-pricing job.",
+     "why": "It has the Skill, code execution and batches, but Anthropic invoices it, so it does not draw down the AWS commitment, and it relies on API keys rather than IAM roles."
+    },
+    {
+     "t": "Claude in Amazon Bedrock through bedrock-mantle, with IAM assumed roles and the xlsx Skill running inside code execution.",
+     "why": "Bedrock bills through AWS and uses IAM, but bedrock-mantle supports neither code execution, Agent Skills nor the Message Batches API. The FedRAMP High point does not apply to the desk."
+    },
+    {
+     "t": "Claude Models on Google Cloud (Anthropic managed), with a service account and the Message Batches API for the overnight job.",
+     "why": "It has Skills, code execution and batches, but it bills through Google Cloud Marketplace, so it does nothing for the AWS commitment."
+    },
+    {
+     "t": "Claude Platform on AWS, signing every request with SigV4 under IAM roles and submitting the overnight job as a message batch.",
+     "why": "Wins. Anthropic operates it with Claude API parity, including Agent Skills, code execution and batches. It accepts SigV4 under IAM, and AWS Marketplace bills it, which counts towards the AWS commitment."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Claude Platform on AWS is the AWS-billed surface with Claude API features. Bedrock is AWS-billed but lacks Skills, code execution and batches, and the other two surfaces have the features but the wrong invoice.",
+   "decider": "AWS billing plus Skills, code execution and batches. Only Claude Platform on AWS has all of these. Bedrock fails on features, and the Claude API and Google Cloud fail on billing. IAM authentication rules out only the API-key option, and FedRAMP High is irrelevant because the desk does no government work.",
+   "verify": false,
+   "source": "Claude docs: Claude Platform on AWS, Claude in Amazon Bedrock, pricing (Dec 2026)"
+  },
+  {
+   "id": "P3.4-C193",
+   "task": "P3.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The desk's agents now run on Claude Platform on AWS. Internal audit requires an AWS CloudTrail record of every Messages API call the agents make, and of every workspace that is created or archived. The company already runs an organisation trail in every account with the default settings. Finance has warned that each extra CloudTrail charge must be justified to the audit committee. The platform team points out that the Claude Console has a Logs page showing the time, model, workspace and token counts of each request. Audit accepts records that leave out prompts and responses. What must the platform team do?",
+   "options": [
+    {
+     "t": "Nothing extra, since the default trail already captures both the Messages API calls and the workspace changes as management events.",
+     "why": "Only the workspace changes are management events. Inference calls are data events, which a default trail does not log."
+    },
+    {
+     "t": "Turn on data event logging, at extra cost, for the Messages API calls; the default trail already captures the workspace changes.",
+     "why": "Wins. Workspace operations are management events and are logged by default. Inference operations are data events, which need explicit data event logging and cost extra, so the charge is justified by the audit requirement."
+    },
+    {
+     "t": "Turn on data event logging, at extra cost, for the workspace changes; the default trail already captures the Messages API calls.",
+     "why": "This is the wrong way round: workspace operations are management events, and inference operations are the data events."
+    },
+    {
+     "t": "Export the Console Logs page on a schedule, since neither the Messages API calls nor the workspace changes reach CloudTrail.",
+     "why": "Requests through the AWS gateway do reach CloudTrail. The Console Logs page reaches Anthropic directly, bypasses the gateway, and is not a CloudTrail record."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "On Claude Platform on AWS, CloudTrail logs requests through the AWS gateway. Workspace operations are management events and are logged by default. Inference, batch, file and similar operations are data events, which you must turn on and which cost extra.",
+   "decider": "Inference calls are CloudTrail data events, and workspace operations are management events. The cost warning doesn't remove the need, because audit requires the records. The Console Logs page is real but isn't CloudTrail, and the note about prompts changes nothing.",
+   "verify": false,
+   "source": "Claude docs: Claude Platform on AWS, Monitoring and logging (Dec 2026)"
+  },
+  {
+   "id": "P1.6-C194",
+   "task": "P1.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Finance shared services wants an assistant on Microsoft Foundry that reconciles supplier invoices for Keystone Candy. Keystone's customer contracts require that inference on its invoices stays in the United States. Every call must authenticate with Microsoft Entra ID, and the finance director wants the cost on the company's Azure bill. The developers planned to upload each invoice PDF once with the Files API and let code execution total the line items, which they say would save sending the PDFs again with every request. The team has chosen Claude Opus 5.5. A colleague notes that Opus 5.5 is offered under both Foundry hosting options. Which deployment should the team create?",
+   "options": [
+    {
+     "t": "Opus 5.5 hosted on Azure as a US Data Zone Standard deployment, called with Entra ID tokens, with each invoice sent inline.",
+     "why": "Wins. US Data Zone keeps inference in the United States and exists only for deployments hosted on Azure. Those deployments reject the Files API and code execution, so the invoices go inline. Files content is billed as input tokens on every use anyway, so the saving was smaller than the developers thought."
+    },
+    {
+     "t": "Opus 5.5 hosted on Azure as a US Data Zone Standard deployment, called with Entra ID tokens, with invoices uploaded through the Files API.",
+     "why": "The residency choice is right, but deployments hosted on Azure return a 400 for the Files API and for code execution."
+    },
+    {
+     "t": "Opus 5.5 hosted on Anthropic as a US Data Zone Standard deployment, called with Entra ID tokens, with invoices uploaded through the Files API.",
+     "why": "Hosting on Anthropic supports the Files API, but it offers only Global Standard deployments, so it cannot keep inference in the United States."
+    },
+    {
+     "t": "Opus 5.5 hosted on Anthropic as a Global Standard deployment, setting inference_geo to \"us\", with invoices uploaded through the Files API.",
+     "why": "inference_geo does not apply on Foundry. Residency there comes from the deployment type, and a Global Standard deployment may run inference outside the US."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "On Foundry, US-only inference needs a US Data Zone Standard deployment, which is offered only when hosted on Azure. Hosting on Azure rules out the Files API and code execution.",
+   "decider": "US-only inference on Foundry. That needs US Data Zone Standard, which is offered only when hosted on Azure, and Azure-hosted deployments reject the Files API and code execution. Entra ID and Azure billing work under both hosting options, and Opus 5.5 being offered under both doesn't help the Files plan.",
+   "verify": false,
+   "source": "Claude docs: Claude in Microsoft Foundry, Data residency, pricing (Dec 2026)"
+  },
+  {
+   "id": "P4.6-C195",
+   "task": "P4.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The desk publishes a market commentary every 15 minutes while the futures exchange is open, and Claude Opus 5.5 drafts it too slowly. The desk wants fast mode on Opus 5.5 and has accepted the premium price. Procurement will approve it only if the charges arrive through one of the company's existing cloud marketplace accounts on AWS, Google Cloud or Azure, not through a new Anthropic invoice. The desk lead would rather keep the job on Claude Platform on AWS, next to the desk's other agents. The Antwerp plant's Google Cloud project already has an Anthropic-managed organisation, and the desk can be granted access to it. The commentary job needs no batches or file uploads. Where should the commentary run?",
+   "options": [
+    {
+     "t": "Claude Platform on AWS, next to the desk's other agents, sending each Opus 5.5 request with speed set to \"fast\".",
+     "why": "Fast mode is listed as not available on Claude Platform on AWS, so the desk lead's preference can't be met."
+    },
+    {
+     "t": "Microsoft Foundry, through an Opus 5.5 deployment hosted on Anthropic, with speed set to \"fast\" on each request.",
+     "why": "On Foundry, fast mode for Opus 5.5 is offered only when hosted on Azure, as a separate -fast model deployment called without speed."
+    },
+    {
+     "t": "Claude Models on Google Cloud (Anthropic managed), sending each Opus 5.5 commentary request with speed set to \"fast\".",
+     "why": "Wins. Fast mode on Opus 5.5 is available there with speed set to \"fast\" and no beta header, and Google Cloud Marketplace bills it, which procurement accepts."
+    },
+    {
+     "t": "The Claude API directly, using a Developer API key and sending each Opus 5.5 request with speed set to \"fast\".",
+     "why": "Fast mode works here, but Anthropic would invoice it, which procurement has ruled out."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Fast mode on Opus 5.5 is available on the Claude API, on Google Cloud (Anthropic managed), and on Foundry only as an Azure-hosted -fast deployment. It is not available on Claude Platform on AWS.",
+   "decider": "Fast mode for Opus 5.5 plus marketplace billing. Claude Platform on AWS doesn't offer fast mode. The Claude API offers it but bills directly. On Foundry it needs an Azure-hosted -fast deployment, not a deployment hosted on Anthropic. Of the options, that leaves the Anthropic-managed Google Cloud organisation. The desk lead's preference and the lack of batches don't change the answer.",
+   "verify": false,
+   "source": "Claude docs: Fast mode, Claude Platform on AWS (Dec 2026)"
+  },
+  {
+   "id": "P5.5-C196",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Two more teams are moving onto the company's AWS estate: new product development, whose prompts carry unreleased recipes, and consumer care. The development director requires that cached prompt content built by one team can never serve the other team's requests, even if their prompts happen to match. Both teams reuse a 40-page food safety manual as a long system prompt and expect requests about every half hour. A platform engineer suggests that issuing each team its own credentials would be enough separation. Finance also wants each team's spend reported separately. Both teams are content to stay within AWS billing. Which set-up meets the director's requirement?",
+   "options": [
+    {
+     "t": "Amazon Bedrock in the company's AWS account, with a separate IAM role for each team and one-hour cache breakpoints on the manual.",
+     "why": "On Bedrock, caches are isolated by organisation only, so separate IAM roles do not stop one team's cache entries from serving the other's."
+    },
+    {
+     "t": "Claude Platform on AWS with one shared workspace, a separate API key for each team, and one-hour cache breakpoints on the manual.",
+     "why": "Cache isolation on Claude Platform on AWS is per workspace, not per key. Two keys in one workspace share its cache, so the engineer's suggestion is not enough."
+    },
+    {
+     "t": "Amazon Bedrock with each team on a different geographic inference profile, and five-minute cache breakpoints kept warm by traffic.",
+     "why": "Routing through different profiles is not a cache isolation boundary on Bedrock, which isolates by organisation only. Half-hourly traffic would also let five-minute entries expire."
+    },
+    {
+     "t": "Claude Platform on AWS with a separate workspace for each team, each with its own keys, and one-hour cache breakpoints on the manual.",
+     "why": "Wins. On Claude Platform on AWS each workspace builds its own cache, so the teams can never share entries. The one-hour TTL covers the half-hour gaps, and workspaces also give finance per-team usage and cost."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Caches are isolated by workspace on the Claude API, Claude Platform on AWS and Foundry, and by organisation only on Bedrock and Google-managed Google Cloud. Credentials are not a cache boundary.",
+   "decider": "Cache isolation between teams. Only workspaces on Claude Platform on AWS give it, because Bedrock isolates by organisation only and keys within a workspace share its cache. The one-hour TTL is available everywhere, so the TTL alone doesn't decide it, and AWS billing holds for every option.",
+   "verify": false,
+   "source": "Claude docs: Prompt caching (cache storage and sharing), Claude Platform on AWS (Dec 2026)"
+  },
+  {
+   "id": "P1.6-C197",
+   "task": "P1.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The desk's original agents call Claude Sonnet 5.5 on Amazon Bedrock's bedrock-runtime endpoint through InvokeModel, with the model ID global.anthropic.claude-sonnet-5-5 and SigV4 signing. They are moving to Claude Platform on AWS in us-east-2, from an AWS account that has never used that service. The desk wants to keep signing with SigV4 under its existing IAM roles. A developer has attached the AnthropicFullAccess managed policy to those roles and rewritten the request bodies in Messages API format. The account team is re-papering the company's Bedrock private offer discount for the new platform. Which further changes will let the first requests succeed?",
+   "options": [
+    {
+     "t": "Keep the ID global.anthropic.claude-sonnet-5-5, send the anthropic-workspace-id header, and enable outbound web identity federation.",
+     "why": "Claude Platform on AWS uses first-party model IDs with no anthropic. prefix or inference profile prefix, so claude-sonnet-5-5 is needed."
+    },
+    {
+     "t": "Use the ID claude-sonnet-5-5, send the anthropic-workspace-id header, and enable outbound web identity federation for the account.",
+     "why": "Wins. Model IDs match the Claude API, and the workspace header is required on inference requests. Outbound web identity federation is off by default and must be enabled once per account, or every request fails."
+    },
+    {
+     "t": "Use the ID claude-sonnet-5-5 and send the anthropic-workspace-id header; the managed policy covers the federation step.",
+     "why": "The policy grants the STS actions, but outbound web identity federation is a separate account setting that is disabled by default. Without it every request fails."
+    },
+    {
+     "t": "Use the ID claude-sonnet-5-5 and enable outbound web identity federation; the IAM policy's workspace ARN identifies the workspace.",
+     "why": "IAM policies use the workspace ARN, but requests still have to name their workspace in the anthropic-workspace-id header."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Moving from Bedrock to Claude Platform on AWS means first-party model IDs, the anthropic-workspace-id header, and enabling outbound web identity federation once per account, as well as the IAM and STS permissions.",
+   "decider": "Three things must all be right: the first-party model ID, the workspace header, and account-level federation. The managed policy gives the IAM and STS permissions but doesn't enable federation. SigV4 carries over unchanged, and the re-papered discount is a commercial step that doesn't affect whether requests succeed.",
+   "verify": false,
+   "source": "Claude docs: Claude Platform on AWS (Migrating from Amazon Bedrock, IAM policies) (Dec 2026)"
+  }
+ ]
+}

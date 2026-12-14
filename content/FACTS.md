@@ -100,19 +100,19 @@ Checked against platform.claude.com and code.claude.com docs in December 2026. W
 
 | | Claude API | Claude Platform on AWS | Bedrock | Google Cloud (Anthropic managed) | Google Cloud (Google managed, "Vertex") | Microsoft Foundry |
 |---|---|---|---|---|---|---|
-| Operated by | Anthropic | **Anthropic** (inside AWS) | **AWS** | Anthropic | **Google** | Azure-hosted or "Hosted on Anthropic" deployments |
+| Operated by | Anthropic | **Anthropic** (inside AWS) | **AWS** | Anthropic | **Google** | **Anthropic** on both options: Hosted on Azure (Azure infrastructure) or Hosted on Anthropic |
 | Billing | Anthropic | AWS Marketplace (Claude Consumption Units) | AWS native | Google Cloud Marketplace | Google Cloud | Azure Marketplace (CCUs, no commitment) |
-| Auth | Console API key | IAM SigV4 or a CP-on-AWS API key made in the AWS console (standard Console keys **don't work**); no OAuth | Bedrock service role, IAM role (12h) or bearer tokens; SigV4 on the legacy runtime | IAM roles claude.admin, claude.user, claude.viewer | Google ADC, roles/aiplatform.user | API key or **Entra ID** token (Entra required for Mythos) |
+| Auth | Console API key | IAM SigV4 or a CP-on-AWS API key made in the AWS console (standard Console keys **don't work**); no OAuth | Bedrock service role, IAM role (12h) or bearer tokens; IAM SigV4 or a Bedrock API key on both mantle and the legacy runtime | IAM roles claude.admin, claude.user, claude.viewer | Google ADC, roles/aiplatform.user | API key or **Entra ID** token (Entra required for Mythos) |
 | Workspaces | Yes | Yes, bound to one AWS region, `anthropic-workspace-id` header, IAM-based membership | No | Yes, workspace ID in URL | No | No (resources and deployments) |
 | Rate limits | Anthropic tiers | **Anthropic tiers** (new orgs start at Start) | **AWS quotas** (default 2M input TPM) | Anthropic | Google | Azure; no Anthropic rate-limit headers |
 | Model IDs | claude-opus-5-5 | **Same as first-party** | anthropic.claude-opus-5-5 with a global./us./eu./jp./au. prefix on runtime; a bare ID fails in most regions | Same | claude-opus-5-5 (older: @date) | **Deployment name** |
-| Residency | inference_geo global/us (+10%), workspace geo | inference_geo global/us (1.1×); region doesn't pin inference | Regional endpoints / CRIS (eu. etc.) for residency, +10% over global on 4.5+ | Global only | Global, multi-region **us or eu**, or regional (regional only up to Sonnet 4.6), +10% for regional or multi-region | Global Standard or **US Data Zone**; Hosted on Anthropic is Global only; no EU |
+| Residency | inference_geo global/us (+10%), workspace geo | inference_geo global/us (1.1×); region doesn't pin inference | Regional endpoints / CRIS (eu. etc.) for residency, +10% over global on 4.5+ | inference_geo global/us (1.1×), location global; workspace geo is read-only | Global, multi-region **us or eu**, or regional (regional only up to Sonnet 4.6), +10% for regional or multi-region | Global Standard or **US Data Zone**; Hosted on Anthropic is Global only; no EU |
 | New models | Day one | Typically same day | Bedrock release schedule, varies by region | | Lifecycle dates may differ | Follows Claude API lifecycle |
 | ZDR | Per org, via sales | On request | AWS governs data handling | Same as API | Google governs | Azure-hosted stores retained content on Azure |
 
 Feature gaps (docs lists):
 - **Claude Platform on AWS**: "full feature parity with the first-party Claude API" apart from fast mode, OpenAI-compatible endpoints, OAuth, the Claude Code Analytics API and parts of the Admin API. It has Files, Batches, code execution, Skills, all caching (5m, 1h, automatic), Managed Agents, and an MCP connector for public servers.
-- **Bedrock**: no Files API or URL sources, no Message Batches API, no code execution, no web fetch, no Agent Skills, no MCP connector, no Admin/Usage/Compliance APIs. The legacy runtime also lacks web search and automatic caching (use explicit breakpoints). Citations, structured outputs and caching work. Managed Agents is available on Bedrock with its own client. Fable 5.2 and Mythos 5.2 aren't on Bedrock (mantle).
+- **Bedrock**: no Files API or URL sources, no Message Batches API, no code execution, no web fetch, no Agent Skills, no MCP connector, no Admin/Usage/Compliance APIs. Neither endpoint has server-side tools (code execution, web search, web fetch). The legacy runtime also lacks automatic caching (use explicit breakpoints). Citations, structured outputs and caching work. Managed Agents is available on Bedrock with its own client. Fable 5.2 and Mythos 5.2 aren't on Bedrock (mantle).
 - **Google managed (Vertex)**: no Files or URL sources, code execution, web fetch, Skills, MCP connector, Message Batches API, Admin/Usage APIs or Managed Agents. Web search, citations, structured outputs and caching work. PDFs are base64 only.
 - **Foundry**: on any hosting, no Admin API, Managed Agents, Compliance API, Models API or Message Batches API. Azure-hosted also lacks code execution, Skills, programmatic tool calling and the Files API, and has basic web search/fetch versions only.
 - Cache isolation: workspace-level on the Claude API, CP on AWS and Foundry; organisation-level on Bedrock and Google managed.
@@ -617,3 +617,93 @@ Sources (abbreviations used below):
 
 ## MCP connector
 - Beta (`mcp-client-2025-11-20`; `mcp-client-2026-09-15` adds tool-list pinning). Public HTTP server (Streamable HTTP or SSE); local STDIO cannot connect. `mcp_toolset` in `tools` with `default_config`/`configs` (`enabled`, `defer_loading`). Blocks `mcp_tool_use` / `mcp_tool_result` (with `is_error`). Platforms: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Foundry — all beta. MCP tools can't be called programmatically. (MCP, PTC)
+
+## Hosting surfaces in detail (verified against live docs, Dec 2026)
+
+
+Sources (abbreviated below):
+- [CPAWS] https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws
+- [BRM] https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock (bedrock-mantle)
+- [BRR] https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy (bedrock-runtime)
+- [MAB] https://platform.claude.com/docs/en/managed-agents/amazon-bedrock
+- [GCO] https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/overview
+- [GCA] https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed
+- [GCG] https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed
+- [FDY] https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry
+- [RES] https://platform.claude.com/docs/en/manage-claude/data-residency
+- [PRC] https://platform.claude.com/docs/en/about-claude/pricing
+- [PC] https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+- [FAST] https://platform.claude.com/docs/en/build-with-claude/fast-mode
+- [ADM] https://platform.claude.com/docs/en/manage-claude/admin-api (section "Cloud platforms")
+- Feature pages' `supportedPlatforms` front matter: web-search-tool, web-fetch-tool, code-execution-tool, files, batch-processing, mcp-connector, citations, structured-outputs, skills-guide
+
+## Who operates, who bills, who processes data
+
+- Claude Platform on AWS: "Anthropic operates Claude Platform on AWS. AWS provides the authentication layer (SigV4 or API key), IAM-based access control, and billing integration through AWS Marketplace." "Anthropic is the data processor for inference inputs and outputs." Rate limits "Managed by Anthropic". [CPAWS]
+- CP on AWS uses "a separate capacity pool from both the first-party Claude API and Amazon Bedrock. You can run workloads on more than one platform and fail over between them." PrivateLink supported (endpoint service `com.amazonaws.{region}.aws-external-anthropic`). [CPAWS]
+- "When to choose Bedrock: Some organizations in regulated industries require FedRAMP High or need AWS to be the sole data processor. These organizations should use Claude in Amazon Bedrock." [CPAWS]
+- Bedrock: AWS operates; "zero operator access: Anthropic personnel have no access to the inference infrastructure"; billing "AWS (native service)"; "Amazon Bedrock governs data handling". [BRM], [CPAWS]
+- CP on AWS billing: AWS Marketplace, Claude Consumption Units (CCUs), $0.01 per CCU, metered hourly, invoiced monthly in arrears; "CCUs are not prepaid credits. There is no CCU balance or commitment." Discounts "Applied as fewer CCUs metered". [CPAWS], [PRC]
+- Migrating Bedrock to CP on AWS, "What stays the same": SigV4 auth, "AWS as the invoicing party. The billing channel changes from native AWS service to AWS Marketplace", and "AWS commitment retirement". [CPAWS]
+- "Negotiated discounts and AWS Marketplace private offers don't transfer automatically between Bedrock and Claude Platform on AWS." Discounts "cannot be applied retroactively to usage incurred before your private offer is accepted." [CPAWS], [PRC]
+- CP on AWS sign-up provisions a NEW Anthropic organization; existing orgs can't be converted; API keys, workspaces and Console settings don't carry over. [CPAWS]
+- Google Cloud (Anthropic managed): "Anthropic operates the Claude API"; bills through Google Cloud Marketplace in CCUs ($0.01); "Anthropic doesn't send a separate invoice." "If you have a Google Cloud spend commitment, usage counts toward it the way other Marketplace purchases do." Anthropic is the data processor; creates a new Anthropic organization per Google Cloud project. [GCA], [GCO]
+- Google Cloud (Google managed, i.e. Vertex / "Agent Platform"): "Google operates Claude models as part of Google Cloud's Agent Platform"; billed by Google Cloud "as Agent Platform usage"; no Anthropic organization; rate limits managed by Google Cloud; "Google Cloud governs data handling". [GCO], [GCG]
+- Foundry: billed through Azure Marketplace in CCUs, "no CCU balance or commitment". Two hosting options: "Hosted on Azure" = "Anthropic-operated service running on Azure infrastructure"; "Hosted on Anthropic" = "Anthropic-operated service running on Anthropic infrastructure". Hosted on Azure stores retained content on Azure; operational data outside Azure. "Anthropic acts as an independent processor for Microsoft." [FDY]
+- Data retention: CP on AWS and GC Anthropic managed follow the Claude API retention policy; ZDR "available on request" via the Anthropic account rep. "A ZDR arrangement on another Anthropic organization doesn't carry over" (GCA). On Bedrock "Anthropic's ZDR program does not apply there" (AWS is processor). [CPAWS], [GCA]
+
+## Identity and auth
+
+- CP on AWS: SigV4 (primary) or a CP-on-AWS API key generated in the AWS Console (`ANTHROPIC_AWS_API_KEY`); keys from the standard Claude Console "don't work". Needs `aws-external-anthropic:CreateInference` on the workspace plus `sts:GetWebIdentityToken` and `sts:TagGetWebIdentityToken`; API-key use also needs `aws-external-anthropic:CallWithBearerToken`. Outbound web identity federation must be enabled once per account (`aws iam enable-outbound-web-identity-federation`), "disabled by default". OAuth not supported. [CPAWS]
+- CP on AWS Console sign-in federated through IAM (`aws-external-anthropic:AssumeConsole`), roles Admin or Developer; no Members page ("AWS IAM manages access"); workspace member management not available, IAM policies on workspace ARNs control access. [CPAWS]
+- Bedrock (mantle): Bedrock service role (recommended), IAM assumed roles (12-hour max session, `bedrock-mantle:CreateInference`), or bearer tokens (Amazon Bedrock API key, least preferred; `AWS_BEARER_TOKEN_BEDROCK`). [BRM]
+- GC Anthropic managed: Google OAuth 2.0 access token (`cloud-platform` scope); IAM roles `roles/claude.viewer`, `roles/claude.user`, `roles/claude.admin` granted on the project ("a role applies to every workspace in that project"; for separate team access, give each team its own project). Not supported: "API keys, including Admin API keys". Only `roles/claude.admin` opens the Claude Console. [GCA]
+- GC Google managed: IAM role with `aiplatform.endpoints.predict`, e.g. `roles/aiplatform.user`; ADC. [GCG]
+- Foundry: API key or Microsoft Entra ID token; "For Claude Mythos models, use Entra ID tokens"; Azure RBAC role such as Foundry User or Cognitive Services User. [FDY]
+
+## Audit logs and monitoring
+
+- CP on AWS: CloudTrail captures requests through the AWS gateway; workspace, key, compliance etc. are Management events by default; "Inference, batch, file, skill, model ... and Claude Managed Agents operations ... are classified as Data events. Data events require explicit data event logging configuration, which incurs additional CloudTrail charges." Console pages that reach Anthropic directly (Usage, Cost, Logs...) are not captured. [CPAWS]
+- Bedrock (mantle): logs to CloudWatch and CloudTrail. Bedrock runtime: invocation logging service logs prompts and completions. [BRM], [BRR]
+- GC Anthropic managed: Cloud Audit Logs under `claude.googleapis.com`; most routes (messages, batches, files...) are Data Access logs, "off by default"; Admin Activity logs always on; Console changes need the Compliance API Activity Feed. [GCA]
+- GC Google managed: Agent Platform request-response logging. Foundry: Azure Monitor, Log Analytics, Cost Management; no Anthropic rate-limit headers in responses. [GCG], [FDY]
+
+## Feature availability (from platform pages and feature-page front matter)
+
+- CP on AWS: "full feature parity with the first-party Claude API" except: parts of the Admin API, workspace member management, Claude Code workspace and Claude Code Analytics API, OAuth, fast mode, OpenAI-compatible endpoints, MCP tunnels (public MCP servers only), linked billing, workload authorization grants. Has Agent Skills, code execution, batches, all prompt caching (5m, 1h, automatic), Files API, CMEK (AWS KMS only), Compliance API, Managed Agents (sessions need reauth after 6h autonomous; self-hosted sandboxes can't attach memory stores). New models "typically launch ... the same day". [CPAWS]
+- Bedrock mantle "Features not supported": "Input sources (URL sources for images and documents, Files API)", "Server-side tools (code execution, web search, web fetch, advisor)", "Agent infrastructure (Agent Skills, MCP connector, programmatic tool calling)", "API endpoints (Message Batches, Models, Admin, Compliance, Usage and Cost)", server-side fallback. Supported: prompt caching, thinking, tool use (bash, browser, computer, memory, text editor), citations, structured outputs. Managed Agents: available (beta) "with its own client and setup", "where AWS operates and bills it", in listed regions only. [BRM], [MAB]
+- Bedrock runtime: same gaps plus "Claude Managed Agents" and "Automatic prompt caching (the top-level cache_control field; use explicit cache breakpoints instead)". Payload limit 20 MB. [BRR]
+- GC Anthropic managed: Messages API, Models API, Agent Skills, Batches, code execution, Files API, MCP connector (beta), fast mode, web search/fetch with dynamic filtering, all caching incl. 1h, data residency, Managed Agents, workspaces, Usage and Cost Analytics API, CMEK (Google Cloud KMS), ZDR on request, HIPAA. Not: API keys, MCP tunnels, linked billing, workload authorization grants. [GCA]
+- GC Google managed supported: Messages API, prompt caching, thinking, tools incl. web search (basic `web_search_20250305` only, no dynamic filtering), citations, structured outputs, fast mode on supported models. Not supported: Files API and URL sources, code execution, web fetch, advisor, Agent Skills, MCP connector, programmatic tool calling, Message Batches, Models, Admin, Compliance, Usage and Cost APIs, Managed Agents, server-side fallback. Payload limit 30 MB. [GCG], web-search-tool
+- Foundry, any hosting, not supported: Admin API, advisor tool, Managed Agents, Compliance API, Models API, Message Batches API, server-side fallback, user profile endpoints. Hosted on Azure additionally lacks code execution, web search/fetch versions later than `web_search_20250305`/`web_fetch_20250910`, Agent Skills, programmatic tool calling, Files API ("return a 400 Bad Request error by design"). MCP connector: beta on Foundry (no hosting qualifier). [FDY], mcp-connector
+- Feature front matter: Files API = Claude API, CP on AWS, GC Anthropic managed, Foundry (hosted on Anthropic). Batches = Claude API, CP on AWS, GC Anthropic managed only. Code execution = Claude API, CP on AWS, GC Anthropic managed, Foundry (hosted on Anthropic). Web fetch = Claude API, CP on AWS, GC Anthropic managed, Foundry (Azure: basic only). Skills = same as code execution (Foundry: version download endpoint unsupported). Citations and structured outputs = all seven platform entries incl. both Bedrock endpoints and Google managed.
+- Prompt caching supported on every platform; "The 1-hour duration is available on every platform that supports prompt caching." Automatic caching "available on every platform except Amazon Bedrock (bedrock-runtime)". [PC]
+- Fast mode (Messages API): Opus 5.5 on Claude API and GC Anthropic managed; Foundry hosted on Azure via its own `-fast` model ID deployment (omit `speed`); Fable 5.2 / Mythos 5.2 on Claude API, GC Anthropic managed, GC Google managed, Foundry hosted on Anthropic; Opus 5 research preview on Claude API only (beta `fast-mode-2026-02-01`). Not on CP on AWS, not on Bedrock. Managed Agents fast mode: Opus 5.5 on Claude API and GC Anthropic managed. [FAST]
+- Admin API on CP on AWS: only workspace endpoints, external key endpoints, telemetry destinations, compliance settings, Usage and Cost Analytics (beta). On GC Anthropic managed: workspaces, external keys, Usage and Cost Analytics (beta), legacy usage endpoint only, Rate Limits API reads. [ADM]
+
+## Data residency, regions, cache isolation
+
+- `inference_geo` ("global" default, "us") is available on the Claude API, CP on AWS and GC Anthropic managed; Claude 4.6+ only (400 on earlier). On GC Google managed and Bedrock "the inference region is determined by the endpoint URL or inference profile, so inference_geo is not applicable." Foundry: not applicable; Hosted-on-Azure deployments use US Data Zone Standard. [RES]
+- Price: "us" = 1.1x on all token categories (input, output, cache writes, cache reads) on Claude API, CP on AWS, GC Anthropic managed; Foundry US Data Zone Standard = same 1.1x; Bedrock and GC Google managed "have their own regional pricing". Rate limits shared across geos. Works with Batches. [RES], [PRC]
+- CP on AWS: "The AWS region your workspace is bound to controls which gateway endpoint you call and where AWS-side resources (IAM, CloudTrail, billing) are scoped. It does not pin where model inference runs." Workspace bound to one region; workspace geo not configurable. `allowed_inference_geos` / `default_inference_geo` available. [CPAWS], [RES]
+- GC Anthropic managed: location stays `global` ("The location is separate from where inference runs"); for US-only set `inference_geo: "us"` per request; workspace inference-geo settings read-only (all geos allowed, default global); workspace geo "us", not configurable. [GCA], [RES]
+- Bedrock: global endpoint (no premium) vs regional / geography inference profiles `us`, `eu`, `jp`, `au` with "a 10 percent pricing premium over global endpoints" on Claude 4.5+. Runtime model IDs: `global.anthropic.claude-opus-5-5` etc.; base ID with no prefix fails with 400 in most regions. Fable 5.x / Mythos 5.x take only `global` and `us` prefixes (no eu). Fable 5.2 and Mythos 5.2 are on bedrock-runtime only, not mantle. Mantle model IDs `anthropic.claude-opus-5-5` (no date). Default quota 2M input TPM (up to 5M input / 500k output TPM without Anthropic approval). [BRM], [BRR]
+- GC Google managed: global (`aiplatform.googleapis.com`), multi-region `us`/`eu` (`aiplatform.{us|eu}.rep.googleapis.com`), regional (`{region}-aiplatform.googleapis.com`). Multi-region and regional cost 10% more (Claude 4.5+). "Regional endpoints serve Claude Sonnet 4.6 and earlier models only. For newer models, use a global or multi-region endpoint." Provisioned throughput needs a regional endpoint. [GCG]
+- Foundry: Global Standard and US Data Zone Standard (Hosted on Azure only); Hosted on Anthropic = Global Standard only. Some models (Fable, Mythos, Opus 4.7/4.6, Sonnet 4.6) are Hosted on Anthropic only. [FDY]
+- Cache isolation: "On the Claude API, Claude Platform on AWS, and Microsoft Foundry, caches are also isolated between workspaces... On Claude Models on Google Cloud (Google managed) and Amazon Bedrock, caches are isolated by organization only." (GC Anthropic managed not named in that rule.) [PC]
+
+## Model IDs and release cadence
+
+- Claude API, CP on AWS, GC Anthropic managed: same IDs (`claude-opus-5-5`). CP on AWS: "no Bedrock-style ARNs or anthropic. prefixes"; follows the Claude API lifecycle. GC Anthropic managed follows Claude API lifecycle; pre-4.6 IDs keep the hyphenated date (`claude-haiku-4-5-20251001`). [CPAWS], [GCA]
+- GC Google managed: 4.6+ use Claude API IDs; earlier use `@date` (`claude-haiku-4-5@20251001`); `model` in the URL; "Google sets the lifecycle dates ... can differ from the Claude API schedule"; models differ by region. [GCG], [GCO]
+- Bedrock: "Follows the Amazon Bedrock release schedule"; partner sets lifecycle dates. CP on AWS: "Typically same-day as Claude API". [CPAWS], [BRR]
+- Foundry: `model` = deployment name (defaults to model ID, can be customised, can't be renamed); "Microsoft Foundry follows the Claude API lifecycle schedule." [FDY]
+
+## Discrepancies found
+
+- FACTS.md surface table, Google Cloud (Anthropic managed) "Residency: Global only" is wrong: GC Anthropic managed supports `inference_geo: "us"` per request at 1.1x [RES], [GCA]. Only the client *location* must stay `global`.
+- FACTS.md Bedrock bullet "The legacy runtime also lacks web search" implies mantle has web search; [BRM] lists web search as not supported on bedrock-mantle too.
+- FACTS.md table "Bedrock Auth: ... SigV4 on the legacy runtime" is incomplete: mantle also uses SigV4 (IAM assumed roles sign requests) [CPAWS comparison table: "AWS IAM (SigV4) or Amazon Bedrock API key" for both].
+- FACTS.md table "Foundry Operated by: Azure-hosted or Hosted on Anthropic" should say both are Anthropic-operated; Hosted on Azure runs on Azure infrastructure [FDY].
+- Local skill file platform-availability.md says Managed Agents on Bedrock "No"; live docs say beta on Bedrock with its own client [BRM], [MAB]. Its Vertex fast mode "unconfirmed" is now settled: Fable 5.2 / Mythos 5.2 only [FAST].
+- The local claude-api SKILL.md path in the brief does not exist in this environment (only language folders and shared/).
