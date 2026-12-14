@@ -105,30 +105,30 @@
    "task": "P2.1",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "Evaluation shows 80% of claims are routine, needing a lookup of warranty status and standard labour time, and Claude Haiku 5.5 matches analysts on 97% of these. Goodwill claims are 6% of volume, and only Claude Opus 5.5 reaches the 90% agreement the supervisors require on them. The remaining claims are unusual repairs where Sonnet 5.5 and Opus 5.5 perform the same. Cost is under scrutiny because volume doubles at month-end. The claim type is known from the claim form before the assistant runs. Which model strategy fits?",
+   "stem": "Evaluation on last quarter's claims shows Claude Haiku 5.5 matches analysts on 97% of in-warranty claims with a standard failure code, which make up 80% of volume. About 14% of claims carry failure codes with no standard labour time in the fault catalogue, and on these Sonnet 5.5 and Opus 5.5 both reach 95% while Haiku 5.5 reaches 81%. Goodwill claims are about 6% of volume, and supervisors require 90% agreement on them, which Opus 5.5 reaches at 93% and Sonnet 5.5 at 88%. Dealers file every claim on the same form, and whether a unit is still in warranty is only known once the assistant has looked it up. Cost is under scrutiny because volume doubles at month-end. The platform team would prefer a single model so there is only one prompt to maintain. Which model strategy fits?",
    "options": [
     {
-     "t": "Route by claim type: Haiku 5.5 for routine claims, Sonnet 5.5 for unusual repairs, and Opus 5.5 for goodwill claims.",
-     "why": "Wins. Each tier is the cheapest that meets the bar for its claim type, and the claim type is known up front so routing is free."
+     "t": "Route claims whose failure code has no standard labour time to Sonnet 5.5, run the rest on Haiku 5.5, and hand a claim to Opus 5.5 when its warranty lookup shows the unit is out of warranty.",
+     "why": "Wins. The failure code is on the form, so that split costs nothing, and the out-of-warranty claims are only identifiable after the lookup, so the hand-off happens there. Each claim ends on the cheapest model that meets its bar."
     },
     {
-     "t": "Route by claim type: Haiku 5.5 for routine claims and Opus 5.5 for both goodwill and unusual repairs.",
-     "why": "Meets quality, but pays Opus prices on unusual repairs where Sonnet performs the same."
+     "t": "Route claims whose failure code has no standard labour time to Sonnet 5.5, run the rest on Haiku 5.5, and hand a claim to Sonnet 5.5 when its warranty lookup shows the unit is out of warranty.",
+     "why": "Cheaper, but Sonnet 5.5 reaches 88% on goodwill claims, below the 90% the supervisors require."
     },
     {
-     "t": "Use Opus 5.5 for every claim, since it is the only model that meets the bar on goodwill, and cache the shared prompt.",
-     "why": "Meets quality, but pays the top tier on the 94% of claims that cheaper models handle."
+     "t": "Run every claim on Haiku 5.5 first, and hand it to Opus 5.5 whenever Haiku 5.5 reports low confidence in its own recommendation, so that hard claims reach the stronger model.",
+     "why": "The model's own confidence is not a reliable signal, and nothing guarantees goodwill or non-standard claims are the ones it flags. A goodwill claim decided confidently by Haiku never reaches Opus."
     },
     {
-     "t": "Use Sonnet 5.5 for every claim as a middle ground, and send goodwill claims straight to supervisors.",
-     "why": "Simple, but it overpays on routine claims and gives up automation on goodwill claims that Opus can handle."
+     "t": "Run every claim on Opus 5.5 with one shared prompt and prompt caching, which meets every quality bar and leaves the platform team a single prompt to maintain.",
+     "why": "Meets quality and the platform team's preference, but pays the top tier on the 94% of claims that cheaper models handle, which is what is under scrutiny."
     }
    ],
    "answer": [
     0
    ],
-   "explain": "Choose the cheapest model that meets the quality bar for each kind of work, using evals per segment. When the segment is known in advance, routing costs nothing.",
-   "decider": "Cheapest tier that meets each bar. Opus for unusual repairs would also meet quality, but Sonnet matches it for less.",
+   "explain": "Choose the cheapest model that meets the quality bar for each kind of work, using evals per segment. Then route at the point where each segment can be recognised: from the form when a field identifies it, and after a tool call when only the lookup reveals it.",
+   "decider": "Where can each segment be recognised? The failure code is on the form; goodwill status only appears after the warranty lookup. Sonnet's 88% on goodwill is close but under the bar, and a single model is a preference, not a requirement.",
    "verify": false,
    "source": "P guide P2.1"
   },
