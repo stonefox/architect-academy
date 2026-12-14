@@ -9,7 +9,7 @@
    "task": "P7.2",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "The CI job runs `claude -p` on each pull request to review changes against the team's checklist. The runners are shared, and the team wants fast, reproducible runs that ignore any hooks, MCP servers or CLAUDE.md files that a pull request might add. The job must authenticate without a person signing in. A developer suggests reusing the `CLAUDE_CODE_OAUTH_TOKEN` from their own account. The review output must be machine-readable for the pipeline. Which invocation fits?",
+   "stem": "The CI job runs `claude -p` on each pull request to review changes against the team's checklist. The runners are shared, and the team wants fast, reproducible runs that ignore any hooks, MCP servers or CLAUDE.md files that a pull request might add, while still applying the permission rules in the repository's settings file. The job must authenticate without a person signing in. A developer suggests reusing the `CLAUDE_CODE_OAUTH_TOKEN` from their own account, which already works on their laptop. The review output must be machine-readable for the pipeline. Which invocation fits?",
    "options": [
     {
      "t": "`claude -p --bare --output-format json` with `ANTHROPIC_API_KEY` from the CI secret store.",
@@ -32,7 +32,7 @@
     0
    ],
    "explain": "--bare skips auto-discovery of hooks, skills, MCP servers and CLAUDE.md, and ignores OAuth and subscription logins, so it needs ANTHROPIC_API_KEY or an apiKeyHelper. Without it, -p runs project hooks and MCP servers even in an untrusted folder.",
-   "decider": "Unattended, reproducible, ignoring repo hooks. The OAuth token looks convenient, but --bare ignores it.",
+   "decider": "Unattended, reproducible, and ignoring repo hooks. The OAuth token working on a laptop is no guide here, because --bare ignores it.",
    "verify": true,
    "source": "Claude Code docs: headless mode, --bare (Dec 2026)"
   },
@@ -41,7 +41,7 @@
    "task": "P7.3",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "Security wants Claude Code to block any `psql` command that targets the production database host, for both developers and CI. Developers sometimes add allow rules for `Bash(psql *)` in their own settings to work with local databases. The team wrote a PreToolUse hook that inspects the command, and wants the block to hold even when a developer's settings allow `psql`. The hook script exits with code 1 when it finds the production host. In testing, the command still runs. What should the team change?",
+   "stem": "Security wants Claude Code to block any `psql` command that targets the production database host, for both developers and CI. Developers sometimes add allow rules for `Bash(psql *)` in their own settings to work with local databases. The team wrote a PreToolUse hook that inspects the command and wants the block to hold even when a developer's settings allow `psql`. The hook script exits with code 1 when it finds the production host. In testing the command still runs, although the hook's log shows it ran and wrote 'BLOCKED' for every production command. What should the team change?",
    "options": [
     {
      "t": "Make the hook exit with code 2 and write the reason to stderr, which blocks the tool call and tells Claude why.",
@@ -64,7 +64,7 @@
     0
    ],
    "explain": "PreToolUse hooks block with exit code 2 (stderr goes to Claude) or with permissionDecision deny in JSON. Other non-zero codes are non-blocking errors. Bash permission rules are convenient but not a security boundary.",
-   "decider": "Block a specific target, even where allowed. The JSON deny is a valid mechanism too, but only on exit 0.",
+   "decider": "The hook runs but its exit code does not block. The log proves the detection works; only exit 2, or a JSON deny on exit 0, blocks the call.",
    "verify": true,
    "source": "Claude Code docs: hooks (Dec 2026)"
   },
@@ -73,7 +73,7 @@
    "task": "P3.1",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "The task card generator uses the Messages API to produce structured task cards through a `create_task_card` tool with large inputs, including every step, tooling list and reference to the AMM. Sometimes the response stops with `stop_reason` set to `max_tokens`, and the last content block is a `tool_use` whose input is cut off. The loop currently executes whatever tool input it receives. `max_tokens` is set to 4,096. Which change fixes this?",
+   "stem": "The task card generator uses the Messages API to produce structured task cards through a `create_task_card` tool with large inputs, including every step, tooling list and reference to the AMM. Sometimes the response stops with `stop_reason` set to `max_tokens`, and the last content block is a `tool_use` whose input is cut off. Another tool in the same service already uses `strict: true` and has never produced invalid input. The loop currently executes whatever tool input it receives. `max_tokens` is set to 4,096. Which change fixes this?",
    "options": [
     {
      "t": "Detect `max_tokens` with a truncated tool_use, and retry the request with a higher `max_tokens` before executing anything.",
@@ -96,7 +96,7 @@
     0
    ],
    "explain": "If max_tokens truncates a tool_use block, the input is incomplete. Do not execute it. Retry with a higher max_tokens, and set the limit from the largest expected tool input.",
-   "decider": "Truncated, not invalid. strict looks like a guarantee, but it cannot complete output that hit the token limit.",
+   "decider": "Truncated, not invalid. strict has worked well on the other tool, but it cannot finish output that hit the token limit.",
    "verify": true,
    "source": "Claude docs: tool use, stop reasons (Dec 2026)"
   },
@@ -105,7 +105,7 @@
    "task": "P7.1",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "The team created a `db-migration-reviewer` subagent in `.claude/agents/` to review migration scripts. Its frontmatter has `name`, `description` and a system prompt telling it to only read files. Developers have a Postgres MCP server configured with tools that can write to databases. During a review, the subagent called an MCP tool that altered a staging table. The team wants the subagent limited to reading files and searching code. What should they change?",
+   "stem": "The team created a `db-migration-reviewer` subagent in `.claude/agents/` to review migration scripts, accepting the defaults offered when they set it up. Its frontmatter has `name`, `description` and a system prompt, written by a senior engineer, telling it to only read files. Developers have a Postgres MCP server configured with tools that can write to databases. During a review, the subagent called an MCP tool that altered a staging table. Other subagents in the project list their tools explicitly and have never touched MCP tools. The team wants this subagent limited to reading files and searching code. What should they change?",
    "options": [
     {
      "t": "Add a `tools` field listing only Read, Grep and Glob, since a subagent with no tools field inherits every available tool, including MCP tools.",
@@ -128,7 +128,7 @@
     0
    ],
    "explain": "If a subagent's tools field is omitted, it inherits every tool available to subagents, including MCP tools. Restrict tools in frontmatter. A system prompt is not a permission boundary.",
-   "decider": "Restrict by configuration, and know why. The version that says MCP tools are not inherited has the right fix with a wrong reason.",
+   "decider": "Restrict by configuration, and know why. A careful system prompt is still only an instruction, and the subagents that never touched MCP tools are the ones that list their tools.",
    "verify": true,
    "source": "Claude Code docs: subagents (Dec 2026)"
   },
@@ -137,7 +137,7 @@
    "task": "P5.3",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "A product manager proposes using Claude to check technicians' recorded findings against the AMM and suggest the engineering disposition for deviations, to speed up aircraft return. Certifying engineers sign the release to service, and the regulator holds them accountable. In a trial on 200 deviations, the suggested disposition matched engineers' decisions 91% of the time, and every mismatch was reviewed. One mismatch would have released an aircraft with a crack outside limits. How should the architect advise?",
+   "stem": "A product manager proposes using Claude to check technicians' recorded findings against the AMM and suggest the engineering disposition for deviations. The airline customer has offered a bonus for aircraft returned to service early. Certifying engineers sign the release to service, and the regulator holds them accountable. In a trial on 200 deviations, the suggested disposition matched engineers' decisions 91% of the time, and every mismatch was reviewed. One mismatch would have released an aircraft with a crack outside limits. How should the architect advise?",
    "options": [
     {
      "t": "Have it cross-reference the AMM and flag missing data while the engineer makes every disposition, and log mismatches as safety findings.",
@@ -160,7 +160,7 @@
     0
    ],
    "explain": "In safety-critical, regulated decisions, keep the accountable person deciding. Use AI to gather and check information, and treat dangerous errors as findings to investigate, not as a rate to average away.",
-   "decider": "Safety-critical, regulated decision. Bulk approval of high-confidence suggestions looks efficient, but it hollows out the engineer's review.",
+   "decider": "A safety-critical, regulated decision. The early-return bonus pushes toward bulk or automatic approval, but either would empty the engineer's review of meaning.",
    "verify": false,
    "source": "P guide P5.3 + P5.4"
   },
@@ -169,7 +169,7 @@
    "task": "P7.2",
    "kind": "fact",
    "difficulty": 2,
-   "stem": "A nightly CI job uses `claude -p` to fix failing tests. Some runs end with the model asking a question and waiting, which stalls the job until it times out. The job should allow edits and running the test suite but nothing else, and should never wait for a person. The team does not want to grant every tool. Which permission setup fits?",
+   "stem": "A nightly CI job uses `claude -p` to fix failing tests. Some runs end with the model asking a question and waiting, which stalls the job until it times out. The job runs in an ephemeral container that is destroyed after each run, so a developer argues broad permissions are harmless. The job should allow edits and running the test suite but nothing else, and should never wait for a person. Which permission setup fits?",
    "options": [
     {
      "t": "`--permission-mode bypassPermissions`, so nothing ever prompts.",
@@ -192,7 +192,7 @@
     1
    ],
    "explain": "For unattended runs, dontAsk denies anything that would need a prompt while letting explicitly allowed tools run. Combine it with a narrow allowedTools list rather than bypassing permissions.",
-   "decider": "Never prompt, only allowed tools. bypassPermissions also never prompts, but it allows everything.",
+   "decider": "Never prompt, and only the allowed tools. An ephemeral container limits lasting damage, but bypassPermissions still allows everything, including network calls, during the run.",
    "verify": true,
    "source": "Claude Code docs: permission modes (Dec 2026)"
   }

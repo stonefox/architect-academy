@@ -9,7 +9,7 @@
    "task": "P5.5",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "Discharge summary drafting needs scanned outside-hospital records, which arrive as PDFs, and the team would like to upload each PDF once and reuse it across the several drafting requests for the same stay. The compliance office requires every service that sees PHI to be covered by the HIPAA arrangement. Some of the team want to run drafting as a long-running hosted agent so they don't have to build their own tool loop. The drafts must come back as JSON for the EHR, and physicians must review and sign each one. Which design fits the compliance requirement?",
+   "stem": "Discharge summary drafting needs scanned outside-hospital records, which arrive as PDFs, and the team would like to upload each PDF once and reuse it across the several drafting requests for the same stay. The compliance office requires every service that sees PHI to be covered by the HIPAA arrangement, and Anthropic's account team has confirmed that St Brigid's organisation has that arrangement in place. Some of the team want to run drafting as a long-running hosted agent so they don't have to build their own tool loop. The drafts must come back as JSON for the EHR, and physicians must review and sign each one. Which design should the team build?",
    "options": [
     {
      "t": "Upload PDFs with the Files API and run drafting as a Claude Managed Agents session that returns the summary JSON.",
@@ -32,7 +32,7 @@
     3
    ],
    "explain": "Check eligibility feature by feature. The Files API and Managed Agents are currently not HIPAA-eligible, so PHI must not go through them. Features that store data server-side for convenience are the usual exceptions; sending content inline in Messages API requests avoids them.",
-   "decider": "Every PHI path must be eligible. The Files API would save resending PDFs, but it is not covered for PHI.",
+   "decider": "Every PHI path must be eligible. The organisation having the HIPAA arrangement does not make every feature eligible, and the Files API and Managed Agents are not.",
    "verify": true,
    "source": "Claude docs: Files API, Managed Agents, PDF support, structured outputs (Dec 2026)"
   },
@@ -41,7 +41,7 @@
    "task": "P2.4",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "For a long stay the full chart is about 300,000 tokens, most of it repetitive nursing flowsheets and vital-sign entries. In testing, drafts built from the full chart sometimes miss medication changes made on the last day, which appear in a single short note near the end. Drafts must be ready when the physician opens the discharge workflow, about 10 minutes after the order. Cost per draft is a secondary concern. The medication administration record, the final progress notes and the discharge order are always relevant. What should the drafting request contain?",
+   "stem": "For a long stay the full chart is about 300,000 tokens, most of it repetitive nursing flowsheets and vital-sign entries, and the model in use has a 1M-token context window. In testing, drafts built from the full chart sometimes miss medication changes made on the last day, which appear in a single short note near the end. Drafts must be ready when the physician opens the discharge workflow, about 10 minutes after the order. Cost per draft is a secondary concern. The medication administration record, the final progress notes and the discharge order are always relevant. What should the drafting request contain?",
    "options": [
     {
      "t": "The full 300,000-token chart in date order, since a model with a large context window can find the last-day changes itself.",
@@ -64,7 +64,7 @@
     2
    ],
    "explain": "Compose context for the task. Include the sources the output depends on in full, condense background, and remove repetitive noise. A larger window does not guarantee attention to a short, critical passage.",
-   "decider": "What the summary depends on, without the noise. Repeating key sections would also help, but it keeps the flowsheets that bury the critical note.",
+   "decider": "What the summary depends on, without the noise. The 1M window means the whole chart fits, but fitting is not the same as attending to a short note buried at the end.",
    "verify": false,
    "source": "P guide P2.4"
   },
@@ -73,7 +73,7 @@
    "task": "P4.1",
    "kind": "judgement",
    "difficulty": 2,
-   "stem": "The drafting eval has 400 adult inpatient stays from the two largest hospitals, scored by physicians for missing or incorrect medications, and the assistant scores 97%. The paediatric ward uses weight-based dosing, and the dialysis unit has medications timed around dialysis sessions. The team plans to launch across the whole network next month. Physicians can score about 60 more cases before launch. Where should the extra cases come from?",
+   "stem": "The drafting eval has 400 adult inpatient stays from the two largest hospitals, scored by physicians for missing or incorrect medications, and the assistant scores 97%, with a confidence interval of about plus or minus 1.7 points. The paediatric ward uses weight-based dosing, and the dialysis unit has medications timed around dialysis sessions. The team plans to launch across the whole network next month. The quality lead would like the interval narrowed before launch, and physicians can score about 60 more cases. Where should the extra cases come from?",
    "options": [
     {
      "t": "60 more adult stays from the two largest hospitals, to tighten the confidence interval on the 97% result.",
@@ -96,7 +96,7 @@
     1
    ],
    "explain": "An eval only tells you about the population it covers. Look for segments with different behaviour or higher stakes that the set does not represent, and add them deliberately.",
-   "decider": "Cover the unrepresented segments. Random sampling would also look fair, but it would include few of the high-risk cases.",
+   "decider": "Cover the segments that are missing. Narrowing the interval is what the quality lead asked for, but a tighter estimate for adults says nothing about children or dialysis patients.",
    "verify": false,
    "source": "P guide P4.1"
   },
@@ -105,7 +105,7 @@
    "task": "P2.2",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "Physicians complain that drafts sometimes leave out medications that were stopped during the stay. The system prompt asks for a summary 'under 250 words, concise and readable' and later says to 'list every medication change'. A long stay can have 30 medication changes. The EHR template has a separate medication reconciliation section, and drafts are otherwise rated well. What is the best revision?",
+   "stem": "Physicians complain that drafts sometimes leave out medications that were stopped during the stay. The system prompt asks for a summary 'under 250 words, concise and readable' and later says to 'list every medication change'. A long stay can have 30 medication changes. The EHR template has a separate medication reconciliation section, and drafts are otherwise rated well for readability. A colleague suggests a more capable model would handle the competing instructions better. What is the best revision?",
    "options": [
     {
      "t": "Keep 250 words for the narrative, and give the medication reconciliation section a complete list of starts, stops and dose changes.",
@@ -120,15 +120,15 @@
      "why": "More room helps, but the conflict stays, and a vague instruction does not say that stopped medications count."
     },
     {
-     "t": "Remove the word limit entirely and add three examples of good discharge summaries for the model to follow closely.",
-     "why": "Examples help style, but removing the limit throws away the concise narrative physicians rate well."
+     "t": "Switch to a more capable model that handles competing instructions better, and keep the prompt exactly as it is.",
+     "why": "A stronger model still cannot fit 30 changes into 250 words alongside the narrative. The instructions conflict."
     }
    ],
    "answer": [
     0
    ],
    "explain": "Look for instructions that conflict before adding more. Resolve a conflict structurally, by giving each requirement a place where it can be met, rather than by emphasis or reordering.",
-   "decider": "Resolve the conflict, don't reorder it. Raising the word limit would also make room, but the instructions would still conflict.",
+   "decider": "The instructions conflict. A more capable model sounds like a fix, but no model can satisfy both instructions at once.",
    "verify": false,
    "source": "P guide P2.2"
   },
@@ -137,7 +137,7 @@
    "task": "P5.4",
    "kind": "judgement",
    "difficulty": 2,
-   "stem": "The revenue cycle team wants the assistant to assign ICD-10-CM codes to discharged stays. Codes drive billing, and incorrect codes can lead to audit findings and repayment demands. Certified coders currently review every stay and are three days behind. On a 500-stay eval, the assistant's principal diagnosis code matches the coders on 94% of stays, rising to 99% for routine single-condition stays, which are 55% of volume. Which way of using the assistant fits?",
+   "stem": "The revenue cycle team wants the assistant to assign ICD-10-CM codes to discharged stays. Codes drive billing, and incorrect codes can lead to audit findings and repayment demands. Certified coders currently review every stay and are three days behind. On a 500-stay eval, the assistant's principal diagnosis code matches the coders on 94% of stays, rising to 99% for routine single-condition stays, which are 55% of volume. The revenue cycle director notes that another hospital network already submits AI-assigned codes without review. How should St Brigid's use the assistant?",
    "options": [
     {
      "t": "The assistant codes every stay and submits claims automatically, with coders auditing a weekly sample.",
@@ -160,7 +160,7 @@
     1
    ],
    "explain": "Where errors carry regulatory and financial consequences, keep a person accountable for each decision, and use the model to make their review faster. Vary the depth of review by risk rather than removing it.",
-   "decider": "A coder signs every claim, but reviews faster. Auto-submitting the 99% segment would clear more backlog, but billing errors carry audit and repayment risk.",
+   "decider": "A coder signs every claim but works faster. Another network auto-submitting codes is not evidence about St Brigid's risk, and even 99% leaves thousands of errors reaching payers.",
    "verify": false,
    "source": "P guide P5.4"
   },
@@ -169,7 +169,7 @@
    "task": "P3.4",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "After launch, informatics wants to know quickly if drafting quality or reliability degrades. Logging full prompts and responses would put PHI into the logging platform, which is not approved for it. Last week a model update was followed by a run of drafts that were cut off before the follow-up section, which nobody noticed for two days. Physicians can rate drafts with a thumbs up or down in the EHR. Which monitoring fits?",
+   "stem": "After launch, informatics wants to know quickly if drafting quality or reliability degrades. Logging full prompts and responses would put PHI into the logging platform, which is not approved for it, although a PHI-redaction add-on for the platform is in procurement and expected next quarter. Last week a model update was followed by a run of drafts that were cut off before the follow-up section, which nobody noticed for two days. Physicians can rate drafts with a thumbs up or down in the EHR, and about 20% do. What should the team monitor?",
    "options": [
     {
      "t": "Log `stop_reason`, token usage, latency and the physician rating per response, with no prompt or response text, and alert on rate shifts.",
@@ -192,7 +192,7 @@
     0
    ],
    "explain": "Monitor the signals the API already gives you, such as stop_reason distribution, token usage and latency, alongside user feedback. They detect silent failures like truncation and refusals without logging sensitive content.",
-   "decider": "Catch truncation without logging PHI. Logging full responses would also catch it, but puts PHI on an unapproved platform.",
+   "decider": "Catch truncation now without logging PHI. The redaction add-on may make full logging possible next quarter, but the platform is not approved for PHI today.",
    "verify": false,
    "source": "P guide P3.4"
   }
