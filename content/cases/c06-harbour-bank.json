@@ -137,22 +137,22 @@
    "task": "P1.2",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "The proposed SAR design has Claude gather evidence through case system tools, draft the narrative, and save the draft for an investigator to edit and file. The case API allows 20 requests per second shared across the bank. A typical investigation makes 40 to 60 tool calls, and at month-end investigators start about 200 drafts in the same hour. Draft generation takes about 25 seconds of model time, and an investigator has asked whether a faster model would help at month-end. The bank is on a usage tier that comfortably covers the expected Claude token volume. What is most likely to fail first at month-end?",
+   "stem": "The proposed SAR design has Claude gather evidence through case system tools, draft the narrative, and save the draft for an investigator to edit and file. The case API allows 20 requests per second shared across the bank. A typical investigation makes 40 to 60 tool calls, and at month-end about 200 drafts are started within the same few minutes. Draft generation takes about 25 seconds of model time, and an investigator has asked whether a faster model would help at month-end. The bank is on a usage tier that comfortably covers the expected Claude token volume. What is most likely to fail first at month-end?",
    "options": [
     {
-     "t": "The Claude rate limits, because 200 concurrent drafts will exceed the bank's input tokens per minute.",
+     "t": "The Claude rate limits, as concurrent drafts exceed the bank's input tokens per minute.",
      "why": "The scenario says the usage tier comfortably covers the token volume, so the model side is not the binding constraint."
     },
     {
-     "t": "The case API, because 200 drafts making 40 to 60 calls each will saturate its shared 20 requests per second.",
+     "t": "The case API's shared request limit, as tool calls from concurrent drafts queue behind it.",
      "why": "Wins. 200 drafts times 50 calls is about 10,000 calls in the busy period, bursty and shared with the rest of the bank."
     },
     {
-     "t": "Model latency, because 25 seconds of generation per draft will exceed investigators' patience at month-end.",
+     "t": "Model latency, as generation time per draft exceeds investigators' patience at month-end.",
      "why": "Twenty-five seconds per draft is the same at month-end as on any other day, so latency is not what changes."
     },
     {
-     "t": "The case API, because the drafting service will time out waiting for Claude responses and retry each tool call.",
+     "t": "The case API's response time, as the drafting service times out waiting and retries each tool call.",
      "why": "Right component, wrong mechanism. The problem is call volume against a shared limit, not timeouts waiting on Claude."
     }
    ],

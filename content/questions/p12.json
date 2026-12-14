@@ -689,7 +689,7 @@
     "why": "Speeds the job nobody is waiting on and does nothing to reduce cost."
    },
    {
-    "t": "Submit through the Message Batches API, which suits non-blocking work within 24 hours at lower cost.",
+    "t": "Submit the statements through the Message Batches API at the start of the window.",
     "why": "A latency-tolerant, high-volume job gets the batch discount without breaking the SLA."
    }
   ],
@@ -1513,7 +1513,7 @@
     "why": "Frees space, but a summary is lossy and may drop extracted values, which must not be lost."
    },
    {
-    "t": "Return only the three extracted fields from the tool and clear stale results with context editing.",
+    "t": "Have the tool return only what the agent needs from each page, and clear stale results with context editing.",
     "why": "The raw pages are the bulk and the agent needs only the fields, so cutting them preserves everything relevant."
    }
   ],

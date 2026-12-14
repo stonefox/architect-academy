@@ -1432,7 +1432,7 @@
   "stem": "Two engineers fork a session to try different migration plans from the same analysis. Branch A edits files on disk. What risk should branch B's owner expect?",
   "options": [
    {
-    "t": "Branch B's earlier reads may be stale, because forks copy the conversation but share the same files on disk.",
+    "t": "Branch B's earlier reads may be stale, because a fork copies the conversation, not the working directory.",
     "why": "Forking branches the conversation only. Both branches share the filesystem, so tool results can go stale."
    },
    {

@@ -1334,7 +1334,7 @@
     "why": "Skills are on demand, so every pipeline prompt must remember to name it. CLAUDE.md loads without being invoked."
    },
    {
-    "t": "In the project's `CLAUDE.md`: testing standards, test criteria and fixtures.",
+    "t": "In the project's `CLAUDE.md`, committed to the repository.",
     "why": "CLAUDE.md is the mechanism for giving CI-invoked Claude Code project context, and it loads automatically."
    }
   ],

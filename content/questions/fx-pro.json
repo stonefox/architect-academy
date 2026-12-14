@@ -1074,20 +1074,20 @@
   "stem": "A team wants a hosted service to reach an MCP server through the Messages API's MCP connector, without changing the server's tools. Their server currently runs as a local stdio process on a developer laptop. What is the problem?",
   "options": [
    {
-    "t": "The connector needs OAuth set up, and OAuth is what lets the API reach local processes",
+    "t": "The connector needs OAuth configured before it can reach the server.",
     "why": "OAuth authorises access. It does not make a laptop process reachable."
    },
    {
-    "t": "Run the agent through Claude Code instead, which proxies stdio servers to the API",
-    "why": "Would work for local use, but the stem requires the Messages API connector from a hosted service."
+    "t": "The connector only works from Claude Code sessions, not from hosted services.",
+    "why": "False. The MCP connector is a Messages API feature, so a hosted service can use it."
    },
    {
-    "t": "Rewrite the tools as client-side tool definitions inside each request",
-    "why": "Would work, but it abandons the MCP connector and the server that the team wants to keep."
+    "t": "The tools must first be rewritten as client-side tool definitions for the API to accept them.",
+    "why": "That would abandon the MCP connector and the server the team wants to keep. The connector accepts MCP servers as they are, if it can reach them."
    },
    {
-    "t": "The connector needs a network-reachable server, so a local stdio process fails",
-    "why": "Correct. A server must be network accessible for the API to connect to it."
+    "t": "Anthropic's API connects to the server over the network, and a process on a laptop is not reachable.",
+    "why": "Correct. The connector calls the server from Anthropic's side, so the server must be network accessible."
    }
   ],
   "answer": [
@@ -1267,7 +1267,7 @@
     "why": "Would work, but the evidence comes from a layer the team built, which the stem excludes."
    },
    {
-    "t": "Use the cloud provider's own Claude surface, with its IAM and audit trail",
+    "t": "Use Claude through the cloud platform's model service, such as Amazon Bedrock or Vertex AI.",
     "why": "Correct. Calls then run under the provider's identity and are recorded in its native trail."
    },
    {

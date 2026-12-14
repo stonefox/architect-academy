@@ -665,7 +665,7 @@
     "why": "It handles 62% of calls but only 4% of spend, so even free it would save little."
    },
    {
-    "t": "Move `draft_reply` to the mid tier, as it holds most of the spend and clears the floor.",
+    "t": "Move `draft_reply` to the mid tier, since it carries most of the spend.",
     "why": "Draft is 71% of spend, and the measured 94% on the mid tier stays above the 92% floor."
    },
    {

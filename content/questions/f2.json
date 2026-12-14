@@ -774,7 +774,7 @@
     "why": "The issue is selection complexity, not whether the definitions fit. More context does not sharpen choices."
    },
    {
-    "t": "Give each subagent only the 4 to 6 tools its role needs, instead of the full set.",
+    "t": "Give each subagent only the 4 to 6 tools its role needs.",
     "why": "Too many tools raises decision complexity and degrades selection reliability. Role-scoped sets keep each choice small using roles that already exist."
    }
   ],

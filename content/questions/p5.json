@@ -457,19 +457,19 @@
   },
   "options": [
    {
-    "t": "R3, R2, R1, R4 (likelihood x exposure, ignoring impact)",
+    "t": "R3, R2, R1, R4",
     "why": "Drops impact from the product. R3 jumps ahead of R2 even though R2 has far higher impact, so it is not the L x I x E ordering."
    },
    {
-    "t": "R2, R1, R3, R4 (highest impact first, then register order)",
+    "t": "R2, R1, R3, R4",
     "why": "Orders by impact alone. R3 (L5, E5) outscores R1 on the full product, so the tie among impact-2 risks is broken wrongly."
    },
    {
-    "t": "R2, R3, R1, R4 (by L x I x E)",
+    "t": "R2, R3, R1, R4",
     "why": "Wins. The scores are 75, 50, 24 and 16."
    },
    {
-    "t": "R3, R1, R4, R2 (likelihood only)",
+    "t": "R3, R1, R4, R2",
     "why": "Ranks by likelihood only, which puts the highest-impact, widest-reach risk (R2) last."
    }
   ],

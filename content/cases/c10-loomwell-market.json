@@ -176,7 +176,7 @@
      "why": "A useful layer, but on its own it leaves an irreversible action open to a well-crafted injection."
     },
     {
-     "t": "Remove the release funds tool, so that funds are only released by the existing nightly job when delivery is confirmed.",
+     "t": "Take the release funds tool away from the agent, leaving case closure automated.",
      "why": "Wins. The irreversible action depends on verified data, not on the model's reading of text a seller controls."
     },
     {
