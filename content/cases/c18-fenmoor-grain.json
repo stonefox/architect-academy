@@ -1,0 +1,232 @@
+{
+ "id": "C18",
+ "title": "Fenmoor Grain Cooperative",
+ "industry": "Arable farming cooperative",
+ "text": "Fenmoor Grain Cooperative is owned by 640 arable farms across the Fens and East Anglia. It runs four central grain stores, where store managers take in members' wheat, barley and oilseed rape at harvest and test each load for moisture, specific weight and admixture before it is dried and binned. A grain marketing desk of nine traders sells the pooled crop forward to millers, maltsters and crushers, and tracks each member's forward contracts against what the member has actually delivered.\n\nThe cooperative's agronomy service has 28 qualified agronomists who walk members' fields and write crop protection recommendations: which approved product, at what rate per hectare, in which spray window. Every recommendation is signed off by an agronomist before a member sees it, and each must quote the product's MAPP approval number. The compliance manager owns the audit trail, and finance watches the monthly Claude bill line by line.\n\nA six-person platform team builds on the cooperative's own Claude API organisation with standard data retention. It runs three Messages API workloads: an agronomy agent on Claude Opus 5.5 that drafts spray recommendations from field histories, weather windows and manufacturers' label PDFs and writes drafts into the farm management system; an intake pipeline on Claude Haiku 5.5 that reads photos of weighbridge tickets at the stores; and a marketing desk assistant on Claude Sonnet 5.5 that pulls trade press market reports and reaches the trading platform, the ERP and the haulage booking system through MCP servers.",
+ "questions": [
+  {
+   "id": "P3.8-C181",
+   "task": "P3.8",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The agronomy agent often asks for two field histories and a spray-window forecast in a single response, and the team's latency target for a draft recommendation is 40 seconds. In one run the weather_window call failed because the forecast provider returned HTTP 503, while both field_history calls succeeded. The senior agronomist wants Claude told plainly that the forecast is missing so that it does not propose a spray date. A developer proposes switching parallel calls off so that failures are easier to trace. The forecast provider's contract allows 20 requests a minute, far above the agent's usage. Every draft is still signed off by an agronomist before a member sees it. Which follow-up request should the loop send?",
+   "options": [
+    {
+     "t": "One user message that opens with a text block saying the forecast is unavailable, followed by all three tool_result blocks, the weather one marked is_error.",
+     "why": "Text before the tool_result blocks is rejected with a 400 (tool_use ids found without tool_result blocks immediately after). tool_result blocks must come first in the user message."
+    },
+    {
+     "t": "One user message holding the two field_history tool_result blocks, followed by a text block telling Claude that the weather forecast is unavailable.",
+     "why": "Every tool_use block needs a matching tool_result, even when the tool failed. Leaving out the weather result and explaining in text fails with the same 400."
+    },
+    {
+     "t": "One user message holding all three tool_result blocks, the weather one carrying the provider's 503 message with is_error set to true, and nothing else.",
+     "why": "Wins. All results go together in one user message, matched by tool_use_id, and the failed call is reported with is_error and an instructive message. That tells Claude the forecast is missing, which meets the senior agronomist's need without any extra text."
+    },
+    {
+     "t": "Three user messages, one per tool_result block with the weather one marked is_error, and disable_parallel_tool_use set in tool_choice from then on.",
+     "why": "Results split across separate user messages teach Claude to stop making parallel calls, and switching parallel use off adds round trips against the 40-second target. Neither is needed to report one failure."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Return one tool_result for every tool_use block, all in one user message, tool_result blocks first. A failed call gets is_error: true with a clear message rather than being dropped or explained in a text block.",
+   "decider": "One user message with every tool_result, failures flagged with is_error. The agronomist's request is met by the error content itself; the rate limit is irrelevant to a 503; and switching off parallel calls only costs latency.",
+   "verify": false,
+   "source": "Claude docs: Handle tool calls; Parallel tool use (platform.claude.com, Dec 2026)"
+  },
+  {
+   "id": "P2.3-C182",
+   "task": "P2.3",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The intake pipeline sends each weighbridge ticket photo to Claude Haiku 5.5 with a single tool, record_intake, whose schema holds the load's tonnage, moisture, specific weight and an optional admixture figure, and the store system rejects any load where tonnage arrives as text. Every ticket must produce exactly one record_intake call, never a chat reply and never two calls. The developer copied the request settings from the agronomy agent, which runs on Claude Opus 5.5 with tool_choice auto. Store managers would like a one-line plain-English summary ahead of the data on their intake screen. Haiku 5.5 thinks by default, and the developer is unsure whether forcing a tool is allowed with thinking on. The stores handle about 900 tickets a day at harvest. Which request configuration should the pipeline use?",
+   "options": [
+    {
+     "t": "tool_choice {\"type\": \"tool\", \"name\": \"record_intake\", \"disable_parallel_tool_use\": true}, with strict: true on record_intake.",
+     "why": "Wins. Haiku 5.5 accepts forced tool use even with thinking on by default; the forced call simply skips thinking. With tool and disable_parallel_tool_use, Claude makes exactly one call, and strict guarantees numeric tonnage. The screen summary can be built by the pipeline from the recorded fields."
+    },
+    {
+     "t": "tool_choice {\"type\": \"auto\", \"disable_parallel_tool_use\": true}, with strict: true on record_intake and a prompt to always call it.",
+     "why": "With auto, disable_parallel_tool_use means at most one call, so Claude can still answer in text with no call. The Opus 5.5 settings were a workaround for a model that rejects forced tool use; Haiku 5.5 does not."
+    },
+    {
+     "t": "tool_choice {\"type\": \"any\", \"disable_parallel_tool_use\": true}, with no strict flag, leaving the store system to reject bad tonnage.",
+     "why": "any with disable_parallel_tool_use does give exactly one call, but without strict the input is not schema-guaranteed, so tonnage can still arrive as text and the store system rejects the load."
+    },
+    {
+     "t": "tool_choice {\"type\": \"tool\", \"name\": \"record_intake\"}, with strict: true and disable_parallel_tool_use: true as a top-level request field.",
+     "why": "disable_parallel_tool_use is not a top-level request parameter; it goes inside the tool_choice object. Placed at the top level it does not limit the response to one call."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Haiku 5.5 accepts tool_choice any and tool (only Opus 5.5, Sonnet 5.5 and Fable/Mythos 5.1 to 5.2 reject them). tool or any plus disable_parallel_tool_use inside tool_choice gives exactly one call, and strict: true guarantees schema-valid input.",
+   "decider": "Exactly one schema-valid call: forced tool_choice with disable_parallel_tool_use inside it, plus strict. The copied Opus settings, the wish for a summary and default thinking do not prevent forcing on Haiku 5.5.",
+   "verify": false,
+   "source": "Claude docs: Define tools (forcing tool use); Parallel tool use; Strict tool use (platform.claude.com, Dec 2026)"
+  },
+  {
+   "id": "P5.1-C183",
+   "task": "P5.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The agronomy agent on Claude Opus 5.5 has 22 user-defined tools: four write tools that create or amend draft recommendations in the farm management system, and 18 read-only lookups. Last month a write call sent a product rate of \"0.5 l\" as a string, and the farm management system stored it as zero. The four write tools have 10 optional parameters between them, and each lookup has two optional parameters. The lead developer wants strict: true on every tool for consistency, and the compliance manager wants a write tool called as soon as an agronomist approves a draft. Claude has rarely chosen the wrong lookup, and lookup inputs only ever go to read queries. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "strict: true on all 22 tools, tool_choice auto, and a system prompt instruction to call a write tool once a draft is approved.",
+     "why": "Over the limits for one request: at most 20 strict tools and 24 optional parameters across all strict schemas. 22 tools with 46 optional parameters is rejected with a 400."
+    },
+    {
+     "t": "strict: true on the four write tools, and tool_choice {\"type\": \"any\"} on the request that follows an agronomist's approval.",
+     "why": "Claude Opus 5.5 rejects tool_choice any and tool with a 400, so the approval request fails. On this model the call has to be steered by prompt (and checked in code)."
+    },
+    {
+     "t": "strict: true on the four write tools and the eight busiest lookups, tool_choice auto, and an instruction to write once a draft is approved.",
+     "why": "Twelve strict tools is within the 20-tool limit, but 10 plus 16 optional parameters makes 26, over the 24 allowed across all strict schemas, so the request is rejected."
+    },
+    {
+     "t": "strict: true on the four write tools only, tool_choice auto, and a system prompt instruction to call a write tool once a draft is approved.",
+     "why": "Wins. Four strict tools with 10 optional parameters sit within the limits and guarantee typed rates where the damage happened. Lookups are low-risk, and forcing is not available on Opus 5.5, so auto plus an instruction is the supported route."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Strict tool use has per-request limits: 20 strict tools, 24 optional parameters and 16 union-type parameters across all strict schemas. Mark only the tools where schema violations cause harm, and on Opus 5.5 keep tool_choice auto.",
+   "decider": "Strict on the write tools only. The consistency preference breaks the 20-tool and 24-parameter limits, adding busy lookups breaks the parameter limit, and forced tool_choice is rejected on Opus 5.5.",
+   "verify": false,
+   "source": "Claude docs: Structured outputs (schema complexity limits); Strict tool use; Define tools (platform.claude.com, Dec 2026)"
+  },
+  {
+   "id": "P4.5-C184",
+   "task": "P4.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The agronomy agent has the web_fetch server tool for manufacturers' label PDFs alongside the client tool field_history. One response came back with stop_reason tool_use, a server_tool_use block for web_fetch that has no result block, and a tool_use block for field_history. The loop has run field_history and must now send the follow-up request. The compliance manager wants a reminder to quote each product's MAPP number sent with every turn, and the developer knows text after tool_result blocks is allowed. Finance has asked the team to send only the tool definitions each request needs, to save input tokens. The loop already resends paused content correctly when it sees pause_turn. Which follow-up request should the loop send?",
+   "options": [
+    {
+     "t": "The same tools array, the assistant content unchanged, and a user message with the field_history tool_result followed by the MAPP reminder as text.",
+     "why": "Text after the results ends the turn while the web_fetch call is still waiting, so the request fails with a 400. Text after tool_result blocks is only fine when the turn called client tools alone."
+    },
+    {
+     "t": "The same tools array, the assistant content unchanged, and a user message that contains only the field_history tool_result block.",
+     "why": "Wins. In a mixed turn the API holds the server tool until the client results arrive. A user message of only tool_result blocks, with web_fetch still defined, lets the API run the fetch and continue. The MAPP reminder belongs in the system prompt, not in this message."
+    },
+    {
+     "t": "The same tools array, the assistant content unchanged, and a user message with the field_history tool_result and an is_error result for the web_fetch call.",
+     "why": "You never send a tool_result for a server tool's srvtoolu_ id. The fetch has not failed; it is waiting to run on the next request."
+    },
+    {
+     "t": "A tools array without web_fetch, the assistant content unchanged, and a user message that contains only the field_history tool_result block.",
+     "why": "The waiting server tool must still be defined, or the request fails with a 400 saying no web_fetch tool was provided. Trimming definitions is a cost idea that breaks this turn."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "When a server tool and a client tool are called together, the response has stop_reason tool_use and a server_tool_use block with no result. Reply with only the client tool_result blocks, keep the same tools, and the API then runs the server tool.",
+   "decider": "Only tool_result blocks, same tools. Text after results is allowed for client-only turns but not while a server tool waits, which is why the MAPP reminder can't ride along; dropping web_fetch to save tokens breaks the resume; pause_turn handling does not apply because the stop reason is tool_use.",
+   "verify": false,
+   "source": "Claude docs: Server tools (mixing server and client tools); Stop reasons and fallback; Handle tool calls (platform.claude.com, Dec 2026)"
+  },
+  {
+   "id": "P3.7-C185",
+   "task": "P3.7",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The marketing desk assistant on Claude Sonnet 5.5 connects through the MCP connector to the trading platform, the ERP and the haulage booking system, which together expose 170 tools, plus five user-defined tools that traders use in almost every conversation. The definitions cost about 50,000 input tokens per request, and a cache_control breakpoint sits on the last tool. Wrong tool choices have risen as the servers added tools, and the ERP team adds more every month. Haulage tools are needed in about one conversation in ten. A trader suggests moving to Claude Opus 5.5 because it is better at telling similar tools apart. The desk wants each conversation's cached prefix to stay valid from first turn to last. Which setup should the team adopt?",
+   "options": [
+    {
+     "t": "Add a tool search tool and set defer_loading on every tool in the request, the search tool and five user-defined tools included, with the breakpoint left on the last tool.",
+     "why": "At least one tool, normally the search tool itself, must stay loaded; with everything deferred the API returns a 400. A deferred tool also cannot carry cache_control."
+    },
+    {
+     "t": "Send only the five user-defined tools at first, and add the relevant MCP toolset to the tools array once a conversation turns to haulage or ERP work.",
+     "why": "Changing the tools array mid-conversation modifies tool definitions, which invalidates the whole cache. Deferred loading from the first request is the way to add tools without breaking it."
+    },
+    {
+     "t": "Add a tool search tool, set defer_loading in each MCP toolset's default_config, and keep the five user-defined tools loaded with the breakpoint on the last of them.",
+     "why": "Wins. MCP tools are deferred at the toolset level and load inline as tool_reference blocks when searched for, so the cached prefix stays valid. The most-used tools stay loaded, and the breakpoint sits on a non-deferred tool."
+    },
+    {
+     "t": "Add a tool search tool, keep the five user-defined tools loaded, and leave the MCP toolsets out of the request until a search turns up one of their tools.",
+     "why": "Search only covers tools defined in the request: every deferred definition must still be sent so the API can search and expand it. Tools left out can never be found."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Tool search with defer_loading keeps large tool sets out of context and preserves the prompt cache, because discovered tools are appended as tool_reference blocks. For MCP connector tools set defer_loading in the toolset's default_config; keep the search tool and a few frequent tools loaded.",
+   "decider": "Deferred loading at the MCP toolset level with frequent tools loaded. A bigger model does not fix 170 tools of context, adding toolsets later breaks the cache, and deferring everything or leaving definitions out is rejected or unsearchable.",
+   "verify": false,
+   "source": "Claude docs: Tool search tool; Tool use with prompt caching; MCP connector (platform.claude.com, Dec 2026)"
+  },
+  {
+   "id": "P4.6-C186",
+   "task": "P4.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Each morning the marketing desk checks all 40 members with open forward contracts, calling get_contract_position once per member, and each call returns about 6,000 tokens of delivery and pricing rows when the desk only needs the members who are short of their contracted tonnage. The tool has strict: true because a type error once booked 28 tonnes as 2.8. The analytics team already runs code_execution_20250825 for its own reports and offers to share that tool configuration. The desk head wants the tool forced so that no member is ever skipped. The cooperative uses the Claude API directly with standard data retention, and the assistant runs on Claude Sonnet 5.5. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "code_execution_20260120 in tools, the code execution caller in get_contract_position's allowed_callers, and strict: true kept on the tool.",
+     "why": "A user-defined tool with strict: true cannot list a code execution caller in allowed_callers, so this request is rejected."
+    },
+    {
+     "t": "code_execution_20250825 shared with analytics, the code execution caller in the tool's allowed_callers, and strict replaced by input checks in the handler.",
+     "why": "Programmatic tool calling needs code_execution_20260120 or later. The analytics team's older version cannot call the tool from code."
+    },
+    {
+     "t": "code_execution_20260120 in tools, the code execution caller in allowed_callers, strict replaced by handler checks, and tool_choice naming the tool.",
+     "why": "tool_choice cannot name a tool whose allowed_callers lacks direct (400), and Sonnet 5.5 rejects forced tool_choice anyway. Claude's script loops over every member, which covers the desk head's concern."
+    },
+    {
+     "t": "code_execution_20260120 in tools, the code execution caller in get_contract_position's allowed_callers, and strict replaced by input checks in the handler.",
+     "why": "Wins. Claude's script calls the tool 40 times and filters the rows in the container, so only the short members reach the context. Strict is not supported with programmatic calling, so the type guard moves to the handler."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Programmatic tool calling (code_execution_20260120 or later plus allowed_callers) keeps intermediate tool results out of Claude's context, which suits fan-out over many items. It is incompatible with strict tools, forced tool_choice and disable_parallel_tool_use.",
+   "decider": "Programmatic calling with the newer code execution version and the type check moved to the handler. The old shared version can't call tools, strict blocks the code execution caller, and forcing is rejected on both counts; standard retention means PTC's lack of ZDR doesn't matter.",
+   "verify": false,
+   "source": "Claude docs: Programmatic tool calling; Tool reference (tool definition properties) (platform.claude.com, Dec 2026)"
+  },
+  {
+   "id": "P3.4-C187",
+   "task": "P3.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The marketing desk assistant uses web_search_20250305 with max_uses set to 3 and an allowed_domains list of trade press sites to pull the morning market reports. The team's dashboard alerts on any non-200 response from the Messages API and has stayed green all harvest. Traders say that on busy mornings the assistant reports it could not retrieve the report, and on other days answers with no citations at all. Finance points out that searches cost $10 per 1,000 and asks whether failed searches are billed. A developer suggests treating pause_turn as the failure signal, since it shows up on long research turns. Which monitoring change should the team make?",
+   "options": [
+    {
+     "t": "Alert separately on HTTP 429 and 5xx responses from the Messages API, and raise max_uses to 10 so that busy mornings have room to retry.",
+     "why": "Web search errors come back inside a 200 response, so status-code alerts stay green. Raising max_uses may hide a symptom but gives no visibility."
+    },
+    {
+     "t": "Inspect each web_search_tool_result and log its error_code when the content is an error object, with usage.server_tool_use.web_search_requests.",
+     "why": "Wins. Server tool errors such as max_uses_exceeded or too_many_requests are returned as a web_search_tool_result_error inside a successful response. Logging them with the search count shows the failure rate, and failed searches are not billed."
+    },
+    {
+     "t": "Inspect each web_search_tool_result, and when one fails, send back an is_error tool_result for its srvtoolu_ id so that Claude retries the search.",
+     "why": "You never send a tool_result for a server tool's call. The error is already in the result block, and this is a retry tactic rather than monitoring."
+    },
+    {
+     "t": "Count responses whose stop_reason is pause_turn as failed searches, and alert whenever that daily count rises above its usual harvest level.",
+     "why": "pause_turn means the server-side loop hit its iteration limit, not that a search failed. Errors come back with normal stop reasons."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Server tools report errors as content: web_search_tool_result with a web_search_tool_result_error and an error_code, in an HTTP 200 response. Monitor the result blocks, not status codes. Failed searches are not billed.",
+   "decider": "Errors live inside web_search_tool_result blocks. HTTP alerts can't see them; pause_turn is an iteration limit, not an error; and the billing question is answered (failed searches aren't billed) without changing the design.",
+   "verify": false,
+   "source": "Claude docs: Web search tool (errors, usage and pricing); Handle tool calls; Server tools (platform.claude.com, Dec 2026)"
+  }
+ ]
+}

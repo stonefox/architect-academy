@@ -41,12 +41,12 @@ Checked against platform.claude.com and code.claude.com docs in December 2026. W
 
 - stop_reason values: end_turn, max_tokens, stop_sequence, tool_use, pause_turn (server-tool loop hit its iteration limit; send the content back unchanged as the assistant turn with the same tools and no new user message), refusal, model_context_window_exceeded.
 - If max_tokens truncates a tool_use block, retry with a higher max_tokens.
-- Tool results go in a **user** message immediately after the assistant tool_use turn (sent back unchanged), with one tool_result per tool_use matched by `tool_use_id`. tool_result blocks come **first** in the content array, and text before them is a 400. Text after them is allowed but causes empty end_turn responses ("Never add text blocks immediately after tool results").
+- Tool results go in a **user** message immediately after the assistant tool_use turn (sent back unchanged), with one tool_result per tool_use matched by `tool_use_id`. tool_result blocks come **first** in the content array, and text before them is a 400. Text after them is allowed but causes empty end_turn responses ("Never add text blocks immediately after tool results"). (Dec 2026 docs: text after the results is only allowed when the turn called client tools alone. If the turn also called a server tool with no result yet, or has pending programmatic calls, the message must hold only `tool_result` blocks, or the request returns 400.)
 - Parallel tool calls: all results go in ONE user message. A call you skip still gets a tool_result with `is_error: true`.
 - `disable_parallel_tool_use` goes inside tool_choice. With auto it allows at most one tool; with any or tool, exactly one.
 - tool_choice: auto (default with tools), any, tool (+name), none. With any/tool the response starts with the tool call, so there's no text before it. Manual extended thinking does not allow any/tool. **Opus 5.5, Sonnet 5.5, Fable/Mythos 5.1–5.2 reject any/tool with a 400**; use auto + `strict: true` + instruction.
 - `strict: true` on a tool definition guarantees schema-valid inputs.
-- Server tools (web search, web fetch, code execution) run on Anthropic's side. You don't send tool_result for them.
+- Server tools (web search, web fetch, code execution) run on Anthropic's side. You don't send tool_result for them. (Dec 2026 docs: when a server tool and a client tool are called in the same parallel group, the API doesn't run the server tool; `stop_reason` is `tool_use`, and you must resend the same `tools` array or get a 400.)
 - Tool search tool: `tool_search_tool_regex_20251119` / `tool_search_tool_bm25_20251119`, with `defer_loading: true` per tool. Returns up to 5 tools per search by default. At least one tool must stay non-deferred. Keep the 3–5 most-used tools loaded. Use it when there are 10+ tools, over 10k tokens of definitions, or accuracy degrades above 30–50 tools. Max 10,000 deferred tools. A deferred tool can't carry cache_control. Not available in Managed Agents.
 
 ## Structured outputs and citations
@@ -513,3 +513,107 @@ Sources: F = https://platform.claude.com/docs/en/build-with-claude/files ; REF =
 ## Keys and Foundry billing (context for scoping questions)
 - Key types: personal key (acts as you; "works in one workspace or in the workspaces where your role allows API use"), service account key ("works in one workspace or in the workspaces where the service account's role allows API use"), legacy workspace key (works only in the workspace it was created in). (https://platform.claude.com/docs/en/manage-claude/api-keys)
 - Foundry bills through the Azure Marketplace in Claude Consumption Units, "invoiced monthly in arrears on your Azure bill"; no CCU balance or commitment. Hosting is chosen per deployment: Hosted on Azure (Global Standard, US Data Zone Standard) or Hosted on Anthropic (Global Standard only). (FDY)
+
+## Tool use in detail (verified against live docs, Dec 2026)
+
+
+Sources (abbreviations used below):
+- OV = https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview
+- DT = https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+- HT = https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls
+- PT = https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+- TS = https://platform.claude.com/docs/en/agents-and-tools/tool-use/troubleshooting-tool-use
+- SR = https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons
+- ST = https://platform.claude.com/docs/en/agents-and-tools/tool-use/strict-tool-use
+- SO = https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+- SV = https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools
+- WS = https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool
+- WF = https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool
+- CE = https://platform.claude.com/docs/en/agents-and-tools/tool-use/code-execution-tool
+- TR = https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-reference
+- TSS = https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool
+- PTC = https://platform.claude.com/docs/en/agents-and-tools/tool-use/programmatic-tool-calling
+- FG = https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming
+- TC = https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-use-with-prompt-caching
+- MCP = https://platform.claude.com/docs/en/agents-and-tools/mcp-connector
+
+## Definitions and where tools run
+- Client tools (user-defined, plus Anthropic-schema client tools such as `bash`, `text_editor`, memory, computer use, browser use) run in your application: response has `stop_reason: "tool_use"` + `tool_use` blocks; you send back `tool_result`. Server tools (`web_search`, `web_fetch`, `code_execution`, `tool_search`, advisor, MCP connector) run on Anthropic's infrastructure. (OV, TR)
+- Tool reference table: memory `memory_20250818`, bash `bash_20250124`, text editor `text_editor_20250728` (Claude 4+) / `text_editor_20250124`, computer use `computer_toolset_20260801` (GA, no beta header; successor to beta `computer_20251124` / `computer_20250124`), browser use `browser_toolset_20260801` — all **Client** execution. Web search `web_search_20260318`/`_20260209`/`_20250305`, web fetch `web_fetch_20260318`/`_20260309`/`_20260209`/`_20250910`, code execution `code_execution_20260521`/`_20260120`/`_20250825`, tool search regex/bm25 `_20251119`, MCP `mcp_toolset` (beta `mcp-client-2025-11-20`), advisor `advisor_20260301` (beta `advisor-tool-2026-03-01`) — **Server**. (TR)
+- User-defined tool: `name` (regex `^[a-zA-Z0-9_-]{1,128}$`), `description`, `input_schema` (JSON Schema), optional `input_examples`. Optional properties on any tool: `cache_control`, `strict`, `defer_loading`, `allowed_callers`, `input_examples`, `eager_input_streaming` (user-defined tools only). (DT, TR)
+- Two property combinations are rejected: `defer_loading: true` + `cache_control` on the same tool; and a user-defined tool with `strict: true` listing a code execution caller in `allowed_callers`. (TR)
+- `input_examples` must validate against the schema (API usually returns 400 for an invalid one; may skip the check e.g. with `pattern`). ~100 tokens per flat example, ~200 for nested. Not available on server tools. (DT, TR)
+- Descriptions are "by far the most important factor in tool performance"; aim for 3–4+ sentences. Consolidate related operations into fewer tools with an `action` parameter; namespace names by service (`github_list_prs`). (DT)
+- A parameter asking for the model's thinking/step-by-step reasoning may cause a `reasoning_extraction` refusal; ask for a short explanation instead. (DT, SO)
+
+## Token cost
+- Tool use adds: the `tools` parameter (names, descriptions, schemas), `tool_use` and `tool_result` blocks, plus an automatic tool-use system prompt. Table (auto/none vs any/tool): Opus 5.5 286 / (blank); Opus 5 286 / 406; Opus 4.8 290 / 410; Opus 4.7 675 / 804; Opus 4.6 497 / 589; Sonnet 5.5 286 / (blank); Sonnet 5 354 / 474; Sonnet 4.6 497 / 589; Haiku 5.5 286 / 406; Haiku 4.5 496 / 588. With no `tools`, `none` adds 0. (OV)
+- Server tools add usage-based charges: web search **$10 per 1,000 searches** plus tokens (search results count as input tokens in this and later turns; failed searches not billed). Web fetch has **no additional charges** beyond tokens. (WS, WF)
+- Code execution: free when `web_search_20260209`+ or `web_fetch_20260209`+ is in the request; otherwise billed by execution time, minimum 5 minutes, **1,550 free hours/org/month**, then **$0.05 per hour per container**; files in the request are billed even if the tool isn't called. (CE)
+
+## Response / result shape
+- `tool_use` block: `id` (e.g. `toolu_...`), `name`, `input`. Computer/browser toolset member calls also carry `toolset_name` (`"computer"`/`"browser"`), and their `tool_result` must echo it. (HT)
+- Loop: add response `content` unchanged as an `assistant` message; add a `user` message with one `tool_result` per `tool_use` (even if the tool failed); send with the same `tools`. (HT)
+- `tool_result`: `tool_use_id`, optional `content` (string or blocks of `text`, `image`, `document`, `search_result`), optional `is_error`. Optional `status` for async tools (`"running"`). Empty result (no content) is allowed. (HT, PT)
+- Ordering: tool_result must immediately follow the assistant tool_use message; tool_result blocks come FIRST in the user content; text before them = 400 ("tool_use ids were found without tool_result blocks immediately after"). Text after them is "correct when the assistant turn calls only client tools". (HT, TS)
+- But: SR "Empty responses with end_turn" lists "Adding text blocks immediately after tool results" as a common cause; best practice "Never add text blocks immediately after tool results". (SR)
+- Parallel: all results in ONE user message; separate user messages per result "teaches" Claude to avoid parallel calls. Execution order is your choice. A call you don't run still gets a `tool_result` with `is_error: true` (e.g. "Not executed: the preceding write_file call failed."). Computer/browser batch actions must run sequentially and stop at first failure. (PT)
+- `is_error: true` for client-tool failure or invalid call; Claude may retry, so cap retries. Write instructive error messages ("Rate limit exceeded. Retry after 60 seconds."). For invalid calls in development, the best fix is better `description`; `strict: true` eliminates invalid calls. (HT)
+- Server tool errors: you don't send `is_error`; the API returns the error inside the tool's result block (HTTP 200). (HT)
+- Untrusted content belongs inside `tool_result` blocks, not `system` or plain user text. Conversely, your own instructions placed inside tool_result content may be flagged as prompt injection; move them to a user turn after the tool_result or a mid-conversation system message. (HT, TS)
+- If `max_tokens` truncates a `tool_use` block, retry with higher `max_tokens`. (SR)
+- Thinking blocks in the latest assistant message cannot be modified when continuing after a tool call (400). (TS)
+- JSON escaping differs between model versions: parse with `json.loads()`/`JSON.parse()`, never raw string match. (TS)
+
+## tool_choice and parallel control
+- Options: `auto` (default with tools), `any` (must use one of the tools), `tool` (named tool), `none` (default with no tools). (DT)
+- `any`/`tool`: response starts with the tool call; no text before it, and it **skips thinking** (no `thinking` block) on every model that accepts forced tool use. For text + a specific tool, use `auto` and an instruction in the user message. (DT)
+- Manual extended thinking (`thinking: {type: "enabled"}`): `any`/`tool` error; adaptive thinking doesn't block forced use. (DT)
+- **Claude Fable 5.2, Mythos 5.2, Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1: `any` and `tool` return a 400** ("Forced tool use not supported"). Use `auto` + strict tool use, or structured outputs for a fixed JSON shape; `none` also works. (DT, PT) Opus 5, Sonnet 5, Haiku 5.5 accept forced use (token table shows any/tool counts for them). (OV)
+- On models that support forcing: `tool_choice: {"type": "any"}` + `strict: true` guarantees a call AND schema-valid input. (DT)
+- `disable_parallel_tool_use: true` goes inside `tool_choice` (not top-level). With `auto`: at most one tool per response (plain text still possible). With `any`/`tool`: exactly one. (PT)
+- `disable_parallel_tool_use` "seems ignored" if set too late: set it on the request that returns `tool_use`. (TS)
+- Changing `tool_choice` or `disable_parallel_tool_use` invalidates the messages cache (tools and system stay cached). Modifying tool definitions invalidates everything. Toggling web search/web fetch invalidates system + messages. (TC, DT)
+
+## Strict tool use and structured outputs
+- `strict: true` top-level on a tool definition: grammar-constrained sampling; guarantees `input` follows `input_schema` and `name` is valid. Available on every model, all platforms, stable. (ST)
+- Not accepted on `computer_toolset_20260801` / `browser_toolset_20260801`, nor `mcp_toolset`. (ST, TR)
+- JSON outputs = `output_config.format` with `type: "json_schema"`; JSON arrives in the response's text block. Strict tool use controls how Claude calls tools; JSON outputs control what Claude says; they can be combined. Old `output_format` is deprecated (needs `structured-outputs-2025-11-13` header or 400). (SO)
+- Schema limits (both features): `additionalProperties` must be `false`; no numeric constraints (`minimum`, `maximum`, `multipleOf`), no `minLength`/`maxLength`, array `minItems` only 0 or 1; no `oneOf` (use `anyOf`), no `not`, no external `$ref`; regex without backreferences, lookaround, `\b`. Unsupported features = 400. SDK helpers move unsupported constraints into descriptions and validate client-side. (SO)
+- Complexity limits per request: **20 strict tools**, **24 optional parameters** total across all strict schemas, **16 union-type parameters**; "Schema is too complex for compilation" 400; 180 s compile timeout. Tip: mark only critical tools strict. (SO)
+- Grammars cached 24h from last use; first use adds latency; changing schema structure or (with tool use) the tool set invalidates; changing only `name`/`description` does not. Changing `output_config.format` invalidates the prompt cache. (SO)
+- Enum/const capitalisation not guaranteed; required properties appear before optional ones in output. `stop_reason: "refusal"` or `"max_tokens"` can produce non-conforming output. (SO)
+- Incompatible with citations (400 with `output_config.format`) and with prefilling. Works with Batches, token counting, streaming. (SO)
+- ZDR: qualified-eligible (excludes Covered Models); only the schema is cached up to 24h. HIPAA eligible, but **PHI must not be in schema definitions** (property names, `enum`, `const`, `pattern`). (ST, SO)
+
+## Server tools
+- `server_tool_use` block, id prefix `srvtoolu_`; result block (e.g. `web_search_tool_result`) paired by `tool_use_id`. Never send a `tool_result` for a `srvtoolu_` id. (SV, TSS)
+- `pause_turn`: server-side loop hit its iteration limit (default 10 per request). Continue by sending the content back unchanged as an assistant message, same tools, **no new user message**; send back the `container` id if present (else new container, files lost). Keep every paused response in `messages`. When Claude stops to call a tool you run, stop reason is `tool_use`, never `pause_turn`. (SR, SV)
+- Mixed turn (server tool + client tool in same parallel group): API does **not** run the server tool, returns `stop_reason: "tool_use"` with a `server_tool_use` block lacking a result. Reply with a user message containing **only** tool_result blocks for the client calls, same `tools` array. Text after the results → 400 "was found without a corresponding `web_search_tool_result` block"; dropping the server tool from `tools` → 400 "but no `web_search` tool was provided". Next response starts with the server tool's result block. Same for `mcp_tool_use`. (SV, SR)
+- Web search errors: HTTP 200 with `web_search_tool_result_error` content and `error_code`: `too_many_requests`, `invalid_tool_input`, `max_uses_exceeded`, `query_too_long`, `request_too_large`, `unavailable`. No results = empty list, not error. Web search disabled by admin in Console → 400 instead. (WS)
+- Web search `max_uses` caps searches per turn; failed searches count. Citations always on (`cited_text` up to 150 chars; doesn't count toward tokens). `encrypted_content` must be passed back unchanged or 400. (WS)
+- Web fetch: can only fetch URLs that appeared earlier in user messages, client tool results, or prior web search/fetch results — not URLs only in Claude's output, the system prompt, or code execution/MCP/tool search results. `url_sources` can exclude sources. Citations optional (off by default). `max_content_tokens` truncates. Error codes include `url_not_allowed`, `url_not_in_prior_context`, `url_not_accessible`, `max_uses_exceeded`. No default `max_uses` limit. (WF)
+- `allowed_domains` or `blocked_domains`, not both (400). No scheme; subdomains included; no wildcard in domain. Request-level allowed list must be a subset of org-level Console list. (SV)
+- `_20260209`+ web tools use dynamic filtering (code execution) and default `allowed_callers` to `["code_execution_20260120"]`; not ZDR-eligible by default; set `allowed_callers: ["direct"]` to disable dynamic filtering for ZDR. Basic `web_search_20250305` / `web_fetch_20250910` are ZDR-eligible. (SV)
+- Web search platforms: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Foundry hosted on Anthropic; Google Cloud (Google managed) and Foundry on Azure basic `web_search_20250305` only. Bedrock not listed. Web fetch: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Foundry (Azure: only `web_fetch_20250910`). (WS, WF)
+- Code execution: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Foundry hosted on Anthropic. **Not ZDR or HIPAA eligible** (container data up to 30 days). Containers expire 30 days after creation; checkpointed after ~5 min idle. (CE)
+- Server tool results auto-cached with a 5-minute breakpoint when the request already has a `cache_control` marker. (TC)
+
+## Tool search / defer_loading
+- `tool_search_tool_regex_20251119` (Python `re.search` patterns, max 200 chars) / `tool_search_tool_bm25_20251119` (natural language, max 500 chars). Undated aliases exist. (TSS, TR)
+- Send every tool's full definition on every request; `defer_loading: true` keeps it out of context until search returns a `tool_reference`. At least one tool must be non-deferred (normally the search tool); all deferred → 400. Never defer the search tool. Keep 3–5 most-used tools loaded. Up to 5 results by default (`limit` 1–10,000). Max 10,000 deferred tools. (TSS)
+- Deferred tools are excluded from the prompt prefix, so discovering one preserves the prompt cache; strict grammar builds from the full tool list. Adding a tool mid-conversation by prepending it to `tools` breaks the cache — declare it deferred from the start instead. A deferred tool can't carry `cache_control` (400). (TSS, TC, TS)
+- Use when 10+ tools, >10k tokens of definitions, accuracy degrades (30–50 tools), MCP aggregation 200+ tools. Not separately metered. Not available in Managed Agents. ZDR eligible but **HIPAA not eligible**. Bedrock (bedrock-runtime): InvokeModel only, not Converse. (TSS)
+- For MCP connector tools set `defer_loading` on the `mcp_toolset` `default_config` or per tool in `configs`. Custom client-side search: return `tool_reference` blocks in a normal `tool_result`. (TSS)
+
+## Programmatic tool calling (PTC)
+- Requires `code_execution_20260120`+; mark tools with `allowed_callers: ["code_execution_20260120"]` (`"direct"` is the default). Claude writes Python that calls tools as async functions; each call pauses execution and returns a `tool_use` with a `caller` field naming the code execution block. Intermediate results don't enter Claude's context; only final code output does, and programmatic tool results don't count toward token usage. (PTC)
+- Reply rules: user message with **only** `tool_result` blocks (no text even after); content must be string/text (no images/documents); pass the `container` id (required) and same `tools`. Pending call times out after ~4 min (`TimeoutError` inside the code). (PTC)
+- Incompatible: `strict: true` tools; forcing via `tool_choice` (400 if tool_choice names a tool without `"direct"`); `disable_parallel_tool_use: true`; MCP connector tools; computer/browser toolsets; recursive `$ref` schemas. (PTC)
+- `allowed_callers` is not a security boundary. Platforms: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Foundry (hosted on Anthropic). Not ZDR-eligible. Haiku 4.5 doesn't support PTC. Weak fit for strictly sequential workflows (τ²-bench ~8% more cost). (PTC)
+
+## Fine-grained streaming
+- Per-tool `eager_input_streaming: true` (user-defined tools only) with streaming on: no server-side buffering/validation, so input may be partial or invalid JSON; replaces the `fine-grained-tool-streaming-2025-05-14` header (explicit `false` overrides the header). Return unparseable input as a `tool_result` with `is_error: true`. Available on all platforms, ZDR and HIPAA eligible. Toolsets don't accept the header. (FG, TR)
+
+## MCP connector
+- Beta (`mcp-client-2025-11-20`; `mcp-client-2026-09-15` adds tool-list pinning). Public HTTP server (Streamable HTTP or SSE); local STDIO cannot connect. `mcp_toolset` in `tools` with `default_config`/`configs` (`enabled`, `defer_loading`). Blocks `mcp_tool_use` / `mcp_tool_result` (with `is_error`). Platforms: Claude API, Claude Platform on AWS, Google Cloud (Anthropic managed), Foundry — all beta. MCP tools can't be called programmatically. (MCP, PTC)
