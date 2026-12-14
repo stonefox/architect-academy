@@ -352,3 +352,13 @@ h3 { font-size: 16px; margin: 16px 0 8px; }
   .cp-head { cursor: default; pointer-events: none; }
   .cp-chev { display: none; }
 }
+
+/* Cross-out (strike-through) options, as in the real exam */
+.optrow { display: flex; gap: 8px; align-items: stretch; }
+.optrow .opt { flex: 1; min-width: 0; }
+.xout { flex: none; width: 48px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: var(--ink2); font: inherit; font-size: 14px; font-weight: 700; text-decoration: line-through; text-decoration-thickness: 2px; cursor: pointer; padding: 0; }
+.xout:hover:not([disabled]) { border-color: var(--ink2); color: var(--ink); }
+.xout[disabled] { opacity: .4; cursor: default; }
+.optrow.struck .opt { filter: grayscale(1); opacity: .45; }
+.optrow.struck .opt .ot { text-decoration: line-through; text-decoration-thickness: 2px; }
+.optrow.struck .xout { background: var(--line); color: var(--ink); }

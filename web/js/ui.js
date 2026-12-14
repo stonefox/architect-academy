@@ -501,17 +501,37 @@
   function multiNeed(q) { return q.type === 'multi' ? q.answer.length : 1; }
 
   /** Render the body of a question. locked = show graded state with resp. */
+  /* Cross-out (strike-through) of options, as in the real exam. Stored per question on the session so it survives navigation and review. */
+  function struckFor(qid) { return (session && session.x && session.x[qid]) || []; }
+  function toggleStrike(qid, oi) {
+    if (!session) return;
+    session.x = session.x || {};
+    const a = (session.x[qid] || []).slice(); const k = a.indexOf(oi);
+    if (k >= 0) a.splice(k, 1); else a.push(oi);
+    if (a.length) session.x[qid] = a; else delete session.x[qid];
+    saveSession();
+    const b = q$(`#qbody .xout[data-xo="${oi}"]`); if (!b) return;
+    const on = k < 0; b.parentNode.classList.toggle('struck', on); b.setAttribute('aria-pressed', on);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('.xout'); if (!b || b.disabled) return;
+    e.preventDefault(); toggleStrike(b.dataset.xq, +b.dataset.xo);
+  });
+
   function questionBody(q, cur, locked) {
     let body = `<div class="stem">${CAA.text(q.stem)}</div>${artifactHtml(q.artifact)}`;
     const order = cur.order || makeOrder(q);
     if (q.type === 'single' || q.type === 'multi') {
       const resp = cur.resp || [];
+      const struck = struckFor(q.id);
       body += `<div class="opts">` + order.map((oi, k) => {
         const o = q.options[oi]; const sel = resp.indexOf(oi) >= 0; const isAns = q.answer.indexOf(oi) >= 0;
         let cls = 'opt' + (q.type === 'multi' ? ' multi' : '');
         if (locked) cls += isAns ? (sel ? ' right' : ' right missed') : sel ? ' wrong' : '';
         else if (sel) cls += ' sel';
-        return `<button class="${cls}" data-oi="${oi}" ${locked ? 'disabled' : ''}><span class="key">${'ABCDEFG'[k]}</span><span>${CAA.inline(o.t)}${locked ? `<span class="why">${isAns ? '✓ ' : ''}${CAA.inline(o.why)}</span>` : ''}</span></button>`;
+        const x = struck.indexOf(oi) >= 0;
+        return `<div class="optrow${x ? ' struck' : ''}"><button class="${cls}" data-oi="${oi}" ${locked ? 'disabled' : ''}><span class="key">${'ABCDEFG'[k]}</span><span class="ot">${CAA.inline(o.t)}${locked ? `<span class="why">${isAns ? '✓ ' : ''}${CAA.inline(o.why)}</span>` : ''}</span></button>`
+          + `<button class="xout" data-xq="${esc(q.id)}" data-xo="${oi}" aria-pressed="${x}" title="${x ? 'Restore' : 'Cross out'} option ${'ABCDEFG'[k]} (Shift+${'ABCDEFG'[k]})" ${locked ? 'disabled' : ''}>abc</button></div>`;
       }).join('') + `</div>`;
     } else if (q.type === 'order') {
       const resp = cur.resp || order;
@@ -1140,7 +1160,9 @@ Progress is a list of events. With sync on, each device pushes its events to a p
   document.addEventListener('keydown', (e) => {
     if (!location.hash.startsWith('#/play') || !session || e.target.matches('input, textarea')) return;
     const k = e.key;
-    if (/^[1-7a-gA-G]$/.test(k)) {
+    if (e.shiftKey && /^[a-gA-G]$/.test(k)) {
+      const b = qa$('#qbody .xout')[k.toLowerCase().charCodeAt(0) - 97]; if (b && !b.disabled) { b.click(); e.preventDefault(); }
+    } else if (/^[1-7a-gA-G]$/.test(k)) {
       const n = /\d/.test(k) ? +k - 1 : 'abcdefg'.indexOf(k.toLowerCase());
       const b = qa$('#qbody .opt')[n]; if (b && !b.disabled) { b.click(); e.preventDefault(); }
     } else if (k === 'Enter') {
