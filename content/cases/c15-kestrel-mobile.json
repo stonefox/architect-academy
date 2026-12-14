@@ -1,0 +1,232 @@
+{
+ "id": "C15",
+ "title": "Kestrel Mobile",
+ "industry": "Telecommunications",
+ "text": "Kestrel Mobile is a UK mobile network operator with 7 million subscribers. The RAN automation team writes tooling that pushes configuration to radio sites. The BSS team owns rating, charging and the mediation pipeline that turns call detail records (CDRs) into billable events. The number porting team handles port-in and port-out requests with other operators. All teams work in one monorepo, which has a 900-line CLAUDE.md, a `.mcp.json`, shared skills and subagents, and a project hook that posts every edit to the code-quality dashboard.\n\nA platform group owns developer tooling and deploys managed settings to every laptop and to the CI runner images. On the shared runner pool, those settings provide the network inventory (`netinv`) and trouble-ticket (`tickets`) MCP servers through `managedMcpServers`, and deny `Bash(git push *)`. The RAN team's runners sit in a separate restricted pool, because they can reach live network elements, and there the platform group deploys a `managed-mcp.json` instead.\n\nDevelopers use Claude Code on the company's Team plan. Kestrel also has a Claude Console organisation with a workspace per team for API usage. Each team is now adding `claude -p` jobs to its CI pipelines, and several teams want those jobs kept apart from configuration that other teams own.",
+ "questions": [
+  {
+   "id": "P7.2-C151",
+   "task": "P7.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The BSS team is adding a `claude -p` job that checks every mediation merge request against the rating rules, about 400 runs a day, so start-up time matters. The job should load none of the monorepo's hooks, skills, subagents, MCP servers or CLAUDE.md, and it needs only the team's own `rating-rules` MCP server, defined in `ci/rating-mcp.json`. Security requires the job to fetch its Claude credential from the vault at run time rather than keep a static secret in the pipeline. The team has a script, `ci/get-key.sh`, that returns a Console API key for the BSS workspace from the vault. The team lead would rather reuse the `CLAUDE_CODE_OAUTH_TOKEN` secret they generated with `claude setup-token` last month, which is valid for a year. They also blame the 900-line CLAUDE.md for slow starts. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "`--bare --mcp-config ci/rating-mcp.json`, authenticating with the existing `CLAUDE_CODE_OAUTH_TOKEN` pipeline secret.",
+     "why": "Bare mode does not read `CLAUDE_CODE_OAUTH_TOKEN` (nor the claude.ai or Console login), so the job has no credential; the token is also the static secret security ruled out."
+    },
+    {
+     "t": "`--bare --mcp-config ci/rating-mcp.json --settings ci/claude.json`, with that file setting `apiKeyHelper` to `ci/get-key.sh`.",
+     "why": "Wins. Bare mode skips the repository's hooks, skills, subagents, MCP servers and CLAUDE.md, connects only the server passed on the command line, and takes its credential from an `apiKeyHelper` supplied in `--settings`."
+    },
+    {
+     "t": "`--bare --mcp-config ci/rating-mcp.json`, with `apiKeyHelper` set to `ci/get-key.sh` in the monorepo's `.claude/settings.json`.",
+     "why": "In bare mode Claude Code reads `apiKeyHelper` only from `--settings`, so a helper in the project settings file is ignored and the job has no credential."
+    },
+    {
+     "t": "`--strict-mcp-config --mcp-config ci/rating-mcp.json --settings ci/claude.json`, with that file setting `apiKeyHelper` to `ci/get-key.sh`.",
+     "why": "Authentication works and only `rating-rules` connects, but without bare mode the job still loads the project hook, skills, subagents and CLAUDE.md, and starts slower."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "`--bare` skips auto-discovery of hooks, skills, custom commands, subagents, MCP servers, auto memory and CLAUDE.md, and only command-line MCP servers connect. It ignores the claude.ai login, the Console login and `CLAUDE_CODE_OAUTH_TOKEN`, so it needs `ANTHROPIC_API_KEY` or an `apiKeyHelper`, and in bare mode the helper is read only from `--settings`.",
+   "decider": "Bare mode plus a credential it will read. `--strict-mcp-config` handles MCP only; bare ignores the OAuth token whatever its expiry, and reads `apiKeyHelper` only from `--settings`. The CLAUDE.md size is a symptom bare mode removes anyway, not a separate lever.",
+   "verify": false,
+   "source": "Claude Code docs: CLI reference, headless (bare mode), authentication, permissions (Dec 2026)"
+  },
+  {
+   "id": "P7.1-C152",
+   "task": "P7.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The RAN automation team wants a `claude -p` job on its restricted runner pool that dry-runs site configuration changes against its own `ran-sim` MCP server, defined in `ran-sim.json`, and uses none of the servers the platform group deploys there. The platform group's `managed-mcp.json` on that pool lists `netinv` and `tickets`. The RAN lead points out that `--strict-mcp-config` exists to skip every other configured server, and wants to pass `ran-sim` with `--mcp-config`. The `tickets` server often uses most of the 30-second MCP start-up timeout, which slows every job. Only the RAN team uses the restricted pool. The platform group rebuilds the restricted runner image weekly and takes change requests from teams. Which approach should the team take?",
+   "options": [
+    {
+     "t": "Run the job with `--strict-mcp-config --mcp-config ran-sim.json`, so that `ran-sim` is the only server that loads.",
+     "why": "With a `managed-mcp.json` deployed, `--strict-mcp-config` asks to replace the managed set, and Claude Code exits at start-up."
+    },
+    {
+     "t": "Run the job with `--mcp-config ran-sim.json`, and add `deniedMcpServers` entries for `netinv` and `tickets` in the runner's user settings.",
+     "why": "A user-level `deniedMcpServers` entry can stop a managed server, but `managed-mcp.json` takes exclusive control and users can't add servers with `--mcp-config`; outside cloud sessions Claude Code exits at start-up."
+    },
+    {
+     "t": "Add `ran-sim` to the monorepo's `.mcp.json`, and run the job with `--disallowedTools` entries for `mcp__netinv__*` and `mcp__tickets__*`.",
+     "why": "Under `managed-mcp.json`, servers in `.mcp.json` don't load, and denying the tools does not stop `netinv` and `tickets` from connecting."
+    },
+    {
+     "t": "Ask the platform group to change the pool's `managed-mcp.json` to list only `ran-sim`, and run the job without any MCP flags.",
+     "why": "Wins. On a pool with `managed-mcp.json`, only the managed set can supply servers, and the pool serves one team, so the file is the place to define it."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "A `managed-mcp.json` takes exclusive control: servers in `.mcp.json`, `~/.claude.json` and plugins stop loading, users can't add servers with `--mcp-config`, and `--strict-mcp-config` makes Claude Code exit at start-up. The set has to change in the managed file, for example one file per user group or runner pool.",
+   "decider": "Exclusive control by `managed-mcp.json`. No per-run flag can replace or extend the managed set, so the `--strict-mcp-config` advice fails at start-up; the slow `tickets` server disappears once the file no longer lists it.",
+   "verify": false,
+   "source": "Claude Code docs: managed MCP, CLI reference (Dec 2026)"
+  },
+  {
+   "id": "P3.1-C153",
+   "task": "P3.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The number porting team wants a nightly `claude -p` job on the shared runner pool that triages failed port requests by reading the porting logs in the repository with Read, Grep and Glob, and querying the `porting-db` MCP server, defined in `ci/porting-mcp.json`, through its read-only `query` tool. The job must not be able to edit files or run shell commands. The `netinv` and `tickets` tools must not appear in Claude's context, because their long descriptions confused earlier runs. The team lead suggests listing everything the job needs in `--allowedTools`, as the team does on laptops. A security reviewer notes that `claude -p` now starts in Manual mode, so calls nobody approved are denied anyway. The pool has no `managed-mcp.json`. Which flags should the team use?",
+   "options": [
+    {
+     "t": "`--tools \"Read,Grep,Glob\" --strict-mcp-config --mcp-config ci/porting-mcp.json --allowedTools \"mcp__porting-db__query\"`",
+     "why": "Wins. `--tools` limits the built-in tools, and without a `managed-mcp.json` `--strict-mcp-config` leaves the provided `netinv` and `tickets` servers out, so only `porting-db` loads and its query is pre-approved."
+    },
+    {
+     "t": "`--tools \"Read,Grep,Glob\" --mcp-config ci/porting-mcp.json --allowedTools \"mcp__porting-db__query\"`",
+     "why": "`--tools` does not affect MCP tools, so the managed `netinv` and `tickets` servers still load and their tools stay in context."
+    },
+    {
+     "t": "`--allowedTools \"Read,Grep,Glob,mcp__porting-db__query\" --strict-mcp-config --mcp-config ci/porting-mcp.json`",
+     "why": "`--allowedTools` only pre-approves; Bash and Edit stay available, and read-only shell commands run without approval even in Manual mode."
+    },
+    {
+     "t": "`--tools \"Read,Grep,Glob\" --disallowedTools \"mcp__*\" --mcp-config ci/porting-mcp.json --allowedTools \"mcp__porting-db__query\"`",
+     "why": "`mcp__*` removes every MCP tool, `porting-db` included, and a deny can't be carved back out by an allow rule."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "`--tools` restricts which built-in tools exist but doesn't touch MCP tools. `--allowedTools` only skips prompts. `--strict-mcp-config` loads only the `--mcp-config` servers, and without a `managed-mcp.json` it also leaves out servers provided through `managedMcpServers`.",
+   "decider": "Availability versus approval, per tool family. Manual mode denying unapproved calls doesn't remove tools from context, and the laptop habit of `--allowedTools` leaves Bash and Edit in place.",
+   "verify": false,
+   "source": "Claude Code docs: CLI reference, managed MCP, permission modes (Dec 2026)"
+  },
+  {
+   "id": "P5.1-C154",
+   "task": "P5.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The BSS team wants its release job to have Claude write the release notes for each charging release, tag the commit and push the tag to the remote. The job runs on the shared runner pool, where the managed settings deny `Bash(git push *)`. The team lead proposes overriding the rule for this job only, noting that `--settings` takes precedence over the settings files. The platform group has said it will not change the managed policy for one team. Tags must reach the remote within five minutes of the release build, and the pipeline already holds a deploy token that can push tags. The runners are ephemeral containers that are discarded after each job. Which design should the team use?",
+   "options": [
+    {
+     "t": "Pass `--allowedTools \"Bash(git push *)\"` so that the push is pre-approved for this job only.",
+     "why": "A tool denied at any level can't be allowed elsewhere; a managed deny can't be overridden by `--allowedTools`."
+    },
+    {
+     "t": "Pass `--settings` with a `permissions.allow` rule for `Bash(git push *)`, which outranks the project and user files.",
+     "why": "`--settings` sits below managed settings, and deny beats allow across levels, so the managed deny still applies."
+    },
+    {
+     "t": "Let Claude write the notes and create the tag, then push the tag in a later pipeline step that uses the deploy token.",
+     "why": "Wins. No flag lifts a managed deny, so the push moves out of Claude's session into an ordinary pipeline step, which still meets the five-minute target."
+    },
+    {
+     "t": "Pass `--setting-sources project,local` so that the job leaves out the settings that deny the push.",
+     "why": "`--setting-sources` chooses among `user`, `project` and `local` only; managed settings still load and the deny stays."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Managed settings sit above the command line, and permission rules combine so that a deny at any level can't be allowed by another: a managed deny can't be overridden by `--allowedTools`. When policy will not change, do the denied action outside the Claude session.",
+   "decider": "A managed deny wins over every flag. `--settings` does outrank the project and user files, but not managed settings; the ephemeral runners and the five-minute target don't change that.",
+   "verify": true,
+   "source": "Claude Code docs: settings precedence, permissions, CLI reference (Dec 2026)"
+  },
+  {
+   "id": "P3.2-C155",
+   "task": "P3.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The number porting team's `claude -p` job runs with `--setting-sources user` and `--strict-mcp-config`, and authenticates with a `CLAUDE_CODE_OAUTH_TOKEN` secret generated with `claude setup-token` from a Team plan seat four months ago. Since last week every run fails with an authentication error. The shared runner image also exports an `ANTHROPIC_API_KEY` left over from an early pilot, and that key's Console organisation was disabled when the pilot ended. The team lead thinks the OAuth token has expired and wants to generate a new one. Finance wants this job's usage to stay on the Team plan. The platform group won't rebuild the shared image until next month, but each pipeline definition can add or override environment variables for its jobs. What should the team change?",
+   "options": [
+    {
+     "t": "Generate a new token with `claude setup-token` and replace the `CLAUDE_CODE_OAUTH_TOKEN` pipeline secret.",
+     "why": "The token lasts a year, and a fresh one changes nothing: `ANTHROPIC_API_KEY` ranks above `CLAUDE_CODE_OAUTH_TOKEN` and is still the credential in use."
+    },
+    {
+     "t": "Add an `apiKeyHelper` in `--settings` that prints the OAuth token, so the job hands it over explicitly.",
+     "why": "`apiKeyHelper` also ranks below `ANTHROPIC_API_KEY`, so the disabled key is still used."
+    },
+    {
+     "t": "Decline the custom API key once in `/config` on the runner image, so later runs skip the key.",
+     "why": "That approval only applies to interactive sessions; with `-p` the key is always used when present, and the image isn't being rebuilt anyway."
+    },
+    {
+     "t": "Unset `ANTHROPIC_API_KEY` in the job's pipeline definition, and keep the existing OAuth token secret.",
+     "why": "Wins. With the key gone, `CLAUDE_CODE_OAUTH_TOKEN` is the highest credential present, and usage stays on the Team plan."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Credential precedence: cloud provider, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `apiKeyHelper`, `CLAUDE_CODE_OAUTH_TOKEN`, then the `/login` subscription. In `-p` the API key is always used when present, so a stale key in the environment shadows a valid OAuth token.",
+   "decider": "`ANTHROPIC_API_KEY` outranks the OAuth token, and in `-p` it is used without asking. The token's age is a red herring, since setup tokens last a year.",
+   "verify": false,
+   "source": "Claude Code docs: authentication (Dec 2026)"
+  },
+  {
+   "id": "P7.2-C156",
+   "task": "P7.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The BSS team wants a merge-request gate in which Claude reviews mediation changes against 40 rating rules in `ci/rubric.md` and returns a verdict object, `{pass, violations}`, defined in `ci/verdict.json`, that a script reads to pass or fail the pipeline. Claude must still use the repository tools as carefully as it does in interactive sessions. The team lead wants to replace the whole system prompt with the rubric so that Claude thinks only about rating. The schema marks a `detected_at` field with `\"format\": \"date-time\"`. The job sets `--max-turns 8` to cap cost. A run that stops without a verdict must fail the pipeline, not pass it. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "`--system-prompt-file ci/rubric.md --output-format json --json-schema ci/verdict.json`, failing the gate when `structured_output` is absent.",
+     "why": "Replacing the prompt drops Claude Code's tool guidance and safety instructions, which the team wants to keep."
+    },
+    {
+     "t": "`--append-system-prompt-file ci/rubric.md --output-format json --json-schema ci/verdict.json`, failing the gate when `structured_output` is absent.",
+     "why": "Wins. Appending keeps the default tool guidance and safety, the schema-checked verdict lands in `structured_output`, and a missing field means no valid verdict."
+    },
+    {
+     "t": "`--append-system-prompt-file ci/rubric.md --output-format json --json-schema ci/verdict.json`, parsing the verdict from the `result` field.",
+     "why": "With `--json-schema`, the validated object is in `structured_output`; `result` holds the text answer, so the script reads the wrong field."
+    },
+    {
+     "t": "`--append-system-prompt-file ci/rubric.md --output-format text`, with the schema described in the rubric and the verdict parsed from stdout.",
+     "why": "A schema described in the prompt isn't validated, so the script can't rely on the verdict's shape."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Append flags keep the default prompt's tool guidance, safety instructions and coding conventions; replacement flags drop them. `--output-format json` with `--json-schema` returns the validated object in `structured_output`, and if a run ends without valid output, for example at the turn limit, that field is missing.",
+   "decider": "Append, not replace, and check for `structured_output`. The `format` keyword is only an annotation and the turn cap is fine; neither changes the choice.",
+   "verify": false,
+   "source": "Claude Code docs: CLI reference (system prompt flags), headless (structured output) (Dec 2026)"
+  },
+  {
+   "id": "P5.2-C157",
+   "task": "P5.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Kestrel's security team runs a `claude -p` job that reviews repositories from an outside vendor of network probe software before they are merged into the monorepo. A vendor repository could contain its own `.claude/settings.json` hooks and a `.mcp.json`, and nothing from it may run on the runner. The security team relies on an audit hook in the runner image's `~/.claude/settings.json` that sends every tool call to its SIEM, and that hook must keep running. A colleague argues that the runner has never accepted a workspace trust dialog for these folders, so the vendor's configuration is already inert. The job is slow to start, and the security lead has read that bare mode is recommended for scripted runs. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "`--bare`, with the SIEM audit hook passed in a `--settings` file so that it still runs.",
+     "why": "Hooks never run in bare mode, even when passed with `--settings`, so the audit trail stops."
+    },
+    {
+     "t": "`--strict-mcp-config` with `--settings '{\"disableAllHooks\": true}'`, so no repository hook runs.",
+     "why": "Outside managed settings, `disableAllHooks` turns off user hooks as well, so the SIEM hook stops too."
+    },
+    {
+     "t": "`--setting-sources user`, so the run reads neither the repository's settings files nor its `.mcp.json`.",
+     "why": "Wins. Leaving out the project source skips the vendor's hooks and `.mcp.json` servers, while the user settings with the audit hook still load."
+    },
+    {
+     "t": "`--strict-mcp-config` on its own, relying on the untrusted folder to keep repository hooks from running.",
+     "why": "`claude -p` never shows a trust dialog and runs a project's hooks even in an untrusted folder, so the vendor's hooks would run."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Without `--bare`, `claude -p` runs a project's hooks and connects its `.mcp.json` servers even in a folder never trusted. `--setting-sources user` reads neither the project's settings nor its `.mcp.json`; `--bare` would also skip them but runs no hooks at all.",
+   "decider": "Keep user hooks while dropping project configuration. Bare mode is the usual scripted-run recommendation, but only for runs that don't need hooks; workspace trust does not protect `-p` runs.",
+   "verify": false,
+   "source": "Claude Code docs: permissions (what runs before you trust a folder), headless (bare mode), settings reference (Dec 2026)"
+  }
+ ]
+}

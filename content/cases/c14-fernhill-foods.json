@@ -1,0 +1,232 @@
+{
+ "id": "C14",
+ "title": "Fernhill Foods",
+ "industry": "Grocery retail",
+ "text": "Fernhill Foods is a UK supermarket chain with 420 stores, an online grocery service and the Fernhill Plus loyalty scheme. Its e-commerce and loyalty platform team runs the website, ordering and the loyalty ledger; its store systems team scripts changes to tills and store servers across the estate from four hardened jump hosts in the store support centre; its customer services digital team builds tools for the contact centre. The security operations centre (SOC) runs a SIEM with an OTLP receiver.\n\nAbout 400 engineers use Claude Code. Platform and customer services engineers sign in with Console accounts in Fernhill's Claude API organisation. The store systems segment can reach only AWS, so its 35 engineers use Claude Code through Amazon Bedrock with a shared IAM role. Laptops receive managed settings through MDM. The engineering productivity team runs an OpenTelemetry Collector (gRPC on 4317, OTLP/HTTP on 4318) that feeds Prometheus and a log store. The data protection officer (DPO) treats loyalty card numbers, customer phone numbers and order histories as personal data that must stay out of observability tools.\n\nThe customer services team is building a help assistant: a Python service on the Anthropic SDK, running in a `help-prod` workspace, that reaches an orders MCP server through the MCP connector and uses the web search server tool. It also runs a refund claim triage agent on the TypeScript Agent SDK as short-lived Kubernetes jobs. Application traces go to a hosted Honeycomb account.",
+ "questions": [
+  {
+   "id": "P7.1-C141",
+   "task": "P7.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The productivity team wants every engineer's Claude Code to send metrics and events to its collector. Six weeks ago it committed a `.claude/settings.json` to each main repository whose `env` block sets `CLAUDE_CODE_ENABLE_TELEMETRY`, both exporter selectors, the collector's gRPC endpoint and a bearer-token header, yet the dashboard shows only a handful of engineers, all of whom also export the variables in their own shells. A few senior engineers point their metrics at personal Grafana stacks with `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`. Finance needs cost figures from everyone, and the head of engineering says no engineer may turn either signal off or send it elsewhere. Laptops already receive managed settings through MDM, and all run a current Claude Code release. Which configuration should the team use?",
+   "options": [
+    {
+     "t": "Keep the committed project file, and add per-signal metrics and logs endpoint variables to it so they take precedence over engineers' own values.",
+     "why": "Project and local settings ignore the enable flag, exporter selectors, endpoints and headers, which is why only engineers with shell variables report. Adding more ignored keys changes nothing."
+    },
+    {
+     "t": "Put the enable flag, endpoint, protocol and header in managed settings, and have the onboarding script write both exporter selectors into user settings.",
+     "why": "The managed endpoint and header do pin the destination, but exporter selectors follow normal precedence, so an engineer can set `none` or `console` in user settings."
+    },
+    {
+     "t": "Put the enable flag, both exporter selectors, endpoint, protocol and header in managed settings, and delete the telemetry block from the project files.",
+     "why": "Wins. A managed endpoint and header make Claude Code remove engineers' per-signal endpoints, and selectors set in managed settings can't be overridden. The project block was being ignored anyway."
+    },
+    {
+     "t": "Put the enable flag, both exporter selectors, protocol and header in managed settings, and keep the endpoint in each project file so repositories can pick a collector.",
+     "why": "Endpoint variables are ignored in project settings, and the managed header removes developer-set endpoints, so sessions are left with no collector address."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Claude Code ignores telemetry-enabling, destination and content variables in project and local settings, so a repository can't switch telemetry on. Managed settings can: a managed endpoint or header removes developer-set per-signal endpoints, but exporter selectors follow normal precedence and must also be in managed settings to be locked.",
+   "decider": "Where telemetry variables are honoured. Project settings can only turn signals off, and exporter selectors are the one part a user can still override unless managed settings set them. The senior engineers' personal endpoints stop mattering once managed settings set the endpoint and header.",
+   "verify": false,
+   "source": "Claude Code docs: monitoring-usage, settings-reference (Dec 2026)"
+  },
+  {
+   "id": "P3.4-C142",
+   "task": "P3.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Finance wants a monthly Claude Code cost figure for each store systems engineer, alongside the per-user figures it already gets for the Console-authenticated engineers. The store systems engineers run Claude Code through Amazon Bedrock with the shared IAM role, and managed settings already export their metrics to the productivity team's collector. Their cost series arrive, but each carries only a session ID and a random install-level `user.id` that finance can't map to a person. The engineers share the four jump hosts and log in to them with their own directory accounts. The finance lead suggests the Claude Code Analytics API, which supplies the Console engineers' figures today. `OTEL_METRICS_INCLUDE_ACCOUNT_UUID` is not set anywhere. Which change gives finance its figures?",
+   "options": [
+    {
+     "t": "A launch wrapper on the jump hosts that sets `OTEL_RESOURCE_ATTRIBUTES` to the logged-in engineer's employee number before it starts Claude Code.",
+     "why": "Wins. On Bedrock there is no Claude account in the session, so only `user.id` and `session.id` are populated, and the docs say to attach identity per user with `OTEL_RESOURCE_ATTRIBUTES` from managed settings or a launch wrapper. On shared hosts only a wrapper can differ per engineer."
+    },
+    {
+     "t": "Set `OTEL_RESOURCE_INCLUDE_HOST=1` in the managed settings so that every exported series names the jump host the session ran on.",
+     "why": "Host attributes identify the machine, and four shared hosts can't separate 35 engineers. They also go in the resource block, not on metric datapoints."
+    },
+    {
+     "t": "Set `OTEL_METRICS_INCLUDE_ACCOUNT_UUID=true` in the managed settings so that every exported series carries the engineer's account identifiers.",
+     "why": "That attribute is already on by default, and on Bedrock there is no Claude account to report, so the series would not change."
+    },
+    {
+     "t": "Call the Claude Code Analytics API with the organisation's Admin API key and group the store engineers' daily records by actor.",
+     "why": "That API only covers Claude Code usage on the Claude API. Claude Code doesn't send metrics from a cloud provider back to Anthropic, so Bedrock usage never appears in it."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Account identity attributes come from a Claude sign-in. With an API key or a cloud provider such as Bedrock only the anonymous install ID and session ID are set, so per-user attribution comes from `OTEL_RESOURCE_ATTRIBUTES` that you set per user. Anthropic's analytics and the Claude Code Analytics API don't see cloud-provider usage.",
+   "decider": "Bedrock sessions have no Claude account. The Analytics API works for the Console engineers but never sees Bedrock usage, and the account UUID flag is already on with nothing to report; shared hosts make host attributes useless as a person identifier.",
+   "verify": false,
+   "source": "Claude Code docs: monitoring-usage (audit security events), costs; Claude docs: Claude Code Analytics API (Dec 2026)"
+  },
+  {
+   "id": "P5.5-C143",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The SOC wants Claude Code events in its SIEM so analysts can see which shell commands and MCP tools each engineer's sessions ran, and with what arguments. The DPO accepts command lines and tool arguments, which the SOC already collects from shell history, but forbids anything engineers type to Claude or Claude writes back, because engineers often paste loyalty card numbers into prompts. Employee email addresses already appear in the SIEM and are acceptable. The SOC lead proposes also logging prompts so analysts can see intent, with a collector processor that deletes the `prompt` attribute before events reach the SIEM. Tracing is not enabled. Which variables should the team add to the managed telemetry settings?",
+   "options": [
+    {
+     "t": "`OTEL_LOG_TOOL_DETAILS=1` and `OTEL_LOG_RAW_API_BODIES=1`, so analysts can replay each API request next to the commands it produced.",
+     "why": "Raw bodies carry the whole conversation, including prompts and Claude's replies, which is exactly what the DPO forbids."
+    },
+    {
+     "t": "`OTEL_LOG_TOOL_DETAILS=1` and `OTEL_LOG_USER_PROMPTS=1`, with the collector deleting the `prompt` attribute before events reach the SIEM.",
+     "why": "Prompt text is also in `prompt_text`, which the processor misses, and with `OTEL_LOG_ASSISTANT_RESPONSES` unset, response text follows the prompt flag and is exported too."
+    },
+    {
+     "t": "No new variables, because `tool_result` events already name each tool and the SIEM can join them to shell history by user.",
+     "why": "Without tool details, user-configured MCP tools appear as `mcp_tool` and events carry no commands, server names or arguments."
+    },
+    {
+     "t": "`OTEL_LOG_TOOL_DETAILS=1` on its own, leaving the prompt, response and raw-body variables at their defaults.",
+     "why": "Wins. Tool details add Bash commands, MCP server and tool names and tool arguments to the events, while prompts and responses stay redacted by default."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "Claude Code's events carry no prompt, response or tool content by default. Each kind of content has its own opt-in: tool details for commands and arguments, user prompts (which also turns on responses unless that flag is set to 0), and raw API bodies, which include everything.",
+   "decider": "Which flag adds only commands and arguments. The SOC's intent idea fails because prompt text is in two attributes and responses fall back to the prompt flag; emails are already acceptable, and tracing is off, so span content doesn't arise.",
+   "verify": false,
+   "source": "Claude Code docs: monitoring-usage (security and privacy, audit MCP activity) (Dec 2026)"
+  },
+  {
+   "id": "P7.2-C144",
+   "task": "P7.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Each refund triage job calls `query()` from the TypeScript Agent SDK with an `options.env` that spreads `process.env` and adds `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `otlp` for the metrics, logs and traces exporters, and the collector's OTLP/HTTP endpoint. The collector receives token metrics and tool result events from every job, but no spans. The team needs a per-step timeline of model calls and tool runs to explain why some claims take minutes. A developer wants to add the `console` traces exporter to see what is produced, and the platform lead points out that many jobs finish in under ten seconds. The service already registers an OpenTelemetry tracer provider for its own HTTP spans. Which change should the team make?",
+   "options": [
+    {
+     "t": "Add `console` to `OTEL_TRACES_EXPORTER` and read the job's standard output to see which spans the CLI produces.",
+     "why": "The console exporter writes to standard output, which the SDK uses as its message channel, and there would still be no spans to print."
+    },
+    {
+     "t": "Add `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1` to the environment that each `query()` call passes to the CLI.",
+     "why": "Wins. Traces are beta and need this flag as well as a traces exporter; metrics and log events don't, which matches what the collector sees."
+    },
+    {
+     "t": "Pass the service's registered tracer provider into the Agent SDK so the agent's spans join its HTTP spans.",
+     "why": "The Agent SDK produces no telemetry of its own; the CLI child process exports it, and the SDK already passes trace context to the CLI automatically."
+    },
+    {
+     "t": "Lower `OTEL_TRACES_EXPORT_INTERVAL` to 1000 so that spans leave each job before its pod exits.",
+     "why": "Short intervals help short jobs, but metrics and events already arrive, so flushing isn't the problem. Without the beta flag no spans are created."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "The Agent SDK runs the Claude Code CLI, which exports metrics, events and traces. Metrics and events need only the enable flag and an exporter; traces are beta and also need `CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1`.",
+   "decider": "Traces have an extra switch. The short jobs and the existing tracer provider are real, but events from the same jobs arrive, so export works and only span creation is missing; the console exporter would break the SDK's channel.",
+   "verify": false,
+   "source": "Claude Code docs: agent-sdk/observability, monitoring-usage (traces) (Dec 2026)"
+  },
+  {
+   "id": "P3.4-C145",
+   "task": "P3.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The customer services team wants traces in Honeycomb that show each orders MCP tool call and each web search the API runs for the help assistant, with the latency of every model request. The DPO forbids prompts and responses leaving Anthropic or Fernhill, and forbids loyalty card numbers or email addresses as identifiers, but support engineers must be able to find every trace for one customer. Each customer has an opaque account key in the CRM. A Fernhill organisation admin has agreed to add whatever the team needs, and the service code can be changed. The customer services lead prefers SDK tracing because it needs no admin. Honeycomb accepts smaller spans than the default content limit. Which setup should the team use?",
+   "options": [
+    {
+     "t": "SDK tracing in `metadata_only` mode, with each customer's account key set as the client's `conversation_id` for that call.",
+     "why": "SDK spans can't show the MCP connector calls, web searches or individual model requests that run inside the API, so the timeline is missing."
+    },
+    {
+     "t": "An API tracing destination for `help-prod` in Full content mode, with the customer's email in a `user.id` baggage entry.",
+     "why": "Full content exports prompts and responses, and the API drops any `user.id` that contains an email address."
+    },
+    {
+     "t": "An API tracing destination for `help-prod` in metadata-only mode, with the account key in a `user.id` baggage entry.",
+     "why": "Wins. API spans include each server and MCP connector tool and each model request, metadata-only keeps prompts out, and the baggage entry sets `user.id` on the request's API spans."
+    },
+    {
+     "t": "SDK tracing in `metadata_only` mode, sending each customer's account key in a `user.id` baggage entry on every request.",
+     "why": "Baggage sets `user.id` on API spans, which need a destination, and SDK spans still can't see the tools and model requests the API runs."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "SDK tracing sees what happens in your process; API tracing sees what happens inside the API, including server tools, MCP connector tools and each model request. Destinations default to metadata only, and a `user.id` baggage entry identifies the end user, as long as it isn't an email address.",
+   "decider": "Tools the API runs only appear in API spans. The lead's preference for no admin is moot because an admin agreed, and Honeycomb's smaller limit only matters in Full content mode.",
+   "verify": false,
+   "source": "Claude docs: OpenTelemetry tracing for the Claude API, SDK tracing, API tracing (Dec 2026)"
+  },
+  {
+   "id": "P3.2-C146",
+   "task": "P3.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The platform team will manage the `help-prod` tracing destination as code from a CI pipeline. It plans to reuse the organisation's Admin API key, which the pipeline already uses to pull Claude Code Analytics API reports. Next quarter Honeycomb will be replaced by the productivity team's collector, whose OTLP/HTTP receiver listens on its default port 4318 and whose gRPC receiver on 4317 already takes Claude Code data from laptops. An internet-facing load balancer with a public DNS name can be put in front of the collector. Security wants the collector's ingest token kept in the pipeline's secret store, and the organisation has three destinations already. Which design should the team use?",
+   "options": [
+    {
+     "t": "The existing Admin API key in CI, with the destination's endpoint set to the collector's OTLP/HTTP receiver on port 4318.",
+     "why": "A Console API key, even an Admin API key, can only view and test destinations, and the API delivers only to HTTPS on port 443."
+    },
+    {
+     "t": "The existing Admin API key in CI, with the destination's endpoint set to HTTPS on port 443 at the load balancer's DNS name.",
+     "why": "The endpoint is right, but an Admin API key can only view and test destinations, so the create request fails."
+    },
+    {
+     "t": "An `org:admin` token for a service account with the admin role, with the endpoint set to the collector's gRPC receiver on 4317.",
+     "why": "The credential is right, but destinations need OTLP/HTTP with protobuf at an HTTPS URL on port 443, not gRPC."
+    },
+    {
+     "t": "An `org:admin` token for a service account with the admin role, with the endpoint set to HTTPS on port 443 at the load balancer's DNS name.",
+     "why": "Wins. Adding or changing a destination needs the admin role through a CLI admin sign-in or an `org:admin` token, and the API sends OTLP/HTTP protobuf only to an HTTPS hostname on port 443."
+    }
+   ],
+   "answer": [
+    3
+   ],
+   "explain": "API tracing destinations are managed by the admin role, through the Console, a CLI admin sign-in or an `org:admin` token; Console API keys, including Admin API keys, can only view and test them. The endpoint must accept OTLP/HTTP protobuf at an HTTPS URL on port 443 with a hostname.",
+   "decider": "Two facts: who can create a destination, and what endpoint it delivers to. The Admin API key works for analytics reports, not for creating destinations; three existing destinations are well under the limit of ten.",
+   "verify": false,
+   "source": "Claude docs: OpenTelemetry API tracing (Dec 2026)"
+  },
+  {
+   "id": "P5.5-C147",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The DPO is reviewing what Claude Code sends to Anthropic from the Console-authenticated laptops, and is most concerned about anything that could carry source code or pasted customer data. The head of engineering reports adoption to the board each month from the Console's Claude Code analytics dashboard, and many engineers use Remote Control to steer sessions from their phones. The productivity team's own OpenTelemetry export must keep working. A consultant recommends `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` as the simplest single switch. The Bedrock-based store systems team is out of scope for this review. Which managed settings should the team deploy?",
+   "options": [
+    {
+     "t": "`DISABLE_FEEDBACK_COMMAND=1`, leaving Anthropic's usage metrics and error reporting at their defaults for these laptops.",
+     "why": "Wins. `/feedback` is the path that sends conversation history, including code. Anthropic's metrics never include code, prompts or file paths and feed the dashboard, and error reports are off by default for Console sign-ins."
+    },
+    {
+     "t": "`DISABLE_TELEMETRY=1` and `DISABLE_FEEDBACK_COMMAND=1`, leaving error reporting and auto-updates as they are now.",
+     "why": "Turning telemetry off stops the data that feeds the analytics dashboard, and it disables feature-flag fetching, which can make Remote Control unavailable."
+    },
+    {
+     "t": "`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, plus `DISABLE_TELEMETRY=0` so that the analytics dashboard keeps receiving data.",
+     "why": "The umbrella switch still disables telemetry and feature flags, and `DISABLE_TELEMETRY=0` itself opts out, because any non-empty value does."
+    },
+    {
+     "t": "`CLAUDE_CODE_ENABLE_TELEMETRY=0` and `DISABLE_ERROR_REPORTING=1`, leaving `/feedback` available to engineers.",
+     "why": "That flag controls Fernhill's own OpenTelemetry export, not Anthropic's metrics, so it breaks the productivity team's export, and `/feedback` still sends code."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Anthropic's operational telemetry is separate from your OpenTelemetry export. Its metrics exclude code, prompts and file paths and feed the analytics dashboard; `/feedback` sends transcripts including code; turning telemetry off also turns off feature flags, which Remote Control needs.",
+   "decider": "Only `/feedback` carries code. The consultant's single switch costs the dashboard and Remote Control, `0` doesn't undo `DISABLE_TELEMETRY`, and the Bedrock team (where these services are off by default) is out of scope.",
+   "verify": false,
+   "source": "Claude Code docs: data-usage, env-vars, managed-settings (turn telemetry off) (Dec 2026)"
+  }
+ ]
+}
