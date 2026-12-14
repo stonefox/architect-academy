@@ -80,8 +80,8 @@
      "why": "Compaction keeps a summary within a session but does not persist across sessions weeks apart."
     },
     {
-     "t": "The memory tool, keeping context editing at its current trigger.",
-     "why": "Wins. The memory tool is client-side: Claude issues file commands and the firm's application decides where the files live. With context editing, Claude can save findings to memory before old tool results are cleared."
+     "t": "The memory tool for notes across sessions, with context editing left at its current 100,000-token trigger.",
+     "why": "Wins. The memory tool is client-side, so the firm's application decides where the files live, and Claude can save findings to memory before old tool results are cleared."
     },
     {
      "t": "Managed Agents memory stores, attached to each associate's sessions so matters persist between conversations.",

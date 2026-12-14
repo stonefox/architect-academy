@@ -44,7 +44,7 @@
    "stem": "Customs references the full tariff schedule, a 1,400-page PDF updated twice a year, on almost every classification request, and the integration team wants to stop sending the PDF in every request body. Volume is about 2,000 classification requests an hour during business hours, all through the Claude API. A developer notes that Files API operations such as upload, list and delete are free, and proposes that this makes caching unnecessary. Legal has confirmed the tariff schedule is public data and sits outside the zero data retention arrangement, which covers client invoices only. A licensed broker reviews every entry before filing. Finance has asked for the input cost per request to be as low as possible. Which approach fits?",
    "options": [
     {
-     "t": "Upload the schedule once with the Files API and reference it by `file_id`, with no `cache_control`, because content referenced by `file_id` is not billed as input tokens.",
+     "t": "Upload the schedule once with the Files API and reference it by `file_id`, with no `cache_control` on the document block.",
      "why": "File operations are free, but file content is billed as input tokens on every request that uses it, so without caching every request pays for the whole schedule."
     },
     {
@@ -52,12 +52,12 @@
      "why": "Wins. The file is uploaded once, and at 2,000 requests an hour the cached prefix stays warm, so repeat requests pay the cache read rate."
     },
     {
-     "t": "Send the schedule as base64 in every request and place a `cache_control` breakpoint on that document block so repeat requests read it from cache.",
-     "why": "This cuts the input cost, but it keeps sending the PDF in every request body, which the integration team wants to stop."
+     "t": "Send the schedule as base64 in every request and place a `cache_control` breakpoint on that document block.",
+     "why": "This cuts the input cost, because repeat requests read the schedule from cache, but it keeps sending the PDF in every request body, which the integration team wants to stop."
     },
     {
-     "t": "Send the schedule as base64 in every request without `cache_control`, since prompt caching applies to tools and system prompts but not to documents.",
-     "why": "Document blocks in user turns can be cached. This option is both the most expensive and based on a false limit."
+     "t": "Send the schedule as base64 in every request with no `cache_control` on the document block.",
+     "why": "Nothing stops the PDF being resent and billed in full each time. Document blocks in user turns can be cached, so this is the most expensive choice."
     }
    ],
    "answer": [

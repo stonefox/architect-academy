@@ -24,8 +24,8 @@
      "why": "Wins. Bedrock regional inference profiles keep processing in the named geography, the features needed are supported, and spend is native AWS."
     },
     {
-     "t": "Amazon Bedrock using the `global.` inference profile for Claude Opus 5.5, since Bedrock keeps data in the calling account's region.",
-     "why": "A global profile can route inference anywhere. Regional profiles exist precisely for data residency requirements."
+     "t": "Amazon Bedrock using the `global.` inference profile for Claude Opus 5.5, billed by AWS.",
+     "why": "Spend is native AWS and the features fit, but a global profile can route inference anywhere. Regional profiles exist precisely for data residency requirements."
     }
    ],
    "answer": [
@@ -112,23 +112,23 @@
      "why": "Wins. It records the trade-offs, their cost, who owns them, and when the decision should be revisited."
     },
     {
-     "t": "Lists the Files API and Message Batches gaps and the cost impact on the fraud re-scoring job, with a note that the team will revisit the choice when convenient.",
-     "why": "It records the trade-offs, but 'when convenient' is not a trigger and nobody owns the consequences."
+     "t": "Lists the Files API and Message Batches gaps and the cost impact on the fraud re-scoring job, gives each an owner, and sets the re-evaluation for the next annual architecture review.",
+     "why": "A calendar date is not a trigger tied to the residency basis, so the data protection officer would not be told when it changes."
     },
     {
-     "t": "Restates that residency is met and the AWS discount applies, adds an owner for each, and sets a trigger to re-evaluate if residency options change.",
-     "why": "Owners and triggers are present, but the known downsides that motivate a future review are missing."
+     "t": "Records that residency is met and the AWS discount applies, gives each an owner, and sets a trigger to re-evaluate if residency options change, keeping to the 100-word guideline.",
+     "why": "Owners and a trigger are present, but the known downsides that motivate a future review are missing, and brevity does not excuse that."
     },
     {
-     "t": "Restates that residency is met and the AWS discount applies, and links to the Bedrock documentation for any limitations.",
-     "why": "A link is not a recorded consequence, and there is no owner or re-evaluation trigger."
+     "t": "Lists the Files API and Message Batches gaps and the cost impact on the fraud re-scoring job, with a trigger on residency options and the architecture board as owner of all of them.",
+     "why": "The board wants each consequence to have its own owner, and one shared owner leaves the batch gap and the file gap with nobody accountable for them."
     }
    ],
    "answer": [
     0
    ],
    "explain": "An ADR's consequences should name the trade-offs accepted (including what you lose), their impact, who owns each, and a concrete trigger for re-evaluation. That is what makes the decision reviewable later.",
-   "decider": "Trade-offs, owners and a trigger together. The 100-word guideline tempts you to keep it short, but an entry without the downsides leaves nothing to monitor.",
+   "decider": "Trade-offs, owners and a trigger together. The 100-word guideline tempts you to keep it short, but an entry without the downsides leaves nothing to monitor, and a date or a shared owner does not give the data protection officer or the board what they asked for.",
    "verify": false,
    "source": "P guide P6.2"
   },
