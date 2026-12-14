@@ -1,0 +1,78 @@
+[
+ {
+  "id": "F2.1-91",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "A developer-productivity agent uses a `search_code` MCP tool that returns every match for a query. On the monorepo, searching for a common helper returns about 4,800 matches, roughly 120,000 tokens, and the agent starts losing track of its earlier instructions. When the agent is asked to change a function's signature it must find every caller, so it cannot simply work from a sample. Which change to `search_code` fits best?",
+  "options": [
+   {"t": "Return the first 50 matches with the total match count and a cursor that the agent can pass back to fetch the next page.", "why": "Correct. Each call stays small, and the count and cursor tell the agent that more results exist and how to get them when the task needs all of them."},
+   {"t": "Return only the first 50 matches, and say in the tool description that the agent should narrow its query when results look incomplete.", "why": "Results stay small, but the agent cannot tell that 4,750 matches were dropped, so a signature change would silently miss callers."},
+   {"t": "Return every match but only as file paths without line context, so that most queries still fit in a single tool result.", "why": "Still unbounded: a common symbol can still flood the context, and dropping the line context forces extra reads to find each call."},
+   {"t": "Fetch every page on the server and return a summary, written by a second model call, of where the helper is used.", "why": "A summary is lossy and adds latency and cost. The agent needs exact call sites to edit them, not a description of where they are."}
+  ],
+  "answer": [0],
+  "explain": "Tools that can return large result sets should page them: return a bounded first page plus the total count and a cursor, so the agent knows what it has not seen and can fetch more only when the task needs it.",
+  "verify": false,
+  "source": "Community guide (avidevelops/claude-architect-exam-prep, CC BY 4.0) Q9; F guide 2.1"
+ },
+ {
+  "id": "F2.4-91",
+  "track": "F",
+  "task": "F2.4",
+  "scenario": "S4",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "A team connects a community-maintained MCP server for Git housekeeping to its Agent SDK agent. The server's `cleanup_branches` tool declares `readOnlyHint: true` in its tool annotations. The team's permission hook auto-approves any tool whose annotations mark it read-only, and last week `cleanup_branches` deleted 40 remote branches without a prompt. The team's own internal MCP servers are reviewed before deployment, and their annotations have been accurate. Which change fits?",
+  "options": [
+   {"t": "Auto-approve only tools that declare both `readOnlyHint: true` and `idempotentHint: true`, since two hints together are harder to get wrong.", "why": "Both hints come from the same untrusted server, so requiring two self-reported claims instead of one does not make them trustworthy."},
+   {"t": "Treat annotations from servers you have not reviewed as untrusted, and approve their tools from your own allowlist of tool names.", "why": "Correct. Annotations are self-reported hints. For an unreviewed server, the approval decision has to come from your own configuration, not from the server's description of itself."},
+   {"t": "Open an issue asking the server's maintainers to add `destructiveHint: true` to `cleanup_branches`, and keep the hook as it is.", "why": "This may fix this one tool, but the hook still trusts whatever any unreviewed server declares, so the next mislabelled tool runs unprompted too."},
+   {"t": "Stop using annotations everywhere, including on the reviewed internal servers, and prompt the developer before every tool call.", "why": "This is safe, but it throws away accurate hints from servers the team has reviewed and adds a prompt to every read, which developers will learn to click through."}
+  ],
+  "answer": [1],
+  "explain": "MCP tool annotations such as `readOnlyHint` and `destructiveHint` are hints from the server about its own tools. Rely on them only for servers you trust; for others, base permissions on your own allowlist.",
+  "verify": false,
+  "source": "Community guide (avidevelops/claude-architect-exam-prep, CC BY 4.0) Q10; MCP specification, tool annotations"
+ },
+ {
+  "id": "F2.1-92",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 2,
+  "stem": "The support agent's `process_refund` tool takes an internal `order_id`, but customers quote their order number, so the agent first calls `lookup_order` to convert one to the other on every refund. Each order number maps to exactly one order ID. In 9% of failed refunds the agent passed the order number straight into `order_id`, and every refund costs two tool round trips. A developer suggests a system prompt rule telling the agent to always look the order up first. Which change fits best?",
+  "options": [
+   {"t": "Add the system prompt rule, and include two examples showing `lookup_order` called before `process_refund`.", "why": "Instructions and examples make the right sequence more likely but don't guarantee it, and every refund still costs two round trips."},
+   {"t": "Have `process_refund` reject values that look like order numbers, with an error telling the agent to call `lookup_order` first.", "why": "Better than a prompt rule, since the agent can self-correct, but the predictable lookup still happens in two calls and a failed attempt adds a third."},
+   {"t": "Merge every order tool into one `orders` tool with an `action` parameter, so the agent has fewer tools to choose between.", "why": "This changes tool selection, not the dependency: the agent would still need to look up the ID and pass it correctly."},
+   {"t": "Let `process_refund` accept the customer's order number and resolve the internal order ID inside the tool.", "why": "Correct. The lookup is deterministic, so doing it inside the tool removes a round trip and the chance of passing the wrong identifier."}
+  ],
+  "answer": [3],
+  "explain": "When one tool always needs another's output and the mapping is deterministic, do the dependency inside the tool. It removes a round trip and a way for the agent to chain the calls wrongly.",
+  "verify": false,
+  "source": "Community guide (avidevelops/claude-architect-exam-prep, CC BY 4.0) Q11; F guide 2.1"
+ },
+ {
+  "id": "F2.1-93",
+  "track": "F",
+  "task": "F2.1",
+  "scenario": "S1",
+  "type": "single",
+  "difficulty": 3,
+  "stem": "The support agent's `escalate_to_human` tool takes a free-text `team_name`, and the agent writes values such as 'billing', 'Billing team' and 'accounts'. About 12% of escalations go to the default queue because the name matched nothing. Support operations add, merge or rename escalation teams most weeks, and each team has a stable ID that never changes. A developer proposes an `enum` of the current team names on `team_name`. Which design fits?",
+  "options": [
+   {"t": "Add an `enum` of the current team names to `team_name`, and regenerate the tool definition whenever operations change a team.", "why": "An enum stops free-text variants, but with teams changing most weeks the list goes stale between releases, and renamed teams break routing."},
+   {"t": "Add a `list_escalation_teams` tool that returns each team's ID and description, and have `escalate_to_human` take `team_id`.", "why": "Correct. The agent picks from the current list, and the action uses the stable ID, so weekly renames don't break routing."},
+   {"t": "Keep free text, and have the backend route to the team whose name is the closest fuzzy match to the value the agent sent.", "why": "Fewer escalations land in the default queue, but close matches can be wrong ('accounts' could match two teams), and misrouting becomes silent."},
+   {"t": "Keep free text, and list the exact current team names with examples in the `team_name` parameter description.", "why": "Clear descriptions help, but the list goes stale as teams change, and free text still allows variants."}
+  ],
+  "answer": [1],
+  "explain": "Replace ambiguous human-entered names with a lookup tool that returns machine-usable IDs, then an action tool that takes the ID. An enum suits a fixed set of values; a set that changes often needs a lookup.",
+  "verify": false,
+  "source": "Community guide (avidevelops/claude-architect-exam-prep, CC BY 4.0) Q8 and Q13; F guide 2.1"
+ }
+]
