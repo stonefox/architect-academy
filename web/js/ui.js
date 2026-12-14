@@ -1079,16 +1079,15 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
 - **"One request" vs "two requests"** usually means the question is testing whether two features can be combined. If they can't, it's testing what order to use them in.
 - Use the case study only for what the question refers to. Don't reread all of it for every question.
 
-## 2. Sort: put each fact in a bucket
-| Bucket | What it is | Clues |
+## 2. Sort: three buckets
+| Bucket | What goes in it | Clues |
 |---|---|---|
-| **Hard constraint** | Any option that breaks it is wrong | Deadlines, volumes, "must", "will not accept", "requires", client terms, regulation |
-| **Priority** | Decides between the options left after eliminating | "Cares most about", "the main concern is" |
-| **Evidence** | Tells you how much to trust something | Pilot results, error rates, measurements |
-| **Proposal** | Someone's plan, for you to test | "The team plans to…", "wants to… so that…" |
-| **Noise** | Pressure to push you towards a wrong option | Competitors, billing worries, "cost is secondary", impatient executives |
+| **Decides it** | Hard constraints, which any option must meet, and the priority, which decides between the options left | "Must", "insists", "will not accept", "requires", deadlines, volumes, client terms. "Cares most about" |
+| **Weigh it** | Evidence and proposals. Consider them, but don't let them choose for you | Pilot results, error rates. "The team plans to…", "a developer suggests…", "wants to… so that…" |
+| **Ignore it** | Noise that pushes you towards a wrong option | Competitors, billing worries, "cost is secondary", impatient executives |
 
-- **Proposals aren't constraints.** A plan and its stated benefits are often the trap. A benefit can break a constraint on its own: "results stay retrievable for 29 days" is retention.
+- **Test proposals against the constraints.** A plan and its stated benefits are often the trap. A benefit can break a constraint on its own: "results stay retrievable for 29 days" is retention.
+- **"Should" can still be a constraint.** If every option is about it, it's what the question is testing.
 - **Be suspicious of reassurance.** "Confirmed by the account team" or "available on every model" are there to stop you checking.
 - **If the stem lowers a priority** ("cost is secondary"), an option that's mainly attractive for that reason, such as a discount, gets weaker.
 
@@ -1109,7 +1108,7 @@ Please: (1) explain the underlying principle simply, (2) say why each wrong opti
 
 ## Quick checklist
 1. What's being decided? What do the options disagree about?
-2. Constraints, priority, evidence, proposals, noise
+2. Decides it, weigh it, ignore it
 3. A reason for each option you cross out, quoting the stem
 4. Use the priority sentence to decide between the rest
 5. Pick how sure you are, then move on. Don't reread the whole case.
