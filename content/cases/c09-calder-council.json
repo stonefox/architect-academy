@@ -13,7 +13,7 @@
    "options": [
     {
      "t": "Google Cloud (Anthropic managed), sending PDFs by Cloud Storage URL.",
-     "why": "It bills through Google Cloud Marketplace, but it offers only global processing, so inference is not pinned to the EU."
+     "why": "It bills through Google Cloud Marketplace, but its inference_geo offers only global or US-only processing, so inference cannot be pinned to the EU."
     },
     {
      "t": "Google Cloud (Google managed, Vertex AI) on the EU multi-region endpoint, sending PDFs as base64.",
@@ -31,7 +31,7 @@
    "answer": [
     1
    ],
-   "explain": "On Google Cloud, residency comes from Vertex AI's regional or multi-region endpoints; the Anthropic-managed offering is global only. Vertex has feature gaps, including base64-only PDFs, no Files API, no batches and no Managed Agents.",
+   "explain": "On Google Cloud, residency comes from Vertex AI's regional or multi-region endpoints; the Anthropic-managed offering offers only global or US-only inference (inference_geo), not the EU. Vertex has feature gaps, including base64-only PDFs, no Files API, no batches and no Managed Agents.",
    "decider": "EU inference on Google Cloud. Workspaces and the Files API are attractive, but the Anthropic-managed offering is global only, and the council needs only base64 PDFs, not Files.",
    "verify": true,
    "source": "Claude docs: Vertex AI, Google Cloud (Anthropic managed), PDF support (Dec 2026)"
