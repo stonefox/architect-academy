@@ -37,6 +37,7 @@
     askConfidence: true,
     mockLen: 'full',     // full | half
     name: '',
+    resetAt: 0,          // progress reset time: events before it are dropped everywhere (synced via settings)
     t: 0                 // last-modified (for LWW merge)
   };
 
@@ -49,6 +50,8 @@
   };
   CAA.store = store;
 
+  function afterReset(e) { return !store.settings.resetAt || (e.t || 0) >= store.settings.resetAt; }
+  store.events = store.events.filter(afterReset);
   var known = {};
   store.events.forEach(function (e) { known[e.u] = 1; });
 
@@ -81,13 +84,17 @@
 
   store.merge = function (remote) {
     var added = 0;
-    (remote.events || []).forEach(function (e) {
-      if (e && e.u && !known[e.u]) { store.events.push(e); known[e.u] = 1; added++; }
-    });
-    if (added) store.events.sort(function (a, b) { return a.t - b.t; });
     if (remote.settings && (remote.settings.t || 0) > (store.settings.t || 0)) {
       store.settings = Object.assign({}, DEFAULT_SETTINGS, remote.settings);
+      // A reset made on another device: drop local events from before it.
+      var before = store.events.length;
+      store.events = store.events.filter(afterReset);
+      if (store.events.length !== before) { known = {}; store.events.forEach(function (e) { known[e.u] = 1; }); added++; }
     }
+    (remote.events || []).forEach(function (e) {
+      if (e && e.u && !known[e.u] && afterReset(e)) { store.events.push(e); known[e.u] = 1; added++; }
+    });
+    if (added) store.events.sort(function (a, b) { return a.t - b.t; });
     if (added || remote.settings) { persist(); emit(); }
     return added;
   };
@@ -96,10 +103,13 @@
     return { app: 'claude-architect-academy', v: 1, exported: Date.now(), events: store.events, settings: store.settings };
   };
 
+  /** Erase all progress. Recorded as settings.resetAt so synced devices and the gist drop older events too. */
   store.resetAll = function () {
+    var now = Date.now();
     store.events = []; known = {};
-    store.settings = Object.assign({}, DEFAULT_SETTINGS);
+    store.settings = Object.assign({}, DEFAULT_SETTINGS, { resetAt: now, t: now });
     persist(); emit();
+    Sync.schedule();
   };
 
   /* ---------------- GitHub Gist sync ---------------- */

@@ -1116,8 +1116,8 @@ Progress is a list of events. With sync on, each device pushes its events to a p
         <button class="btn block" id="impBtn">Merge into this device</button>
       </div>
       <h2>Danger zone</h2>
-      <div class="card"><button class="btn block" id="reset" style="color:var(--bad)">Reset all progress on this device</button>
-        <p class="small muted">If sync is on, other devices still hold your events and will restore them on next sync. Disconnect first for a true reset.</p></div>
+      <div class="card"><button class="btn block" id="reset" style="color:var(--bad)">Reset all progress</button>
+        <p class="small muted">Erases XP, mastery, mock results and history. If sync is on, the reset also clears your other devices on their next sync.</p></div>
       <p class="small muted" style="text-align:center;margin-top:16px">Content build ${esc(D.version || 'dev')} · ${D.questions.length} questions · device ${esc(store.device)}</p>`);
     qa$('[data-k]').forEach(i => i.onchange = () => store.setSetting(i.dataset.k, i.checked));
     q$('#nm').onchange = (e) => store.setSetting('name', e.target.value.trim());
@@ -1133,7 +1133,7 @@ Progress is a list of events. With sync on, each device pushes its events to a p
     q$('#exp').onclick = () => { const t = JSON.stringify(store.exportBlob()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Backup copied'), () => window.prompt('Copy:', t)); };
     q$('#dl').onclick = () => { const b = new Blob([JSON.stringify(store.exportBlob())], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'architect-academy-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); };
     q$('#impBtn').onclick = () => { try { const n = store.merge(JSON.parse(q$('#imp').value)); toast('Merged ' + n + ' events'); CAA.Sync.schedule(); } catch (e) { toast('That is not a valid backup'); } };
-    q$('#reset').onclick = () => { if (confirm('Erase all progress on this device?') && confirm('Really? This cannot be undone.')) { store.resetAll(); toast('Reset'); go('#/'); } };
+    q$('#reset').onclick = () => { if (confirm('Erase all progress? With sync on, this also clears your other devices.') && confirm('Really? This cannot be undone.')) { store.resetAll(); toast('Reset'); go('#/'); } };
   }
 
   /* ================= keyboard (desktop) ================= */
