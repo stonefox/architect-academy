@@ -1,0 +1,200 @@
+{
+ "id": "C11",
+ "title": "Skyline Technics",
+ "industry": "Aircraft maintenance (MRO)",
+ "text": "Skyline Technics is an aircraft maintenance, repair and overhaul (MRO) organisation working on regional jets for several airlines. Technicians follow task cards built from the aircraft maintenance manual (AMM), record findings in a maintenance tracking system, and a certifying engineer signs the certificate of release to service before an aircraft flies. Any deviation from approved data needs an engineering disposition.\n\nSkyline's software team of 25 maintains the tracking system, a task card generator and integrations with airline systems. The team uses Claude Code for development, and its CI pipeline runs in GitHub Actions on Skyline's own runners. Developers sign in to Claude Code with their company Claude accounts.\n\nThe aviation regulator audits Skyline's software change process, and production databases contain records that support airworthiness decisions. The team wants Claude Code to run unattended in CI for code review and test fixes, and wants guardrails so that neither developers nor automation can change production data through Claude Code.",
+ "questions": [
+  {
+   "id": "P7.2-C111",
+   "task": "P7.2",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The CI job runs `claude -p` on each pull request to review changes against the team's checklist. The runners are shared, and the team wants fast, reproducible runs that ignore any hooks, MCP servers or CLAUDE.md files that a pull request might add. The job must authenticate without a person signing in. A developer suggests reusing the `CLAUDE_CODE_OAUTH_TOKEN` from their own account. The review output must be machine-readable for the pipeline. Which invocation fits?",
+   "options": [
+    {
+     "t": "`claude -p --bare --output-format json` with `ANTHROPIC_API_KEY` from the CI secret store.",
+     "why": "Wins. --bare skips project hooks, MCP servers and CLAUDE.md, it needs an API key, and json output is machine-readable."
+    },
+    {
+     "t": "`claude -p --bare --output-format json` with `CLAUDE_CODE_OAUTH_TOKEN` from the developer's account.",
+     "why": "--bare ignores OAuth tokens and Claude logins, so this fails to authenticate, and a personal token should not run CI anyway."
+    },
+    {
+     "t": "`claude -p --output-format json` with `ANTHROPIC_API_KEY` from the CI secret store.",
+     "why": "Authentication works, but without --bare, -p runs a project's hooks and .mcp.json servers, which a pull request could add."
+    },
+    {
+     "t": "`claude -p --bare --output-format text` with `ANTHROPIC_API_KEY`, parsing the review with a regular expression.",
+     "why": "Authentication and --bare are right, but text output is not machine-readable the way json is."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "--bare skips auto-discovery of hooks, skills, MCP servers and CLAUDE.md, and ignores OAuth and subscription logins, so it needs ANTHROPIC_API_KEY or an apiKeyHelper. Without it, -p runs project hooks and MCP servers even in an untrusted folder.",
+   "decider": "Unattended, reproducible, ignoring repo hooks. The OAuth token looks convenient, but --bare ignores it.",
+   "verify": true,
+   "source": "Claude Code docs: headless mode, --bare (Dec 2026)"
+  },
+  {
+   "id": "P7.3-C112",
+   "task": "P7.3",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Security wants Claude Code to block any `psql` command that targets the production database host, for both developers and CI. Developers sometimes add allow rules for `Bash(psql *)` in their own settings to work with local databases. The team wrote a PreToolUse hook that inspects the command, and wants the block to hold even when a developer's settings allow `psql`. The hook script exits with code 1 when it finds the production host. In testing, the command still runs. What should the team change?",
+   "options": [
+    {
+     "t": "Make the hook exit with code 2 and write the reason to stderr, which blocks the tool call and tells Claude why.",
+     "why": "Wins. Exit 2 is the blocking exit code for PreToolUse, and blocks apply even when an allow rule matches."
+    },
+    {
+     "t": "Make the hook exit with code 0 and print `permissionDecision` allow for safe commands, which overrides the developer's allow rule.",
+     "why": "That handles safe commands, but nothing blocks the production command, and hook allows do not override deny rules anyway."
+    },
+    {
+     "t": "Keep exit code 1, and print JSON with `permissionDecision` set to deny on stdout when the production host is found.",
+     "why": "JSON on stdout is only parsed on exit 0, so with exit 1 the decision is ignored and the command runs."
+    },
+    {
+     "t": "Keep exit code 1, and add a deny rule for `Bash(psql *)` to the project settings so that the hook is not needed.",
+     "why": "A deny rule blocks all psql, including local work, and Bash rules can be bypassed with variations, so they are not a security boundary."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "PreToolUse hooks block with exit code 2 (stderr goes to Claude) or with permissionDecision deny in JSON. Other non-zero codes are non-blocking errors. Bash permission rules are convenient but not a security boundary.",
+   "decider": "Block a specific target, even where allowed. The JSON deny is a valid mechanism too, but only on exit 0.",
+   "verify": true,
+   "source": "Claude Code docs: hooks (Dec 2026)"
+  },
+  {
+   "id": "P3.1-C113",
+   "task": "P3.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The task card generator uses the Messages API to produce structured task cards through a `create_task_card` tool with large inputs, including every step, tooling list and reference to the AMM. Sometimes the response stops with `stop_reason` set to `max_tokens`, and the last content block is a `tool_use` whose input is cut off. The loop currently executes whatever tool input it receives. `max_tokens` is set to 4,096. Which change fixes this?",
+   "options": [
+    {
+     "t": "Detect `max_tokens` with a truncated tool_use, and retry the request with a higher `max_tokens` before executing anything.",
+     "why": "Wins. A truncated tool_use is incomplete, so it must not run, and retrying with more room lets the model finish the input."
+    },
+    {
+     "t": "Detect `max_tokens` with a truncated tool_use, and send a tool_result with `is_error: true` asking the model to continue.",
+     "why": "The incomplete call should not get a result, because the model never finished it; retry with more room instead."
+    },
+    {
+     "t": "Execute the truncated tool input as before, and let the task card validation step reject incomplete cards.",
+     "why": "Running incomplete input is the bug. Validation may not catch a card that is shorter but well formed."
+    },
+    {
+     "t": "Set `strict: true` on `create_task_card`, which guarantees the tool input always matches the schema.",
+     "why": "Strict guarantees validity for completed calls, but it cannot help when output is truncated by max_tokens."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "If max_tokens truncates a tool_use block, the input is incomplete. Do not execute it. Retry with a higher max_tokens, and set the limit from the largest expected tool input.",
+   "decider": "Truncated, not invalid. strict looks like a guarantee, but it cannot complete output that hit the token limit.",
+   "verify": true,
+   "source": "Claude docs: tool use, stop reasons (Dec 2026)"
+  },
+  {
+   "id": "P7.1-C114",
+   "task": "P7.1",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The team created a `db-migration-reviewer` subagent in `.claude/agents/` to review migration scripts. Its frontmatter has `name`, `description` and a system prompt telling it to only read files. Developers have a Postgres MCP server configured with tools that can write to databases. During a review, the subagent called an MCP tool that altered a staging table. The team wants the subagent limited to reading files and searching code. What should they change?",
+   "options": [
+    {
+     "t": "Add a `tools` field listing only Read, Grep and Glob, since a subagent with no tools field inherits every available tool, including MCP tools.",
+     "why": "Wins. With tools omitted the subagent inherits everything, so listing the allowed tools is how you restrict it."
+    },
+    {
+     "t": "Strengthen the system prompt to forbid MCP tools explicitly, since the subagent ignored a general instruction.",
+     "why": "Instructions are not enforcement, and the subagent still has every tool available."
+    },
+    {
+     "t": "Add a `tools` field listing only Read, Grep and Glob, since a subagent with no tools field inherits only the built-in tools and never MCP tools.",
+     "why": "The fix is right but the reason is wrong: omitting tools inherits MCP tools too, which is how the table was altered."
+    },
+    {
+     "t": "Move the subagent to `~/.claude/agents/`, since user-level subagents do not inherit project MCP servers.",
+     "why": "Location does not change tool inheritance, and it would take the subagent away from the rest of the team."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "If a subagent's tools field is omitted, it inherits every tool available to subagents, including MCP tools. Restrict tools in frontmatter. A system prompt is not a permission boundary.",
+   "decider": "Restrict by configuration, and know why. The version that says MCP tools are not inherited has the right fix with a wrong reason.",
+   "verify": true,
+   "source": "Claude Code docs: subagents (Dec 2026)"
+  },
+  {
+   "id": "P5.3-C115",
+   "task": "P5.3",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "A product manager proposes using Claude to check technicians' recorded findings against the AMM and suggest the engineering disposition for deviations, to speed up aircraft return. Certifying engineers sign the release to service, and the regulator holds them accountable. In a trial on 200 deviations, the suggested disposition matched engineers' decisions 91% of the time, and every mismatch was reviewed. One mismatch would have released an aircraft with a crack outside limits. How should the architect advise?",
+   "options": [
+    {
+     "t": "Have it cross-reference the AMM and flag missing data while the engineer makes every disposition, and log mismatches as safety findings.",
+     "why": "Wins. It speeds up the engineer's research without moving the decision, and treats the dangerous miss as a safety finding."
+    },
+    {
+     "t": "Use the assistant to make dispositions automatically wherever the finding matches the AMM limits exactly, with engineers reviewing all the rest.",
+     "why": "The dangerous mismatch shows that exact-looking matches can still be wrong, and dispositions are an engineer's regulated decision."
+    },
+    {
+     "t": "Use the assistant to suggest dispositions with a confidence score, and let engineers approve high-confidence ones in bulk.",
+     "why": "Bulk approval makes the engineer's review nominal, which defeats the point of their accountability."
+    },
+    {
+     "t": "Stop the project, since any mismatch in an airworthiness decision is unacceptable.",
+     "why": "Overcorrects. Help with research and checks is valuable as long as the decision stays with the engineer."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "In safety-critical, regulated decisions, keep the accountable person deciding. Use AI to gather and check information, and treat dangerous errors as findings to investigate, not as a rate to average away.",
+   "decider": "Safety-critical, regulated decision. Bulk approval of high-confidence suggestions looks efficient, but it hollows out the engineer's review.",
+   "verify": false,
+   "source": "P guide P5.3 + P5.4"
+  },
+  {
+   "id": "P7.2-C116",
+   "task": "P7.2",
+   "kind": "fact",
+   "difficulty": 2,
+   "stem": "A nightly CI job uses `claude -p` to fix failing tests. Some runs end with the model asking a question and waiting, which stalls the job until it times out. The job should allow edits and running the test suite but nothing else, and should never wait for a person. The team does not want to grant every tool. Which permission setup fits?",
+   "options": [
+    {
+     "t": "`--permission-mode bypassPermissions`, so nothing ever prompts.",
+     "why": "Nothing prompts, but every tool is allowed, which the team wants to avoid."
+    },
+    {
+     "t": "`--permission-mode dontAsk` with `--allowedTools` for Edit and the test command.",
+     "why": "Wins. dontAsk denies anything that would prompt, and the allowed tools still run, so the job never waits."
+    },
+    {
+     "t": "`--permission-mode default` with `--allowedTools` for Edit and the test command.",
+     "why": "Allowed tools run, but anything else still prompts, and in CI there is nobody to answer."
+    },
+    {
+     "t": "`--permission-mode acceptEdits` with no allowed tools, since edits are what the job needs.",
+     "why": "Edits are accepted, but running the test suite would prompt, so the job could still stall."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "For unattended runs, dontAsk denies anything that would need a prompt while letting explicitly allowed tools run. Combine it with a narrow allowedTools list rather than bypassing permissions.",
+   "decider": "Never prompt, only allowed tools. bypassPermissions also never prompts, but it allows everything.",
+   "verify": true,
+   "source": "Claude Code docs: permission modes (Dec 2026)"
+  }
+ ]
+}
