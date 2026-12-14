@@ -1,0 +1,200 @@
+{
+ "id": "C07",
+ "title": "Ridgeline Power",
+ "industry": "Energy utility",
+ "text": "Ridgeline Power is a US electricity distribution utility serving 900,000 customers across three states. Its grid operations centre monitors substations and feeders through a SCADA system, and field crews work from orders raised in the outage management system (OMS). Asset engineers plan maintenance on transformers, breakers and lines using inspection records, sensor history and manufacturer bulletins.\n\nRidgeline's cloud estate is on AWS, where it has a committed spend agreement, and its security team requires all workloads to run inside its AWS accounts with IAM-based access. Engineering has about 60 internal REST endpoints across SCADA history, OMS, the asset register, GIS and weather services.\n\nThe digital team is building two things: an engineering assistant that investigates asset faults and drafts maintenance recommendations, and an overnight job that reviews every inspection record filed that day. Model risk is low compared with banking, but any action that changes the live grid is out of scope for AI.",
+ "questions": [
+  {
+   "id": "P1.6-C071",
+   "task": "P1.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Security requires IAM-based access and wants spend on the AWS bill. The overnight job reviews about 4,000 inspection records a day, and results are needed by 7am for planners. Cost matters more than speed for this job, and the team has heard that batch processing halves the price. The engineering assistant will use prompt caching and structured outputs. Some engineers prefer Amazon Bedrock because the AWS account team recommended it. Which surface should run both workloads?",
+   "options": [
+    {
+     "t": "Amazon Bedrock for both, using its Message Batches API for the overnight job at half price.",
+     "why": "Bedrock does not offer the Message Batches API, so the 50% batch discount is not available there."
+    },
+    {
+     "t": "Claude Platform on AWS for both, with the overnight job sent through the Message Batches API.",
+     "why": "Wins. It uses IAM, bills through AWS Marketplace and has the Message Batches API, caching and structured outputs."
+    },
+    {
+     "t": "Amazon Bedrock for the assistant and the Claude API with Batches for the overnight job.",
+     "why": "Batches would work on the Claude API, but its spend is billed by Anthropic and its keys are not IAM-based."
+    },
+    {
+     "t": "Claude Platform on AWS for the assistant and Amazon Bedrock for the overnight job, run as parallel requests.",
+     "why": "This keeps everything on AWS, but parallel Bedrock requests pay full price, which the cost goal rules out."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Claude Platform on AWS is operated by Anthropic inside AWS: IAM auth, AWS Marketplace billing, and near feature parity with the Claude API, including Batches. Bedrock is operated by AWS and lacks the Message Batches API and Files API.",
+   "decider": "AWS billing and IAM plus batch pricing. Bedrock also bills through AWS, but it has no Message Batches API.",
+   "verify": true,
+   "source": "Claude docs: Claude Platform on AWS, Bedrock (Dec 2026)"
+  },
+  {
+   "id": "P3.7-C072",
+   "task": "P3.7",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The engineering assistant needs access to all 60 internal endpoints, defined as tools that together take about 45,000 tokens. In testing with every tool loaded, the model picks the wrong tool more often as tools are added. Five tools, including asset lookup and SCADA history, are used in almost every investigation. The system prompt and tools are cached. Which configuration fits?",
+   "options": [
+    {
+     "t": "Add the tool search tool, set `defer_loading: true` on all 60 tools, and keep the cache breakpoint on the last tool.",
+     "why": "At least one tool must stay non-deferred, and a deferred tool cannot carry cache_control."
+    },
+    {
+     "t": "Add the tool search tool, keep the five common tools loaded, and set `defer_loading: true` on the other 55.",
+     "why": "Wins. Definitions for rarely used tools are loaded only when searched for, and common tools stay immediately available."
+    },
+    {
+     "t": "Keep all 60 tools loaded, and add descriptions that say when to use each tool and when not to.",
+     "why": "Better descriptions help, but 45,000 tokens of definitions and 60 choices remain, which is where accuracy degrades."
+    },
+    {
+     "t": "Add the tool search tool, keep the five common tools loaded, and put `cache_control` on one of the deferred tools.",
+     "why": "Keeping common tools loaded is right, but a deferred tool cannot carry cache_control, so the request fails."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Tool search fits when there are many tools, large definitions or degrading selection. Keep the 3 to 5 most-used tools loaded and defer the rest. At least one tool must stay non-deferred, and deferred tools cannot carry cache_control.",
+   "decider": "Many tools with selection errors, plus a few used every time. Deferring all 60 also uses tool search, but at least one tool must stay loaded.",
+   "verify": true,
+   "source": "Claude docs: tool search tool (Dec 2026)"
+  },
+  {
+   "id": "P1.4-C073",
+   "task": "P1.4",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "A fault investigation can take 40 minutes of tool calls and analysis, and engineers want to start one, close their laptop, and come back to the result. The team would like Anthropic to host the agent loop, sandbox and session history rather than building them. Investigations must call Ridgeline's endpoints, which are exposed through an authenticated API gateway, and outputs must follow a fixed JSON schema for the maintenance system. The team has tested `output_config.format` with the schema and it works in the Messages API. Which approach fits?",
+   "options": [
+    {
+     "t": "Claude Managed Agents with the endpoints as tools, using `output_config.format` for the maintenance JSON.",
+     "why": "Hosting fits, but structured outputs are not available in Managed Agents, so the schema cannot be enforced that way."
+    },
+    {
+     "t": "Claude Managed Agents with the endpoints as tools, writing the JSON to a file that Ridgeline's code validates against the schema.",
+     "why": "Wins. Managed Agents hosts the long-running loop, and validating the output in code replaces the unavailable structured outputs."
+    },
+    {
+     "t": "A Messages API loop run by Ridgeline's own service on its own servers, using `output_config.format` for the maintenance JSON.",
+     "why": "This works technically, but Ridgeline would build and host the loop, sandbox and session storage the team wanted to avoid."
+    },
+    {
+     "t": "A Messages API loop run from the engineer's own laptop during the session, using `output_config.format` for the maintenance JSON.",
+     "why": "The loop would stop when the laptop closes, which breaks the main requirement."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Managed Agents is for long-running asynchronous agents that Anthropic hosts. Check feature availability: structured outputs and tool search are not available there, so enforce the output contract in your own code.",
+   "decider": "Hosted and long-running, with a schema. Managed Agents with output_config would look simpler, but structured outputs are not available there.",
+   "verify": true,
+   "source": "Claude docs: Managed Agents, structured outputs (Dec 2026)"
+  },
+  {
+   "id": "P5.1-C074",
+   "task": "P5.1",
+   "kind": "judgement",
+   "difficulty": 2,
+   "stem": "One of the 60 endpoints is an OMS call that creates switching orders, which crews then execute on the live grid. The assistant only needs to read OMS history for its investigations. Policy says AI must not take any action that changes the live grid. The team's tool definitions are generated automatically from the OMS API specification, which includes the switching order endpoint. The assistant's credential for OMS currently has read and write scope. What should the team do?",
+   "options": [
+    {
+     "t": "Keep the generated tools, and add to the system prompt that the assistant must never create switching orders.",
+     "why": "A prompt instruction makes misuse unlikely, not impossible, and the policy is absolute."
+    },
+    {
+     "t": "Exclude the switching order endpoint from the generated tools, and change the OMS credential to read-only scope.",
+     "why": "Wins. The capability is removed from the tool surface and blocked at the credential, so neither alone has to be perfect."
+    },
+    {
+     "t": "Exclude the switching order endpoint from the generated tools, and keep the read-write credential for future features.",
+     "why": "Removing the tool helps, but a read-write credential leaves the write path one mistake or injection away."
+    },
+    {
+     "t": "Keep the generated tools, and require human approval in the application before any switching order call is sent.",
+     "why": "Approval is a good control in general, but the policy rules out AI-initiated grid actions entirely, so the tool should not exist."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Enforce prohibited actions structurally: do not expose the tool, and give the credential only the scope needed. Prompt instructions and approvals are for actions that are allowed but risky.",
+   "decider": "Prohibited, not risky. Human approval suits risky actions, but for a prohibited one the tool should not exist.",
+   "verify": false,
+   "source": "P guide P5.1 + P3.1"
+  },
+  {
+   "id": "P4.6-C075",
+   "task": "P4.6",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The overnight job submits the day's 4,000 inspection reviews as one batch at 10pm, each request with `custom_id` set to the inspection record ID. Planners need every result by 7am. Last week 30 results were missing at 7am, and the log shows the batch ended with some requests marked expired. The job writes results to the planning database in the order they are returned. Which change fixes the missing results?",
+   "options": [
+    {
+     "t": "Poll until the batch ends, then resubmit any expired or errored requests in a new batch, and match all results by `custom_id`.",
+     "why": "Wins. Expired requests are not processed or billed, so they need resubmitting, and custom_id ties each result to its record."
+    },
+    {
+     "t": "Poll until the batch ends, then resubmit any expired or errored requests in a new batch, and write results in submission order.",
+     "why": "Resubmission is right, but results arrive in any order, so writing by position can put results against the wrong inspection."
+    },
+    {
+     "t": "Split the job into four batches of 1,000 so each finishes faster, and write results in submission order.",
+     "why": "Smaller batches do not prevent expiry and still write results by position, which is wrong."
+    },
+    {
+     "t": "Raise the batch's `max_tokens` so each request has room to complete, and match all results by `custom_id`.",
+     "why": "Matching by custom_id is right, but max_tokens does not cause expiry. Requests expire when the batch is not finished within 24 hours."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Batch results come back in any order with a result type per request: succeeded, errored, canceled or expired. Match by custom_id, and resubmit expired and errored requests. Leave time before the deadline for a second pass.",
+   "decider": "Some requests expired, and results arrive in any order. Resubmitting covers the missing results, but it still fails if results are written by position.",
+   "verify": true,
+   "source": "Claude docs: Message Batches (Dec 2026)"
+  },
+  {
+   "id": "P3.3-C076",
+   "task": "P3.3",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "Engineers ask the assistant whether a transformer fault matches a known issue. Manufacturer bulletins are PDFs that refer to models by exact part numbers, such as 'TX-4410-B', and some bulletins supersede earlier ones. Retrieval today uses embeddings only, and in a review of 100 failed answers, 60 retrieved a bulletin for a similar but different part number and 25 retrieved a superseded bulletin. Bulletins carry a status field in the document system. Which change addresses most of the failures?",
+   "options": [
+    {
+     "t": "Add BM25 keyword search alongside embeddings and merge the results, and filter out bulletins marked superseded before ranking.",
+     "why": "Wins. Keyword search matches exact part numbers, which fixes the largest group, and the status filter fixes the superseded group."
+    },
+    {
+     "t": "Add BM25 keyword search alongside embeddings and merge the results, and ask the model to ignore superseded bulletins.",
+     "why": "Hybrid search fixes the part numbers, but asking the model to spot supersession is less reliable than filtering on a known field."
+    },
+    {
+     "t": "Switch to a larger embedding model and filter out bulletins marked superseded before ranking.",
+     "why": "The filter is right, but embeddings, however large, struggle to tell 'TX-4410-B' from 'TX-4410-C'."
+    },
+    {
+     "t": "Increase the number of retrieved chunks from 5 to 20, and filter out bulletins marked superseded before ranking.",
+     "why": "More chunks may include the right bulletin, but alongside more wrong ones, and the model still has to choose."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Read the failure breakdown. Exact identifiers fail with embeddings alone, so add lexical search. Use structured metadata for filtering where it exists rather than relying on the model.",
+   "decider": "Exact identifiers and a known status field. A larger embedding model looks like an upgrade, but it does not fix exact-match failures.",
+   "verify": false,
+   "source": "P guide P3.3"
+  }
+ ]
+}

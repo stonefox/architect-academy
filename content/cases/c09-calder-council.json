@@ -1,0 +1,200 @@
+{
+ "id": "C09",
+ "title": "Calder Regional Council",
+ "industry": "Public sector",
+ "text": "Calder Regional Council is a local authority in the Netherlands serving 600,000 residents. Its permits office processes about 30,000 applications a year for building work, events and business licences. Applicants submit forms and supporting documents, usually scanned PDFs, through the council website. Caseworkers check completeness, consult other departments, and issue decisions that can be appealed.\n\nThe council's cloud platform is Google Cloud under a national government framework agreement, and its data protection officer requires all processing of residents' personal data, including model inference, to stay in the EU. Decisions on applications must be made by a named caseworker under administrative law, and residents have a right to an explanation.\n\nThe digital services team is building a resident-facing assistant that answers questions about permits and checks whether an application is complete, and a caseworker assistant that summarises applications and drafts decision letters.",
+ "questions": [
+  {
+   "id": "P5.5-C091",
+   "task": "P5.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "The council wants spend under its Google Cloud framework agreement and inference kept in the EU. Both assistants need prompt caching, citations and structured outputs. The caseworker assistant reads scanned PDFs, and the team would like to send them by URL from Cloud Storage rather than base64. The team wants Claude Sonnet 5.5. Which deployment fits?",
+   "options": [
+    {
+     "t": "Google Cloud (Anthropic managed), sending PDFs by Cloud Storage URL.",
+     "why": "It bills through Google Cloud Marketplace, but it offers only global processing, so inference is not pinned to the EU."
+    },
+    {
+     "t": "Google Cloud (Google managed, Vertex AI) on the EU multi-region endpoint, sending PDFs as base64.",
+     "why": "Wins. The EU multi-region keeps inference in the EU, billing is Google Cloud, and Vertex supports caching, citations and structured outputs, with PDFs as base64."
+    },
+    {
+     "t": "Google Cloud (Google managed, Vertex AI) on the EU multi-region endpoint, sending PDFs by Cloud Storage URL.",
+     "why": "The endpoint is right, but Vertex accepts PDFs as base64 only, so URL sources will not work."
+    },
+    {
+     "t": "Google Cloud (Google managed, Vertex AI) on the global endpoint, sending PDFs as base64.",
+     "why": "Base64 is right, but the global endpoint may process requests outside the EU."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "On Google Cloud, residency comes from Vertex AI's regional or multi-region endpoints; the Anthropic-managed offering is global only. Vertex has feature gaps, including base64-only PDFs, no Files API, no batches and no Managed Agents.",
+   "decider": "EU inference on Google Cloud. Anthropic managed would also bill through Google, but it processes globally.",
+   "verify": true,
+   "source": "Claude docs: Vertex AI, Google Cloud (Anthropic managed), PDF support (Dec 2026)"
+  },
+  {
+   "id": "P5.4-C092",
+   "task": "P5.4",
+   "kind": "judgement",
+   "difficulty": 2,
+   "stem": "The caseworker assistant drafts decision letters, including refusals. Administrative law requires that a named caseworker makes each decision and that residents can get an explanation. Caseworkers have a backlog of eight weeks. In testing, the assistant's recommended outcome matched caseworkers 93% of the time, and its draft letters cite the relevant rules. Management suggests issuing letters automatically where the assistant is confident. Which design fits?",
+   "options": [
+    {
+     "t": "The assistant drafts each letter with a recommendation and cited rules, and the caseworker decides, edits and signs it.",
+     "why": "Wins. The caseworker remains the decision-maker in law, and the draft and citations cut the time each decision takes."
+    },
+    {
+     "t": "The assistant issues letters automatically above a confidence threshold, and caseworkers handle the rest and any appeals.",
+     "why": "Automatic decisions conflict with the legal requirement for a named caseworker to decide."
+    },
+    {
+     "t": "The assistant issues approvals automatically and drafts the refusals for caseworkers to decide on, edit and sign themselves.",
+     "why": "Approvals are decisions too, and the law requires a named caseworker for each one, not only refusals."
+    },
+    {
+     "t": "The assistant drafts the letter, a caseworker signs batches of 50 letters at a time, and appeals are reviewed in full.",
+     "why": "Signing in bulk makes the caseworker's decision nominal, which undermines the legal requirement and the right to explanation."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Where law or policy assigns a decision to a person, the AI's role is to prepare it, not take it. Design so that the person's review is meaningful, not a rubber stamp.",
+   "decider": "The decision belongs to a named caseworker. Auto-approving looks low risk, but an approval is a decision too.",
+   "verify": false,
+   "source": "P guide P5.4"
+  },
+  {
+   "id": "P2.1-C093",
+   "task": "P2.1",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "The resident-facing assistant answers about 200,000 questions a year, most of them simple questions such as opening hours, fees and which form to use. About 10% ask whether a specific planned project needs a permit, which depends on detailed zoning rules and where the answer matters to residents. Response time should be under 3 seconds for simple questions. Budget is fixed for the year. The team has been testing with Claude Opus 5.5 for everything. Which model approach fits?",
+   "options": [
+    {
+     "t": "Keep Claude Opus 5.5 for every question, since the permit answers matter to residents and a single model is simpler to run.",
+     "why": "Simple, but it pays top-tier cost and latency on 90% of questions that do not need it."
+    },
+    {
+     "t": "Use Claude Haiku 5.5 for every question, with the zoning rules added to the prompt for permit questions.",
+     "why": "Cheap and fast, but detailed zoning reasoning is where a smaller model is most likely to get answers wrong."
+    },
+    {
+     "t": "Classify each question with Claude Haiku 5.5, answer simple ones with Haiku and send permit questions to a more capable model.",
+     "why": "Wins. Cost and latency stay low on the bulk, and capability is spent where the answer matters."
+    },
+    {
+     "t": "Classify each question with Claude Opus 5.5, then answer the simple ones with Haiku and send the permit questions on to Opus.",
+     "why": "Routing is right, but using the largest model to classify every question costs most of what routing saves."
+    }
+   ],
+   "answer": [
+    2
+   ],
+   "explain": "Route by difficulty and stakes: a cheap, fast model for classification and simple questions, a stronger one for questions that need careful reasoning. Make sure the router itself is cheap.",
+   "decider": "Mostly simple, with a small high-stakes group. Opus as the router is still routing, but it spends the savings on classification.",
+   "verify": false,
+   "source": "P guide P2.1"
+  },
+  {
+   "id": "P1.5-C094",
+   "task": "P1.5",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "When the resident assistant cannot answer, it should hand the conversation to a person in the permits contact centre. Contact centre staff currently receive escalations as a bare chat transcript and spend several minutes re-reading it before replying. Residents complain about repeating themselves. Some escalations happen because the resident is upset, and some because the question needs a caseworker's judgement. Staff work in the council's CRM. What should the handoff include?",
+   "options": [
+    {
+     "t": "The full chat transcript only, attached to the CRM case, so that staff have every detail and nothing is lost in summarising.",
+     "why": "That is today's handoff, which is what makes staff re-read and residents repeat themselves."
+    },
+    {
+     "t": "A structured summary of the question, answers given, escalation reason and application reference, plus the transcript, in the CRM.",
+     "why": "Wins. Staff can act immediately, the reason tells them how to respond, and the transcript is there for detail."
+    },
+    {
+     "t": "A structured summary of the question and the answers already given, sent to contact centre staff by email rather than in the CRM.",
+     "why": "The summary helps, but it is missing the escalation reason, and email takes it out of the system staff work in."
+    },
+    {
+     "t": "A structured summary of the question, the answers already given and the reason for escalation, replacing the transcript entirely.",
+     "why": "Close, but without the transcript staff cannot check details, and the application reference is missing."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "A good handoff gives the person what they need to act without re-reading everything: a structured summary, why it was escalated, key identifiers and the full record for reference, delivered where they already work.",
+   "decider": "Act at once, check details if needed. A summary instead of the transcript is shorter, but staff lose the details.",
+   "verify": false,
+   "source": "P guide P1.5"
+  },
+  {
+   "id": "P2.5-C095",
+   "task": "P2.5",
+   "kind": "fact",
+   "difficulty": 3,
+   "stem": "Every resident assistant request includes a 6,000-token system prompt and 30,000 tokens of permit rules that change about once a month, followed by the conversation. Traffic is steady through office hours at about one request every few seconds, and very light overnight. The team placed a cache breakpoint on the last user message, and found that each conversation pays to write the whole prefix again. Where should the breakpoints go?",
+   "options": [
+    {
+     "t": "One breakpoint at the end of the permit rules with a 5-minute TTL, and one on the latest message to cache the conversation.",
+     "why": "Wins. The shared prefix is cached once and reused across conversations, and steady traffic keeps the 5-minute entry warm."
+    },
+    {
+     "t": "One breakpoint at the end of the permit rules with a 1-hour TTL, and one on the latest message to cache the conversation.",
+     "why": "This also works, but 1-hour writes cost twice the base input price, and steady daytime traffic keeps a 5-minute entry alive anyway."
+    },
+    {
+     "t": "One breakpoint on the latest message only, with a 1-hour TTL so that the prefix survives between conversations.",
+     "why": "A longer TTL does not help when every conversation creates a different prefix up to its last message."
+    },
+    {
+     "t": "One breakpoint at the end of the system prompt with a 5-minute TTL, and one on the latest message to cache the conversation.",
+     "why": "The system prompt is cached, but the 30,000 tokens of permit rules would be written again for every conversation."
+    }
+   ],
+   "answer": [
+    0
+   ],
+   "explain": "Put a breakpoint at the end of the content that is shared across requests, so different conversations reuse it, and another on the conversation for multi-turn reuse. Choose the TTL from the gaps between requests: a 5-minute entry is refreshed by each hit.",
+   "decider": "Shared prefix across conversations, steady traffic. A 1-hour TTL would also work, but it costs more to write with no benefit under steady traffic.",
+   "verify": true,
+   "source": "Claude docs: prompt caching (Dec 2026)"
+  },
+  {
+   "id": "P4.5-C096",
+   "task": "P4.5",
+   "kind": "judgement",
+   "difficulty": 3,
+   "stem": "After a month live, the resident assistant's satisfaction is high, but caseworkers report that 15% of applications marked 'complete' by the completeness checker are missing a required document. The checker's prompt lists required documents by permit type. The team logs every check with the input documents and the result. Most failures involve event permits, whose requirements changed two months ago. What should the team do first?",
+   "options": [
+    {
+     "t": "Rewrite the checker's prompt so it is stricter about required documents for every permit type, and redeploy it this week.",
+     "why": "Changing the prompt before finding the cause risks fixing the wrong thing, and nothing shows whether it worked."
+    },
+    {
+     "t": "Pull failed checks from the logs, compare the event permit list with current requirements, and add the cases to the eval set.",
+     "why": "Wins. The logs and the timing point to stale requirements, so verify the cause and turn the failures into regression tests."
+    },
+    {
+     "t": "Pull the failed checks from the logs, and switch the completeness checker to a larger and more capable model straight away.",
+     "why": "The logs are the right start, but if the prompt's requirements are out of date, any model will follow them."
+    },
+    {
+     "t": "Add a second checker that reviews every application marked complete, and compare the two checkers' results each week.",
+     "why": "Doubling the checks adds cost without finding out why the first checker is wrong."
+    }
+   ],
+   "answer": [
+    1
+   ],
+   "explain": "Diagnose from production evidence before changing anything: segment the failures, look for what changed, verify the cause, and capture the failures as eval cases so they stay fixed.",
+   "decider": "Failures concentrated where requirements changed. A more capable model sounds like an upgrade, but it will still follow stale requirements.",
+   "verify": false,
+   "source": "P guide P4.5"
+  }
+ ]
+}
