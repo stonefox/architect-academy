@@ -88,15 +88,15 @@
      "why": "Random sampling does not make 50 claims enough. A gap of this size is well within the noise."
     },
     {
-     "t": "The 4-point gap is reliable because B was tested on more recent claims, so ship B and keep A as a fallback.",
-     "why": "Different time periods are a confounder, not a strength. The samples may differ in difficulty."
+     "t": "The 4-point gap may come from the easier sample, so run B on the same 50 claims A was scored on and ship whichever scores higher.",
+     "why": "Using the same claims removes the sample difference, but at 50 claims a 4-point gap is 2 claims, well within the noise."
     }
    ],
    "answer": [
     0
    ],
    "explain": "Compare configurations on the same items, and use enough items that the difference exceeds the noise. Roughly, the standard error of a proportion is sqrt(p(1-p)/n), about 5 points at n = 50 and about 1 point at n = 1,000.",
-   "decider": "Different samples of 50 cannot separate a 4-point gap, especially when one sample was easier. Analysts liking B's shorter rationales is real, but it is not evidence of better decisions.",
+   "decider": "Different samples of 50 cannot separate a 4-point gap, especially when one sample was easier, and using the same 50 fixes only half of that. Analysts liking B's shorter rationales is real, but it is not evidence of better decisions.",
    "verify": false,
    "source": "P guide P4.4"
   },
@@ -137,30 +137,30 @@
    "task": "P3.8",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "At last month-end the assistant hit 429 errors on input tokens per minute for two hours, and some claims were credited twice. The credit note API sometimes returns a timeout after 30 seconds even though the credit was created, and the client then retries. Each request carries a 22,000-token prefix of fault catalogue and policy that is identical across claims, and it is not currently cached. A developer suggests the 1-hour cache TTL to save even more. Torvik is on the Build tier of the Claude API and wants to avoid paying for a higher tier if it can. Which pair of changes addresses both problems?",
+   "stem": "At last month-end the assistant hit 429 errors on input tokens per minute for two hours, and some claims were credited twice. The credit note API sometimes returns a timeout after 30 seconds even though the credit was created, and the client then retries. Each request carries a 22,000-token prefix of fault catalogue and policy that is identical across claims, and it is not currently cached. A developer suggests the 1-hour cache TTL to save even more. Torvik is on the Build tier of the Claude API and wants to avoid paying for a higher tier if it can. Which pair of changes should the team make?",
    "options": [
     {
-     "t": "Cache the shared prefix, as cache reads don't count toward ITPM, and send an idempotency key per claim with each credit note.",
-     "why": "Wins. Cached reads drop out of ITPM, and the payments system can recognise a retried credit note by its key."
+     "t": "Cache the shared prefix, and send a unique idempotency key per claim with each credit note request.",
+     "why": "Wins. Cache reads do not count toward ITPM, so the shared prefix stops using up the limit, and the payments system can recognise a retried credit note by its key."
     },
     {
-     "t": "Cache the shared prefix, since cache reads count at a tenth toward ITPM, and retry failed credit note calls immediately up to five times.",
-     "why": "Cache reads do not count toward ITPM at all, and immediate retries without a key make duplicate credits more likely."
+     "t": "Cache the shared prefix with the 1-hour TTL, and retry timed-out credit note calls with exponential backoff and jitter.",
+     "why": "Caching relieves ITPM whatever the TTL, but backoff only spaces out retries. Without a key, a retry after a timeout can still pay twice."
     },
     {
-     "t": "Request a higher usage tier to raise ITPM, and send a unique idempotency key per claim with each credit note request.",
-     "why": "This fixes duplicates, but it pays for capacity that caching the shared prefix would free up."
+     "t": "Pace requests with the token counting endpoint to stay under ITPM, and send a unique idempotency key per claim with each credit note request.",
+     "why": "Pacing turns 429s into a queue. The full 22,000-token prefix still counts toward ITPM on every request, so month-end throughput does not rise, and token counting has its own rate limit."
     },
     {
-     "t": "Request a higher usage tier to raise ITPM, and retry failed credit note calls with exponential backoff and jitter.",
-     "why": "Backoff helps with 429s, but without an idempotency key a retry after a timeout can still pay twice."
+     "t": "Cache the shared prefix, and treat a timed-out credit note call as created instead of retrying it.",
+     "why": "A timeout does not say whether the credit was created, so some genuine claims would go unpaid. A key makes the retry safe instead."
     }
    ],
    "answer": [
     0
    ],
-   "explain": "On the Claude API, ITPM counts uncached input and cache writes but not cache reads, so caching a large shared prefix raises effective throughput. Any retried action with side effects needs an idempotency key so the receiving system can recognise a duplicate.",
-   "decider": "Rate limits and duplicate side effects. TTL length is a side issue; what matters is that cache reads don't count toward ITPM, and that a retry after a timeout must be safe to repeat.",
+   "explain": "On the Claude API, ITPM counts uncached input and cache writes but not cache reads, so caching a large shared prefix raises effective throughput, where pacing only avoids the errors. Any retried action with side effects needs an idempotency key so the receiving system can recognise a duplicate.",
+   "decider": "Rate limits and duplicate side effects. TTL length is a side issue; what matters is that cache reads don't count toward ITPM, so caching adds headroom where pacing only queues, and that a retry after a timeout must be safe to repeat.",
    "verify": true,
    "source": "Claude docs: rate limits, prompt caching; P guide P3.8"
   },
@@ -169,7 +169,7 @@
    "task": "P1.1",
    "kind": "judgement",
    "difficulty": 2,
-   "stem": "Warranty leadership asks which decisions the assistant should make on its own. Routine in-warranty claims under $150 are 70% of volume and the assistant matches analysts on 98% of them, and a credit note on these can be reversed against the dealer's next payment. Goodwill claims set precedents dealers cite later and are hard to walk back. Rejections often lead to dealer disputes that analysts then have to handle, and dealers have asked for faster rejections so they can fix and resubmit sooner. On rejections the assistant matches analysts 95% of the time. Analysts are currently two weeks behind. Which split should the architect recommend?",
+   "stem": "Warranty leadership asks which decisions the assistant should make on its own. Routine in-warranty claims under $150 are 70% of volume and the assistant matches analysts on 98% of them, and a credit note on these can be reversed against the dealer's next payment. Goodwill claims set precedents dealers cite later, and on these the assistant matches supervisors 93% of the time. Rejections often lead to dealer disputes that analysts then have to handle, and dealers have asked for faster rejections so they can fix and resubmit sooner. On rejections the assistant matches analysts 95% of the time. Analysts are currently two weeks behind. Which split should the architect recommend?",
    "options": [
     {
      "t": "The assistant approves routine in-warranty claims under $150 itself, and recommends but does not decide on rejections and goodwill claims.",
@@ -180,8 +180,8 @@
      "why": "Rejections drive disputes that analysts must handle anyway, so automating them shifts work rather than removing it."
     },
     {
-     "t": "The assistant decides every claim, including goodwill, and analysts sample 5% of decisions each week for quality.",
-     "why": "Goodwill decisions set precedents and are hard to reverse, so sampling after the fact is too late."
+     "t": "The assistant approves routine in-warranty claims under $150 and decides goodwill claims itself, and analysts handle every rejection.",
+     "why": "93% agreement still means wrong goodwill decisions, and each one becomes a precedent dealers cite later, which cannot be reversed like a credit note."
     },
     {
      "t": "The assistant recommends on every claim and analysts confirm each one, so no decision is made without a person.",
@@ -192,7 +192,7 @@
     0
    ],
    "explain": "Delegate to the model the decisions that are high volume, high accuracy and reversible. Keep people on decisions that are hard to undo, set precedent, or carry dispute and accountability costs.",
-   "decider": "Autonomy where decisions are reversible and accurate. Dealers asking for faster rejections, and 95% agreement on them, tempt you to automate rejections, but each wrong rejection becomes a dispute that analysts then have to handle.",
+   "decider": "Autonomy where decisions are reversible and accurate. Dealers asking for faster rejections, and 95% agreement on them, tempt you to automate rejections, but each wrong rejection becomes a dispute that analysts then have to handle. 93% on goodwill tempts too, but a precedent cannot be taken back.",
    "verify": false,
    "source": "P guide P1.1"
   }

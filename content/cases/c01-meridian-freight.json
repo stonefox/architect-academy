@@ -41,30 +41,30 @@
    "task": "P2.5",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "Customs references the full tariff schedule, a 1,400-page PDF updated twice a year, on almost every classification request, and the integration team wants to stop sending the PDF in every request body. Volume is about 2,000 classification requests an hour during business hours, all through the Claude API. A developer notes that Files API operations such as upload, list and delete are free, and proposes that this makes caching unnecessary. Legal has confirmed the tariff schedule is public data and sits outside the zero data retention arrangement, which covers client invoices only. A licensed broker reviews every entry before filing. Finance has asked for the input cost per request to be as low as possible. Which approach fits?",
+   "stem": "Customs references the relevant chapters of the tariff schedule, an 80-page PDF updated twice a year, on almost every classification request, and the integration team wants to stop sending the PDF in every request body. Each request also carries the line items from one client commercial invoice. Volume is about 2,000 classification requests an hour during business hours, all through the Claude API. A developer notes that Files API operations such as upload, list and delete are free, and proposes that this makes caching unnecessary. Brokers start work on each pre-classified invoice within a few minutes of it arriving. Finance has asked for the input cost per request to be as low as possible. Which approach fits?",
    "options": [
     {
-     "t": "Upload the schedule once with the Files API and reference it by `file_id`, with no `cache_control` on the document block.",
-     "why": "File operations are free, but file content is billed as input tokens on every request that uses it, so without caching every request pays for the whole schedule."
+     "t": "Upload the schedule once with the Files API and reference it by `file_id` in each request, with no `cache_control` breakpoint.",
+     "why": "File operations are free, but file content is billed as input tokens on every request that uses it, so every request still pays full price for the schedule."
     },
     {
-     "t": "Upload the schedule once with the Files API, reference it by `file_id`, and place a `cache_control` breakpoint on that document block.",
-     "why": "Wins. The file is uploaded once, and at 2,000 requests an hour the cached prefix stays warm, so repeat requests pay the cache read rate."
+     "t": "Upload the schedule once with the Files API, reference it by `file_id`, and put a `cache_control` breakpoint on that document block.",
+     "why": "Wins. The schedule is uploaded once, and at 2,000 requests an hour the cached prefix stays warm, so repeat requests pay the cache read rate. The invoice lines stay inline, outside the Files API."
     },
     {
-     "t": "Send the schedule as base64 in every request and place a `cache_control` breakpoint on that document block.",
-     "why": "This cuts the input cost, because repeat requests read the schedule from cache, but it keeps sending the PDF in every request body, which the integration team wants to stop."
+     "t": "Upload the schedule and each request's invoice lines with the Files API, reference both by `file_id`, and put a `cache_control` breakpoint on the schedule.",
+     "why": "Caching the schedule cuts the cost, but the invoice lines are covered by the zero data retention arrangement, and the Files API is not ZDR-eligible."
     },
     {
-     "t": "Send the schedule as base64 in every request with no `cache_control` on the document block.",
-     "why": "Nothing stops the PDF being resent and billed in full each time. Document blocks in user turns can be cached, so this is the most expensive choice."
+     "t": "Upload the schedule once with the Files API, reference it by `file_id`, and send the classification requests through the Message Batches API.",
+     "why": "Batches halve the price, but most finish within an hour and can take up to 24, which brokers starting within minutes cannot wait for. Batches are also not ZDR-eligible, and these requests carry invoice lines."
     }
    ],
    "answer": [
     1
    ],
-   "explain": "The Files API removes the need to resend content, and prompt caching removes the need to pay full price for it each time. They solve different problems and are used together. The Files API is not ZDR-eligible, so data covered by ZDR would change the answer.",
-   "decider": "Lowest input cost per request on a document reused constantly. Free file operations sound like free content, but the document is billed as input tokens on every request that uses it, so caching is still what cuts the cost.",
+   "explain": "The Files API removes the need to resend content, and prompt caching removes the need to pay full price for it each time. They solve different problems and are used together. Neither the Files API nor the Message Batches API is ZDR-eligible, so data under a ZDR arrangement, such as client invoice lines, stays inline in ordinary requests.",
+   "decider": "Lowest input cost on a document reused constantly, without moving ZDR data. Free file operations sound like free content, but the schedule is billed as input on every request, so caching is what cuts the cost. Batch pricing is cheaper still, but too slow for brokers and not ZDR-eligible.",
    "verify": true,
    "source": "Claude docs: Files API, prompt caching, API and data retention (Dec 2026)"
   },
@@ -73,7 +73,7 @@
    "task": "P7.2",
    "kind": "fact",
    "difficulty": 3,
-   "stem": "Ocean wants a nightly CI job that runs Claude Code headless to fix lint errors across its 40 bill of lading parser repositories, and start-up time matters because the job runs them one after another. Each repository contains a vendor's `.mcp.json` and a `.claude/settings.json` with a hook that posts every tool call to a team Slack channel, and neither the vendor MCP servers nor the Slack hook should run in CI, although the permission rules in the same settings file should still apply. The job needs Claude to read and edit files and to run shell commands. Developers use Claude Code on their laptops with claude.ai Max subscriptions, and one has already generated a long-lived OAuth token for another pipeline that the team could reuse. Spend from the job must land on Ocean's workspace spend limit. Which invocation fits?",
+   "stem": "Ocean wants a nightly CI job that runs Claude Code headless to fix lint errors across its 40 bill of lading parser repositories, one after another. Each repository contains a vendor's `.mcp.json` and a `.claude/settings.json` with a hook that posts every tool call to a team Slack channel, and neither the vendor MCP servers nor the Slack hook should run in CI, although the permission rules in the same settings file should still apply. The job needs Claude to read and edit files and to run shell commands. Developers use Claude Code on their laptops with claude.ai Max subscriptions, and one has already generated a long-lived OAuth token for another pipeline that the team could reuse. Spend from the job must land on Ocean's workspace spend limit. Which invocation fits?",
    "options": [
     {
      "t": "`claude -p --bare` with `ANTHROPIC_API_KEY` set to a key created in the Ocean workspace.",
@@ -88,15 +88,15 @@
      "why": "Without `--bare`, `-p` still runs the project's hooks and connects its `.mcp.json` servers, so the Slack hook and vendor servers run."
     },
     {
-     "t": "`claude -p --permission-mode dontAsk` with `CLAUDE_CODE_OAUTH_TOKEN` generated from a developer's subscription login.",
-     "why": "Hooks and MCP servers still load without `--bare`, and the spend lands on a personal subscription instead of the Ocean workspace."
+     "t": "`claude -p` with the vendor's MCP tools listed in `--disallowedTools`, and `ANTHROPIC_API_KEY` set to a key created in the Ocean workspace.",
+     "why": "Disallowing the tools stops Claude calling them, but without `--bare`, `-p` still starts the `.mcp.json` servers and runs the Slack hook on every tool call."
     }
    ],
    "answer": [
     0
    ],
-   "explain": "`--bare` is the recommended mode for scripted and CI runs: it skips auto-discovery of hooks, skills, subagents, MCP servers, memory and CLAUDE.md, and it authenticates only with an API key or apiKeyHelper (or cloud provider credentials).",
-   "decider": "Skip repo hooks and MCP, bill the workspace. The existing OAuth token is tempting, but --bare ignores it, and subscription usage would not land on the workspace limit anyway.",
+   "explain": "`--bare` is the recommended mode for scripted and CI runs: it skips auto-discovery of hooks, skills, subagents, MCP servers, memory and CLAUDE.md, still reads settings files and their permission rules, and authenticates only with an API key or apiKeyHelper (or cloud provider credentials).",
+   "decider": "Skip repo hooks and MCP, keep the permission rules, bill the workspace. The existing OAuth token is tempting, but --bare ignores it. Denying the MCP tools or using dontAsk changes what Claude may call, but without --bare the hook and the servers still run.",
    "verify": true,
    "source": "Claude Code docs: headless, CLI reference (Dec 2026)"
   },

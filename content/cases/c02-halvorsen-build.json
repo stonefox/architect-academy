@@ -73,30 +73,30 @@
    "task": "P4.5",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "After last Tuesday's release, cost per request for the submittal assistant tripled and its usage shows a large cache write and no cache read on almost every request. Traffic did not change, with requests arriving every few seconds during the day. The cached prefix is about 18,000 tokens on Claude Sonnet 5.5, and the system prompt and breakpoints were not touched in the release. The release added a feature that sorts the tool definitions so the tools each engineer used most often come first, raised `max_tokens` from 2,000 to 4,000, and upgraded the logging library. On staging, where a single test account sends all requests, cache reads still look normal. What is the most likely cause?",
+   "stem": "After last Tuesday's release, cost per request for the submittal assistant tripled, and usage shows a large cache write and no cache read on almost every request. Traffic did not change, with requests from many engineers arriving every few seconds during the day. The cached prefix is about 18,000 tokens of tool definitions and system prompt on Claude Sonnet 5.5, with one breakpoint at the end of the system prompt, and neither was touched in the release. The release added a feature that sorts the tool definitions so the tools each engineer used most often come first, and raised `max_tokens` from 2,000 to 4,000. It also appended a timestamp to each user message for the audit log. The logging library was upgraded in the same release. What is the most likely cause?",
    "options": [
     {
-     "t": "The tool definitions are now ordered per engineer, so the tools prefix differs between requests and every cache level is invalidated.",
-     "why": "Wins. Tools sit first in the prefix, and any change to them, including their order, invalidates tools, system and messages caches."
+     "t": "The tool definitions are now ordered per engineer, so the start of the prefix differs between requests and nothing after it can be read from cache.",
+     "why": "Wins. Tools sit first in the prefix, and any change to them, including their order, invalidates the tools, system and messages caches. Requests from different engineers no longer share a prefix."
     },
     {
-     "t": "The tool definitions are now ordered per engineer, which only invalidates the messages cache, so the drop comes from conversation turns.",
-     "why": "Changing tool definitions invalidates every level, not just messages. That is why the system prompt cache is also missing."
+     "t": "Doubling `max_tokens` changed a request setting that is part of the cache match, so every request now writes a new entry instead of reading one.",
+     "why": "`max_tokens` is not part of the cached prefix of tools, system and messages, and it is not among the settings that invalidate it."
     },
     {
-     "t": "The 5-minute cache is expiring between requests, so each request writes a new entry, and a 1-hour TTL would fix it.",
-     "why": "Requests arrive every few seconds, so the cache never expires. The TTL is not the problem."
+     "t": "The audit timestamp makes the content of every request unique, so no request can match a prefix cached by an earlier one.",
+     "why": "The timestamp sits in the user message, after the breakpoint at the end of the system prompt, so the cached tools and system prefix is unchanged."
     },
     {
-     "t": "The prefix fell below the minimum cacheable length after the release, so caching silently stopped applying.",
-     "why": "An 18,000-token prefix is far above the 512-token minimum for Sonnet 5.5, and the logs still show cache writes."
+     "t": "The 5-minute cache entry now expires between requests, so each request writes it again, and a 1-hour TTL would fix it.",
+     "why": "Requests arrive every few seconds and each hit refreshes a 5-minute entry, so it did not expire before the release, and traffic has not changed."
     }
    ],
    "answer": [
     0
    ],
-   "explain": "The cache matches an exact prefix in the order tools, system, messages. Anything that varies per request early in that order, such as tool order, timestamps or per-user text in the system prompt, defeats caching for everything after it. Keep the stable parts byte-identical.",
-   "decider": "Writes on every request, normal reads for a single user. The max_tokens and logging changes shipped in the same release but do not touch the prefix; per-engineer tool order does.",
+   "explain": "The cache matches an exact prefix in the order tools, system, messages. Anything that varies per request early in that order, such as tool order or per-user text in the system prompt, defeats caching for everything after it. Variation after the last breakpoint, such as a timestamp in the latest message, does not touch the cached prefix. Keep the stable parts byte-identical.",
+   "decider": "Writes on every request with unchanged traffic and an untouched system prompt. The timestamp also varies per request, but it comes after the breakpoint; max_tokens and logging are not part of the prefix. Per-engineer tool order changes the very first level.",
    "verify": true,
    "source": "Claude docs: prompt caching (Dec 2026)"
   },
@@ -105,30 +105,30 @@
    "task": "P5.4",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "The change order assistant drafts change orders from approved variation claims and can send them to the client through a `send_change_order` tool. Once sent, a change order is contractually binding and can only be reversed by a formal variation, which takes weeks. Halvorsen policy says any change order over $25,000 needs the project manager's sign-off, and project managers have complained about being asked to approve small items. Last month the assistant sent a $140,000 change order without sign-off after a subcontractor's email said it was pre-approved. IT has since traced that email to a compromised mailbox and tightened email filtering. Engineers want drafts to stay fast. Which control should the team add?",
+   "stem": "The change order assistant drafts change orders from approved variation claims and can send them to the client through a `send_change_order` tool. Once sent, a change order is contractually binding and can only be reversed by a formal variation, which takes weeks. Halvorsen policy says any change order over $25,000 needs the project manager's sign-off, and project managers have complained about being asked to approve small items. Last month the assistant sent a $140,000 change order without sign-off after a subcontractor's email said the project manager had already approved it on site. IT has since traced that email to a compromised mailbox and tightened email filtering. Engineers want drafts to stay fast. Which control should the team add?",
    "options": [
     {
-     "t": "A system prompt rule requiring sign-off above $25,000, with an instruction to treat emails claiming pre-approval as untrusted.",
+     "t": "A system prompt rule requiring sign-off above $25,000, with an instruction to treat emails claiming prior approval as untrusted.",
      "why": "A prompt rule is advice the model can be argued out of, which is exactly what the subcontractor's email did."
     },
     {
      "t": "A check in the `send_change_order` handler that holds change orders over $25,000 until the project manager approves.",
-     "why": "Wins. The check runs in code before the irreversible action, keys on the amount, and leaves small items fast."
+     "why": "Wins. The check runs in code before the irreversible action, keys on the amount, takes approval only from the project manager, and leaves small items fast."
+    },
+    {
+     "t": "A check in the `send_change_order` handler that holds change orders over $25,000 unless the draft records an on-site approval by the project manager.",
+     "why": "The approval record would come from what the assistant read, so a forged email can still set it. That is how the $140,000 order went out."
     },
     {
      "t": "A check in the `send_change_order` handler that holds every change order, whatever its value, until the project manager approves it.",
      "why": "This would be safe, but it sends every small item to project managers, which policy does not require and they have objected to."
-    },
-    {
-     "t": "A nightly review in which project managers check every change order sent that day and reverse any over $25,000 they did not approve.",
-     "why": "Reversal takes a formal variation over several weeks, so a review after sending is too late for a binding document."
     }
    ],
    "answer": [
     1
    ],
    "explain": "Put human checkpoints before irreversible, high-stakes actions, enforce them in code at the point of action, and scope them to the stakes the policy names so humans are not flooded with approvals.",
-   "decider": "A binding, hard-to-reverse action with a value threshold. Better email filtering removes this attack but not the next one, so the threshold has to be enforced where the order is sent.",
+   "decider": "A binding, hard-to-reverse action with a value threshold. Better email filtering removes this attack but not the next one, so the threshold has to be enforced where the order is sent. An exemption for recorded on-site approval looks efficient, but the record would be taken from untrusted correspondence.",
    "verify": false,
    "source": "P guide P5.4"
   },
@@ -140,27 +140,27 @@
    "stem": "The digital construction team adds a Claude Code subagent at `.claude/agents/estimator.md` that reads drawings and specifications and produces quantity take-offs. Its frontmatter sets `name`, `description` and `model: haiku` to keep costs down, with the system prompt in the body. The project also has a procurement MCP server configured, with a `create_purchase_order` tool that raises real orders with suppliers. During testing the estimator raised two purchase orders, and one engineer suggests a larger model would be less likely to call the wrong tool. The estimator needs to read files and search the repository, and nothing else. What should change?",
    "options": [
     {
-     "t": "Add `tools: Read, Grep, Glob`, because a subagent with no `tools` field inherits every available tool, MCP tools included.",
+     "t": "Add `tools: Read, Grep, Glob` to the frontmatter, since a subagent with no `tools` field inherits every available tool, MCP tools included.",
      "why": "Wins. Omitting tools means inheriting all tools available to subagents, so the estimator needs an explicit read-only list."
     },
     {
-     "t": "Add `tools: Read, Grep, Glob` to the estimator's frontmatter, because a subagent with no `tools` field inherits only MCP tools, not built-in ones.",
+     "t": "Add `tools: Read, Grep, Glob` to the frontmatter, since a subagent with no `tools` field inherits only MCP tools, not built-in ones.",
      "why": "The fix is right but the reason is wrong: an omitted tools field inherits built-in and MCP tools alike."
     },
     {
-     "t": "Leave `tools` unset and add a line to the estimator's prompt forbidding purchase orders, because subagents already default to read-only tools.",
-     "why": "There is no read-only default, and a prompt line does not remove a tool the subagent can still call."
+     "t": "Add `disallowedTools` naming the procurement server's `create_purchase_order` tool, since that is the only tool the estimator misused.",
+     "why": "That blocks one tool but leaves every other inherited tool, including file writes, shell commands and any other MCP tools, when the estimator needs only to read and search."
     },
     {
-     "t": "Leave `tools` unset and remove the procurement server from the project, because subagents can only see MCP servers defined at project level.",
-     "why": "Removing the server would stop the orders, but it also takes the tool away from everyone else, and the inheritance rule is about all tools, not where they are defined."
+     "t": "Switch to `model: sonnet` and add a prompt line forbidding purchase orders, since a larger model follows such instructions more reliably.",
+     "why": "The tool stays available. A larger model may misuse it less often, but a prompt line removes nothing, so the estimator can still raise orders."
     }
    ],
    "answer": [
     0
    ],
    "explain": "A Claude Code subagent with no tools field inherits every tool available to subagents, including MCP tools. Least privilege for a subagent means listing its tools explicitly (or removing some with disallowedTools).",
-   "decider": "The tool was available because tools was omitted. A larger model might call it less often, but it would still have access to it.",
+   "decider": "The tool was available because tools was omitted. A larger model might call it less often, and denying one tool removes only that tool; an explicit list gives the estimator read and search and nothing else.",
    "verify": true,
    "source": "Claude Code docs: subagents (Dec 2026)"
   },
@@ -169,19 +169,19 @@
    "task": "P3.5",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "The RFI assistant retrieves from a 4,000-page hospital specification using embeddings over 800-token chunks. Evaluation on 300 real RFIs shows most failures happen when the engineer cites a section number such as 08 71 00 or a product code from the door hardware schedule, and the right chunk is not in the top 10. When the right chunk is retrieved, answers are almost always correct. Many chunks read similarly out of context, for example several sections that all start with 'Submit product data for review'. The embedding model is two years old, and a newer one scores higher on public benchmarks. The assistant must answer within 5 seconds, and currently takes 2.5. The team has budget for a one-off re-indexing run. Which change fits?",
+   "stem": "The RFI assistant retrieves from a 4,000-page hospital specification using embeddings over 800-token chunks. Evaluation on 300 real RFIs shows most failures happen when the engineer cites a section number such as 08 71 00 or a product code from the door hardware schedule, and the right chunk is not in the top 10. When the right chunk is retrieved, answers are almost always correct. In most of the other failures the top results came from the wrong section, often chunks that open with the same boilerplate as the right one, such as 'Submit product data for review'. The embedding model is two years old, and a newer one scores higher on public benchmarks. The assistant must answer within 5 seconds, and currently takes 2.5. The team has budget for a one-off re-indexing run. Which change fits?",
    "options": [
     {
      "t": "Add BM25 alongside embeddings, and prepend a short generated context to each chunk when indexing.",
      "why": "Wins. BM25 catches exact section numbers and codes that embeddings blur, and indexing-time context separates chunks that read alike, at almost no query-time cost."
     },
     {
-     "t": "Add BM25 keyword search alongside embeddings and raise top-k from 10 to 50 chunks sent to the model.",
-     "why": "BM25 helps the exact matches, but sending 50 chunks adds tokens and latency and does nothing for chunks that read alike."
+     "t": "Add BM25 alongside embeddings, and have Claude write a short context for each of the top 10 retrieved chunks before answering.",
+     "why": "BM25 helps the exact matches, but context added after retrieval cannot change which chunks were retrieved, and a model call per chunk eats into the 5-second limit."
     },
     {
      "t": "Keep embeddings only and prepend a short generated context to each chunk at index time.",
-     "why": "Context helps similar-looking chunks, but embeddings still blur exact identifiers like 08 71 00, which is where most failures are."
+     "why": "Context helps tell apart chunks that open the same way, but embeddings still blur exact identifiers like 08 71 00, which is where most failures are."
     },
     {
      "t": "Switch to the newer embedding model, and raise top-k from 10 to 50 chunks sent to the model.",
@@ -191,8 +191,8 @@
    "answer": [
     0
    ],
-   "explain": "Match the fix to the failure. Exact identifiers point to BM25 hybrid search, chunks that lose meaning out of context point to contextual retrieval at index time, and both mostly cost index-time work rather than query-time latency.",
-   "decider": "Exact codes missed, chunks that look alike. The newer embedding model is tempting, but no embedding model reliably matches exact identifiers.",
+   "explain": "Match the fix to the failure. Exact identifiers point to BM25 hybrid search, and chunks that only make sense with their section around them point to contextual retrieval at index time. The context must be in the index to change what is retrieved, and both fixes cost index-time work rather than query-time latency.",
+   "decider": "Exact codes missed, and look-alike chunks from the wrong section. The newer embedding model is tempting, but no embedding model reliably matches exact identifiers, and context only helps ranking if it is indexed with the chunk.",
    "verify": false,
    "source": "P guide P3.5 + Anthropic contextual retrieval"
   }

@@ -73,30 +73,30 @@
    "task": "P6.1",
    "kind": "judgement",
    "difficulty": 3,
-   "stem": "Sales is drafting the service schedule for the broker chat assistant planned next year, and points out that a rival insurer advertises 'instant, always-right answers' for brokers. The draft promises that every answer about cover will be correct, that responses will arrive within one second at p99 even during storm surges, and that the assistant will never mention a competitor. In testing, answers are grounded in policy wording with citations, and evals show 96% agreement with underwriters on cover questions. Typical responses take 3 to 6 seconds. During the last storm surge, broker traffic rose tenfold, and the infrastructure team says it can provision for that. Which commitments should the architect support?",
+   "stem": "Sales is drafting the service schedule for the broker chat assistant planned next year, and points out that a rival insurer advertises 'instant, always-right answers' for brokers. The draft promises that every answer about cover will be correct and that responses will arrive within one second at p99, including during storm surges. In testing, answers are grounded in policy wording with citations, and evals show 96% agreement with underwriters on cover questions. Typical responses take 3 to 6 seconds. During the last storm surge, broker traffic rose tenfold, and the infrastructure team says it can provision for that. Which commitments should the architect support?",
    "options": [
     {
-     "t": "Commit to a measured accuracy target with citations and human referral when cover is unclear, and to p99 latency backed by a capacity plan for surges.",
-     "why": "Accuracy is now measurable, but one-second p99 is far below today's 3 to 6 seconds, so a capacity plan cannot make it achievable."
+     "t": "A measured accuracy target with citations and human referral when cover is unclear, and a p99 target from load tests at normal broker traffic.",
+     "why": "The accuracy commitment fits, but the schedule covers storm surges, when traffic rises tenfold, and a target measured at normal traffic says nothing about them."
     },
     {
-     "t": "Commit to correct answers on every cover question, since citations ground every answer, and to a response time target derived from measured latency under load testing.",
+     "t": "Correct answers on every cover question, grounded in cited policy wording, and a p99 target from load tests at tenfold broker traffic.",
      "why": "Citations reduce errors but do not make every answer correct. 96% agreement means some answers will be wrong."
     },
     {
-     "t": "Commit to a measured accuracy target with citations and human referral when cover is unclear, and to a response time target from measured latency under load.",
-     "why": "Wins. Both commitments rest on evidence the team can measure and control, and unclear cases go to a person."
+     "t": "A measured accuracy target with citations and human referral when cover is unclear, and a p99 target from load tests at tenfold broker traffic.",
+     "why": "Wins. Both commitments rest on evidence the team can measure, the latency figure covers the surges the schedule promises, and unclear cases go to a person."
     },
     {
-     "t": "Commit to correct answers on cover and to one-second p99, and add a contractual exclusion for storm surge periods.",
-     "why": "An exclusion does not make 100% accuracy achievable, and one-second p99 is unrealistic even outside surges."
+     "t": "A measured accuracy target with citations and human referral when cover is unclear, and one-second p99 once capacity for tenfold traffic is in place.",
+     "why": "Capacity keeps latency from degrading under load, but it does not make a 3 to 6 second response take one second."
     }
    ],
    "answer": [
     2
    ],
-   "explain": "Only commit to what the architecture can measure and control. Replace absolute claims with measured targets, a defined fallback to people, and numbers taken from load testing rather than aspiration.",
-   "decider": "Commit to what the evidence supports. A rival's marketing and the infrastructure team's surge plan are both real, but neither makes 100% accuracy or one-second p99 achievable.",
+   "explain": "Only commit to what the architecture can measure and control. Replace absolute claims with measured targets, a defined fallback to people, and numbers taken from load testing under the conditions the commitment covers rather than from aspiration.",
+   "decider": "Commit to what the evidence supports, under the conditions promised. A rival's marketing and the infrastructure team's surge plan are both real, but neither makes 100% accuracy or one-second p99 achievable, and latency measured at normal traffic does not cover surges.",
    "verify": false,
    "source": "P guide P6.1"
   },
@@ -120,15 +120,15 @@
      "why": "Owners and a trigger are present, but the known downsides that motivate a future review are missing, and brevity does not excuse that."
     },
     {
-     "t": "Lists the Files API and Message Batches gaps and the cost impact on the fraud re-scoring job, with a trigger on residency options and the architecture board as owner of all of them.",
-     "why": "The board wants each consequence to have its own owner, and one shared owner leaves the batch gap and the file gap with nobody accountable for them."
+     "t": "Lists the Files API, Message Batches and prompt caching gaps with their cost impact, an owner for each, and a trigger to re-evaluate if residency options change.",
+     "why": "Bedrock supports prompt caching, so this records a cost the decision does not carry, and a future review would weigh a trade-off that is not real."
     }
    ],
    "answer": [
     0
    ],
    "explain": "An ADR's consequences should name the trade-offs accepted (including what you lose), their impact, who owns each, and a concrete trigger for re-evaluation. That is what makes the decision reviewable later.",
-   "decider": "Trade-offs, owners and a trigger together. The 100-word guideline tempts you to keep it short, but an entry without the downsides leaves nothing to monitor, and a date or a shared owner does not give the data protection officer or the board what they asked for.",
+   "decider": "Accurate trade-offs, owners and a trigger together. The 100-word guideline tempts you to keep it short, but an entry without the downsides leaves nothing to monitor, and a calendar date does not give the data protection officer what they asked for. Listing a gap Bedrock does not have, such as prompt caching, makes the record wrong.",
    "verify": false,
    "source": "P guide P6.2"
   },
@@ -140,20 +140,20 @@
    "stem": "In pilot, the fraud flag fires on 9% of claims from three postcode areas and 3% elsewhere. Confirmed fraud in those areas was 1.1% of claims last year, against 1.0% elsewhere. Postcode is not passed to the model, but claimant address and the names of local repair firms are. Overall, the flag catches more confirmed fraud than the rules engine it replaces. The flag only routes a claim to the special investigations unit, which then contacts the claimant, and investigated claimants wait an extra three weeks for payment. Underwriting wants the flag live next month. What should the team do?",
    "options": [
     {
-     "t": "Treat address and repair firm fields as possible proxies, measure flag rates against confirmed fraud per segment, and fix them before launch.",
-     "why": "Wins. The disparity is not explained by real fraud rates, the proxies are named, and the harm is measured and fixed before launch."
+     "t": "Test the flag with and without the address and repair-firm fields, compare flag rates with confirmed fraud in each area, and launch once the gap is fixed.",
+     "why": "Wins. Flag rates triple while fraud rates match, address and repair firms can stand in for postcode, and the gap is checked and fixed before anyone waits three weeks."
     },
     {
-     "t": "Treat the address and repair firm fields as possible proxies, remove them from the prompt, and launch without further measurement.",
-     "why": "Removing obvious proxies may help, but without measuring by segment the team cannot tell whether the disparity is gone."
+     "t": "Remove the address and repair-firm fields from the prompt, and launch next month without comparing flag rates with confirmed fraud again.",
+     "why": "Removing likely proxies may help, but without re-measuring by area the team cannot tell whether the disparity is gone."
     },
     {
-     "t": "Accept the disparity because postcode is not an input, measure flag rates by segment after launch, and adjust thresholds if complaints arise.",
-     "why": "Proxies carry the same information as postcode, and delayed payments are real harm that should not wait for complaints."
+     "t": "Launch next month with postcode still kept out of the model, and compare flag rates with confirmed fraud in each area after the first quarter.",
+     "why": "Address and repair-firm names can carry the same information as postcode, and claimants flagged in the meantime wait three weeks with no fraud basis."
     },
     {
-     "t": "Accept the disparity because the flag only routes claims for human review, and launch with a note to the special investigations unit describing the pattern.",
-     "why": "Routing for review still delays payment by three weeks for people flagged at three times the rate, with no fraud basis."
+     "t": "Launch next month, as the flag only routes claims to investigators, and brief the special investigations unit on the pattern in the three areas.",
+     "why": "Routing for investigation still delays payment by three weeks for claimants flagged at three times the rate, with no fraud basis."
     }
    ],
    "answer": [
@@ -176,15 +176,15 @@
      "why": "Past referrals include habitual referrals and missed ones, so matching them reproduces the very decisions the business wants to improve."
     },
     {
-     "t": "Recommendations scored against what was actually recovered, plus a specialist-labelled sample of claims with clear fault that were never referred.",
-     "why": "Wins. It measures the business outcome, net recovery, and covers the known gap where history has no positive example."
+     "t": "Recommendations scored against recovery net of legal cost on referred claims, plus specialist review of a monthly sample of unreferred closed claims.",
+     "why": "Wins. It measures the business outcome, recovery net of legal cost, and spends specialist time on the claims history has no outcome for, where missed recoveries hide."
     },
     {
-     "t": "Recommendations scored against what was actually recovered on referred claims only, since unreferred claims have no recovery data.",
+     "t": "Recommendations scored against recovery net of legal cost on referred claims only, since unreferred claims have no recovery data.",
      "why": "This measures outcomes, but it ignores the missed referrals, the cases where the assistant could add most value."
     },
     {
-     "t": "A specialist-labelled sample of 150 claims a month, rated on whether the reasoning sounds sound and complete.",
+     "t": "A specialist-labelled sample of 150 claims a month, rated on whether the reasoning looks sound and complete.",
      "why": "Specialist time is well used, but rating how reasoning sounds does not measure recovery, the business outcome."
     }
    ],
